@@ -96,7 +96,32 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
 - Nicht verwenden: Simultanes $args +=-Füllen
 
 ## Aktuelle Version
-- **0.9.5.2** ist der aktuelle Stand (Fix-Release: **Herbert-
+- **0.9.5.3** ist der aktuelle Stand (neu: **echte Live-Scans** —
+  Checkup scannt jetzt über ConcurrentQueue in den
+  Output-Stream, weil `$ps.Output` auf dem Runspace-Pfad alles
+  bis `EndInvoke` puffert (der "progressive" Drain war wirkungs-
+  los); `-Stream` emittiert `Prog`-Marker `Pruefe: X (i/n)` +
+  bestimmte Progressbar; Softwarecenter-Scan zeigt Heartbeat
+  alle 8s (PM-Jobs liefern Rows prinzipbedingt gebündelt);
+  **Update-Scan-Fixes**: `$_`-Scope-Bug in `$uniq` ("Scan fertig:
+  0 Updates"), String-Müll-Filter (nur Objekte mit `Id` als Rows);
+  **Megastore-Sortierung**: `Update-SysPilotIndexSonstige` lässt
+  Keyword-Heuristik vor KI laufen, `Get-SysPilotScoopManifestMap`
+  liest echte Beschreibungen aus `~/scoop/buckets` (~4971 Pakete) —
+  „Sonstige" 4613 → 0; **`Add-SysPilotAiIndexCategories`** komplett
+  umgebaut: ProviderMode-aware (`local`=nur lokal, llama.cpp 8390
+  Vulkan/CUDA/ROCm vor Ollama; `auto`=Cloud zuerst/lokal Fallback;
+  `cloud`=nur Cloud), Round-Robin ≤12 Provider, toleranter Parser,
+  Fail-Streak 3; **llama.cpp**: Backend-Auto Vulkan/CUDA/ROCm/SYCL,
+  `[E]` Modell-Empfehlung (`Get-SysPilotLlamaHardwareProfile` +
+  `Get-SysPilotLlamaModelSuggestions`, uncensored/abliterated/
+  heretic, Vision-markiert), mmproj-Autoerkennung → `--mmproj`;
+  **Megastore-Icons** 44px + Monogramm-Fallback; **Spenden-Dialog**
+  im GUI-Header (QR: Ko-fi ko-fi.com/Habermann76 einmalig+monatlich
+  frei wählbar + Stripe); **SysPilot-Icon** Doppeldecker
+  `assets/syspilot.png/.ico` (GUI/Tray/`SetupIconFile`/Portable);
+  **Fireflies Talk** `[F]` im Voice-Menü).
+- **0.9.5.2** ist der vorherige Stand (Fix-Release: **Herbert-
   Ersteinrichtung** = echtes Live-Installations-Log — schwarze
   Konsole, `PgbInstall`-Progressbar, Schritt-Status + Heartbeat
   „laeuft seit Xs" in `Show-SysPilotHerbertOnboarding`; **Megastore**

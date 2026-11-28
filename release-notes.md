@@ -1,3 +1,60 @@
+# SysPilot 0.9.5.3 beta
+
+## Live-Scans, Megastore-Sortierung & Spenden
+
+### Progressive Scan-Ergebnisse (Checkup + Softwarecenter)
+
+- **Echter Bugfix**: `$ps.Output` puffert auf dem Runspace-Pfad
+  komplett bis `EndInvoke` — das „progressive" Checkup-Drain war
+  wirkungslos. Checkup scannt jetzt über **ConcurrentQueue** (wie
+  das Softwarecenter es schon tat): Ergebnisse + Fortschritts-
+  Marker `Pruefe: X (i/155)` kommen wirklich während des Scans an,
+  Balken ist bestimmend statt indefinit
+- **Softwarecenter**: Heartbeat alle 8s (`Scan 0/3: laeuft:
+  winget + choco + scoop-pm`) — die PM-Jobs liefern Rows prinzip-
+  bedingt gebündelt, die UI wirkt nicht mehr eingefroren
+- **Fix**: „Scan fertig: 0 Updates insgesamt" — `$_`-Scope-Bug in
+  der Dedup-Query; String-Müll (z.B. „9 Aktualisierungen
+  verfügbar.") wird nicht mehr als Row behandelt
+
+### Megastore: Sortierung & Icons
+
+- **„Sonstige" 4613 → 0**: scoop-Einträge bekommen echte
+  Manifest-Beschreibungen aus `~/scoop/buckets` (4971 Pakete,
+  `Get-SysPilotScoopManifestMap`), Keyword-Heuristik läuft über den
+  Bestandsindex, Herbert-KI-Kategorisierung neu:
+  - **ProviderMode-aware**: `local` = nur lokal (llama.cpp-Server
+    8390 Vulkan/CUDA/ROCm zuerst, dann Ollama), `auto` = Cloud zuerst
+    / lokal nur Fallback, `cloud` = nur Cloud
+  - **Round-Robin** über bis zu 12 Provider + toleranter Parser
+    (Markdown, Cat-Namen, `n|token`) + Fail-Streak 3 statt Abbruch
+- **Icons**: 44px, höhere Auflösung (GitHub `size=128`, favicon
+  `sz=128`), Monogramm-Fallback (Initialen auf abgedunkelter Kachel)
+
+### llama.cpp-Server: Hardware-Backends & Vision
+
+- **Backend-Autoerkennung**: Vulkan (universell/iGPU) / CUDA
+  (NVIDIA dediziert) / ROCm (AMD dediziert) / SYCL (Intel Arc) /
+  OpenVINO / CPU — `-ngl 99` GPU-Offload
+- **Modell-Empfehlung `[E]`**: Hardware-Profil (RAM+VRAM) →
+  uncensored/abliterated/heretic-Vorschläge, Vision-fähige
+  markiert, HF-Suchlinks
+- **mmproj-Autoerkennung**: Vision-Modelle (Qwen-VL, Gemma-3,
+  LLaVA) bekommen `--mmproj` automatisch, wenn die Datei im
+  Modellordner liegt
+
+### Spenden & Branding
+
+- **Spenden-Dialog** im GUI-Header: QR-Codes für **Ko-fi**
+  (`ko-fi.com/Habermann76` — einmalig + monatlich, Betrag frei
+  wählbar, 0% Gebühr) und Stripe-Alternative
+- **SysPilot-Icon**: klassischer dicker Doppeldecker (rot/creme,
+  kein Gesicht) — GUI-Titel, Tray, Installer (`SetupIconFile`),
+  Portable
+- **Fireflies Talk** im Voice-Menü `[F]`: Installations-Erkennung,
+  Download, Anleitung (unlimited Dictate = Desktop-App,
+  ehrlich gekennzeichnet — nicht deren API)
+
 # SysPilot 0.9.5.2 beta
 
 ## Fixes & Docs

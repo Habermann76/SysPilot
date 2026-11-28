@@ -1,8 +1,8 @@
-# SysPilot 0.9.5.2 — Installationsanleitung
+# SysPilot 0.9.5.3 — Installationsanleitung
 
 ## Schnellstart (empfohlen)
 
-1. **Installer herunterladen**: `SysPilot-Setup-0.9.5.2-x64.exe` von den
+1. **Installer herunterladen**: `SysPilot-Setup-0.9.5.3-x64.exe` von den
    [Releases](https://github.com/Habermann76/SysPilot/releases)
 2. **Doppelklick** → installiert nach `C:\Program Files\SysPilot`
 3. **Startmenü** → "SysPilot" öffnen
@@ -12,7 +12,7 @@ Fertig. SysPilot fragt beim ersten Start, ob es als Administrator laufen soll
 
 ## Portable Version (keine Installation)
 
-1. `SysPilot-0.9.5.2-beta-portable.zip` herunterladen
+1. `SysPilot-0.9.5.3-beta-portable.zip` herunterladen
 2. Entpacken (z. B. nach `C:\SysPilot`)
 3. `SysPilot.ps1` → Rechtsklick → "Mit PowerShell ausführen"
 
@@ -46,6 +46,15 @@ Installationsordner — kann manuell gelöscht werden).
 → [DEBUG.md](DEBUG.md) — Fehler melden, Vorschläge machen
 
 ---
+
+### Neue Features in 0.9.5.3
+
+- **Echte Live-Scans**: Checkup + Softwarecenter füllen sich während des Scans (ConcurrentQueue-Fix — vorher puffert `$ps.Output` alles bis zum Ende), mit „Prüfe: X (i/n)"-Fortschritt
+- **Megastore „Sonstige" 4613 → 0**: scoop-Manifest-Beschreibungen + Keyword-Heuristik + Herbert-KI (ProviderMode-aware: lokal nur auf Wunsch via llama.cpp Vulkan/CUDA/ROCm oder Cloud)
+- **Megastore-Icons**: 44px, höher aufgelöst, Monogramm-Fallback
+- **llama.cpp-Server**: Hardware-Backend-Auto (Vulkan/CUDA/ROCm/SYCL), uncensored/Vision-Modell-Empfehlung, mmproj-Autoerkennung
+- **Spenden-Dialog** mit QR-Codes: Ko-fi (einmalig + monatlich, frei wählbar) + Stripe
+- **SysPilot-Icon** (Doppeldecker) im Installer/GUI/Tray; **Fireflies Talk** im Voice-Menü
 
 ### Neue Features in 0.9.5.2
 

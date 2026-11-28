@@ -1,8 +1,29 @@
-# SysPilot 0.9.5.2 beta — Dein intelligenter PC-Autopilot
+# SysPilot 0.9.5.3 beta — Dein intelligenter PC-Autopilot
 
 Kostenlose, offene Alternative zu Camomile Pro — aber cleverer und mit mehr Funktionen.
 Reines PowerShell, bewusst keine Electron-App: klein und schlank, ohne Telemetrie,
 alles bleibt auf deinem PC.
+
+## Version 0.9.5.3 beta
+
+### Was ist neu?
+
+- **Echte Live-Scans**: Checkup und Softwarecenter füllen sich
+  jetzt wirklich während des Scans — Checkup über ConcurrentQueue
+  (vorher puffert `$ps.Output` alles bis zum Ende), mit
+  „Prüfe: X (i/155)"-Fortschritt; Softwarecenter zeigt Heartbeat
+  der laufenden PM-Quellen
+- **Megastore „Sonstige" 4613 → 0**: scoop-Manifest-Beschreibungen
+  + Keyword-Heuristik + Herbert-KI mit ProviderMode-awareness
+  (lokal nur auf Wunsch: llama.cpp Vulkan/CUDA/ROCm oder Cloud)
+- **Megastore-Icons**: 44px, höher aufgelöst, Monogramm-Fallback
+- **llama.cpp-Server**: Hardware-Backend-Auto (Vulkan/CUDA/ROCm/
+  SYCL), uncensored/Vision-Modell-Empfehlung, mmproj-Autoerkennung
+- **Spenden-Dialog** mit QR-Codes: Ko-fi (einmalig + monatlich,
+  frei wählbar) + Stripe
+- **SysPilot-Icon**: klassischer Doppeldecker, auch im Installer
+- **Fireflies Talk** im Voice-Menü (unlimited Dictate via
+  Desktop-App)
 
 ## Version 0.9.5.2 beta
 

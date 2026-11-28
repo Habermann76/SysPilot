@@ -1,5 +1,34 @@
 # SysPilot — Roadmap
 
+## Version 0.9.5.3
+
+- ✅ **Live-Scan-Streaming**: Checkup über ConcurrentQueue
+  (`$ps.Output` puffert komplett — echter Bug), Fortschritts-
+  Marker „Pruefe X (i/n)" + bestimmter Balken; Softwarecenter-
+  Heartbeat für PM-Job-Laufzeiten
+- ✅ **Update-Scan-Fixes**: „0 Updates insgesamt"-Scope-Bug,
+  String-Müll-Filter (nur Objekte mit Id als Rows)
+- ✅ **Megastore-Sortierung**: „Sonstige" 4613 → 0 — scoop-
+  Manifest-Beschreibungen (`Get-SysPilotScoopManifestMap`,
+  4971 Pakete), Keyword-Heuristik über Bestandsindex,
+  Herbert-KI ProviderMode-aware (`local`/`auto`/`cloud`),
+  llama.cpp 8390 (Vulkan/CUDA/ROCm) vor Ollama, Round-Robin
+  ≤12 Provider, toleranter Parser, Fail-Streak 3
+- ✅ **Megastore-Icons**: 44px, `size=128`/`sz=128`-Quellen,
+  Monogramm-Fallback
+- ✅ **llama.cpp**: Backend-Auto (Vulkan/CUDA/ROCm/SYCL/OpenVINO/
+  CPU, `-ngl 99`), `Get-SysPilotLlamaHardwareProfile` +
+  `Get-SysPilotLlamaModelSuggestions` (uncensored/abliterated/
+  heretic, Vision-markiert), mmproj-Autoerkennung + `--mmproj`
+- ✅ **Spenden-Dialog** (GUI-Header): QR Ko-fi
+  (ko-fi.com/Habermann76, einmalig+monatlich) + Stripe;
+  DONATE.md/README Ko-fi-Sektion
+- ✅ **SysPilot-Icon**: Doppeldecker `assets/syspilot.png/.ico`,
+  GUI/Tray/Installer (`SetupIconFile`)/Portable
+- ✅ **Fireflies Talk** `[F]` im Voice-Menü (Desktop-App-
+  Dictate, ehrlich vs. API gekennzeichnet)
+- ✅ `version.txt` = 0.9.5.3
+
 ## Version 0.9.5.2
 
 - ✅ **Herbert-Ersteinrichtung**: echtes Installations-Log (schwarze
