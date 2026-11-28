@@ -4817,6 +4817,51 @@ function Get-SysPilotLlamaServerStatus {
     return $st
 }
 
+function Get-SysPilotLlamaHardwareProfile {
+    <# Hardware-Profil fuer Modell-Empfehlungen: RAM, GPU, VRAM
+       (nvidia-smi falls vorhanden, sonst AdapterRAM-Schaetzung). #>
+    $ramGB = 0
+    try { $ramGB = [math]::Round((Get-CimInstance Win32_ComputerSystem -ErrorAction Stop).TotalPhysicalMemory/1GB,1) } catch {}
+    $gpu = @()
+    try { $gpu = @(Get-CimInstance Win32_VideoController -ErrorAction Stop | Where-Object { $_.Name } | ForEach-Object { $_.Name }) } catch {}
+    $vramGB = 0
+    $ns = Get-Command nvidia-smi.exe -ErrorAction SilentlyContinue
+    if ($ns) {
+        try { $v = @(& nvidia-smi.exe --query-gpu=memory.total --format=csv,noheader,nounits 2>$null | Select-Object -First 1); if ($v) { $vramGB = [math]::Round([int]$v/1024,1) } } catch {}
+    }
+    if ($vramGB -le 0) {
+        # AdapterRAM ist bei >4GB auf 4GB gekappt - als Untergrenze nutzen
+        $ar = @($gpu | ForEach-Object { (Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq $_ }).AdapterRAM } | Measure-Object -Maximum).Maximum
+        if ($ar) { $vramGB = [math]::Round([int64]$ar/1GB,1) }
+    }
+    return @{ RamGB=$ramGB; Gpu=($gpu -join ' | '); VramGB=$vramGB }
+}
+
+function Get-SysPilotLlamaModelSuggestions {
+    <# Hardware-gestaffelte Empfehlungen fuer lokale GGUF-Modelle:
+       uncensored/abliterated/heretic, wenn moeglich vision-faehig
+       (VL-Modelle brauchen zusaetzlich eine mmproj-Datei).
+       Gibt Objekte @{Tier;SizeGB;Vision;Note;Search} zurueck -
+       die Suche ueber HF-Suche, da exakte Quant-Dateinamen
+       staendig wechseln. #>
+    param([hashtable]$Hw = (Get-SysPilotLlamaHardwareProfile))
+    $budget = [math]::Max($Hw.RamGB, $Hw.VramGB)   # VL-Modell muss in den Engpass passen
+    $tier = $(if ($budget -ge 24) { 'high' } elseif ($budget -ge 12) { 'mid' } else { 'low' })
+    $list = @(
+        @{ Tier='high'; SizeGB='~20-24'; Vision=$true;  Note='Qwen2.5-VL-32B abliterated - staerkstes lokales VL, braucht viel VRAM'; Search='Qwen2.5-VL-32B abliterated GGUF' },
+        @{ Tier='high'; SizeGB='~10-14'; Vision=$true;  Note='Qwen2.5-VL-7B/32B-Instruct abliterated/heretic - scharf + Bildverstehen'; Search='Qwen2.5-VL-7B abliterated GGUF mmproj' },
+        @{ Tier='high'; SizeGB='~16-20'; Vision=$true;  Note='Gemma-3-27B it heretic/abliterated - vision-faehig, stark'; Search='gemma-3-27b heretic GGUF' },
+        @{ Tier='mid';  SizeGB='~5-8';   Vision=$true;  Note='Qwen2.5-VL-7B abliterated Q4 - Vision + uncensored, passt in 8-12GB'; Search='Qwen2.5-VL-7B-Instruct abliterated GGUF' },
+        @{ Tier='mid';  SizeGB='~8-10';  Vision=$true;  Note='Gemma-3-12B it abliterated/heretic - Vision, gute Qualitaet'; Search='gemma-3-12b abliterated GGUF' },
+        @{ Tier='mid';  SizeGB='~9-12';  Vision=$false; Note='Qwen3-14B/32B abliterated oder Dolphin-3 - uncensored Text'; Search='Qwen3-14B abliterated GGUF' },
+        @{ Tier='low';  SizeGB='~2-4';   Vision=$true;  Note='Qwen2.5-VL-3B abliterated - Vision in kleinen Budgets'; Search='Qwen2.5-VL-3B abliterated GGUF' },
+        @{ Tier='low';  SizeGB='~2-5';   Vision=$false; Note='Dolphin3.0-Llama3.2-3B oder Qwen2.5-3B abliterated - uncensored, schnell'; Search='dolphin3.0 llama3.2 3b GGUF' }
+    )
+    $rank = @{ low=0; mid=1; high=2 }
+    $maxTier = $(if ($tier -eq 'high') { 2 } elseif ($tier -eq 'mid') { 1 } else { 0 })
+    return @($list | Where-Object { $rank[$_.Tier] -le $maxTier } | Sort-Object { $rank[$_.Tier] })
+}
+
 function Get-SysPilotLlamaGgufCandidates {
     <# Sammelt .gguf-Dateien aus allen bekannten Modell-Ablagen. #>
     $dirs = @()
@@ -4829,7 +4874,7 @@ function Get-SysPilotLlamaGgufCandidates {
     $files = @()
     foreach ($d in ($dirs | Where-Object { $_ -and (Test-Path $_) } | Select-Object -Unique)) {
         $files += Get-ChildItem $d -Recurse -Filter '*.gguf' -ErrorAction SilentlyContinue |
-            Where-Object { $_.Length -gt 100MB }
+            Where-Object { $_.Length -gt 100MB -and $_.Name -notmatch 'mmproj' }
     }
     return @($files | Sort-Object Length -Descending | Select-Object -First 40)
 }
@@ -4869,7 +4914,16 @@ function Start-SysPilotLlamaServer {
     }
     $alias = [IO.Path]::GetFileNameWithoutExtension($ModelPath) -replace '[^\w\-\.]','_'
     $args = @('--model', $ModelPath, '--host','127.0.0.1','--port',"$Port", '-c',"$CtxSize", '-ngl',"$NgpuLayers", '--alias',$alias)
-    Write-Host "  Starte llama-server: $alias (Port $Port, -ngl $NgpuLayers, ctx $CtxSize)" -ForegroundColor Cyan
+    # Vision-Modelle (Qwen-VL, Gemma-3, LLaVA ...) brauchen zusaetzlich
+    # die mmproj-Datei - automatisch im selben Ordner suchen.
+    $mmproj = ''
+    $mdir = Split-Path $ModelPath -Parent
+    $mstem = ([IO.Path]::GetFileNameWithoutExtension($ModelPath) -replace '-(Q\d.*|q\d.*|IQ\d.*|imatrix.*|f16.*|bf16.*)$','').ToLower()
+    $mmAll = @(Get-ChildItem $mdir -Filter '*mmproj*.gguf' -File -ErrorAction SilentlyContinue)
+    $mm = $mmAll | Where-Object { $_.Name.ToLower().Contains($mstem.Substring(0,[Math]::Min(10,$mstem.Length))) } | Select-Object -First 1
+    if (-not $mm -and $mmAll.Count -eq 1) { $mm = $mmAll[0] }   # nur ein mmproj -> eindeutig
+    if ($mm) { $mmproj = [string]$mm.FullName; $args += @('--mmproj', $mmproj) }
+    Write-Host "  Starte llama-server: $alias (Port $Port, -ngl $NgpuLayers, ctx $CtxSize$(if($mmproj){', +mmproj (Vision)'}))" -ForegroundColor Cyan
     $p = Start-Process -FilePath $exe -ArgumentList $args -WindowStyle Hidden -PassThru
     # Health-Wait (Modell-Laden kann dauern)
     $ok = $false
@@ -4923,6 +4977,7 @@ function Show-SysPilotLlamaCppMenu {
             @{ Label='[I] Backend installieren (Auto: ' + $sug + ')'; Color='Green'; Tag='install' },
             @{ Label='[I] Backend selbst waehlen (Vulkan/CUDA/ROCm/SYCL/OpenVINO/CPU/ARM64)'; Color='Cyan'; Tag='installpick' },
             @{ Label='[S] GGUF-Modell waehlen + Server starten'; Color='Green'; Tag='start' },
+            @{ Label='[E] Modell-Empfehlung (Hardware, uncensored/Vision)'; Color='Cyan'; Tag='suggest' },
             @{ Label='[X] Server stoppen'; Color='Yellow'; Tag='stop' },
             @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
         )
@@ -4954,6 +5009,18 @@ function Show-SysPilotLlamaCppMenu {
             Read-SysPilotChoice 'Weiter mit Enter' | Out-Null; continue
         }
         if ($sel -eq 'start') { [void](Start-SysPilotLlamaServer); Read-SysPilotChoice 'Weiter mit Enter' | Out-Null; continue }
+        if ($sel -eq 'suggest') {
+            $hw = Get-SysPilotLlamaHardwareProfile
+            Write-Host "`n  Hardware: RAM $($hw.RamGB) GB, VRAM $($hw.VramGB) GB, GPU: $($hw.Gpu)" -ForegroundColor Cyan
+            Write-Host '  Passende uncensored/abliterated/heretic-Modelle (Vision = braucht zusaetzlich mmproj-Datei):' -ForegroundColor DarkGray
+            foreach ($s in @(Get-SysPilotLlamaModelSuggestions -Hw $hw)) {
+                $vis = $(if ($s.Vision) { '[Vision]' } else { '[Text]  ' })
+                Write-Host "   $vis $($s.SizeGB) GB  $($s.Note)" -ForegroundColor White
+                Write-Host "        Suche: https://huggingface.co/models?search=$([uri]::EscapeDataString($s.Search))" -ForegroundColor DarkGray
+            }
+            Write-Host '  GGUF + ggf. mmproj herunterladen, dann [S] Server starten.' -ForegroundColor DarkGray
+            Read-SysPilotChoice 'Weiter mit Enter' | Out-Null; continue
+        }
         if ($sel -eq 'stop') { Stop-SysPilotLlamaServer; Read-SysPilotChoice 'Weiter mit Enter' | Out-Null; continue }
     }
 }
@@ -12815,6 +12882,7 @@ Export-ModuleMember -Function `
     Get-SysPilotLlamaCppDir, Get-SysPilotLlamaCppGpuHint, Get-SysPilotLlamaCppBackendSuggestion, `
     Get-SysPilotLlamaCppRelease, Get-SysPilotLlamaCppAssetName, Install-SysPilotLlamaCpp, `
     Get-SysPilotLlamaServerExe, Get-SysPilotLlamaServerStatus, Get-SysPilotLlamaGgufCandidates, `
+Get-SysPilotLlamaHardwareProfile, Get-SysPilotLlamaModelSuggestions, `
     Start-SysPilotLlamaServer, Stop-SysPilotLlamaServer, Show-SysPilotLlamaCppMenu, `
     Invoke-SysPilotAiEndpoint, Show-SysPilotAiEndpointsMenu, Show-SysPilotFirefliesTalk, `
     Get-SysPilotKaggleStatus, Invoke-SysPilotKaggleKernelPush, Show-SysPilotKaggleMenu, `
