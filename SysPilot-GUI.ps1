@@ -364,6 +364,15 @@ $xaml = @"
 
 $reader = New-Object System.Xml.XmlNodeReader ([xml]$xaml)
 $win = [Windows.Markup.XamlReader]::Load($reader)
+# SysPilot-Icon (Doppeldecker)
+try {
+    $icoPng = Join-Path $script:Root 'assets\syspilot.png'
+    if (Test-Path $icoPng) {
+        $wb = [Windows.Media.Imaging.BitmapImage]::new()
+        $wb.BeginInit(); $wb.UriSource = [Uri]$icoPng; $wb.CacheOption = 'OnLoad'; $wb.EndInit()
+        $win.Icon = $wb
+    }
+} catch {}
 
 # Fenster automatisch in den Vordergrund, wenn eine Aktion laeuft
 function Show-SysPilotWindow {
@@ -1396,7 +1405,7 @@ function Show-SysPilotDonateWindow {
     $script:_donateCtrl.BtnKofiMonthly.Add_Click({ Start-Process $kofiUrl })
     $script:_donateCtrl.BtnStripe.Add_Click({ Start-Process $stripeUrl })
     $script:_donateCtrl.BtnDonateInfo.Add_Click({
-        $donateMd = Join-Path $script:GuiRoot 'DONATE.md'
+        $donateMd = Join-Path $script:Root 'DONATE.md'
         if (Test-Path $donateMd) { Start-Process $donateMd } else { Start-Process 'https://github.com/Habermann76/SysPilot/blob/main/DONATE.md' }
     })
     $script:_donateCtrl.BtnClose.Add_Click({ $dwin.Close() })
@@ -2216,14 +2225,20 @@ function Set-SysPilotTrayTooltip {
 }
 
 $script:notifyIcon = New-Object System.Windows.Forms.NotifyIcon
-# Eigenes Icon: blauer Kreis mit "S"
-$bmp = New-Object System.Drawing.Bitmap 32, 32
-$g = [System.Drawing.Graphics]::FromImage($bmp)
-$g.SmoothingMode = 'AntiAlias'
-$g.FillEllipse((New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(79,195,247))), 2, 2, 28, 28)
-$g.DrawString('S', (New-Object System.Drawing.Font('Segoe UI', 16, [System.Drawing.FontStyle]::Bold)), [System.Drawing.Brushes]::White, 4, 2)
-$g.Dispose()
-$script:notifyIcon.Icon = [System.Drawing.Icon]::FromHandle($bmp.GetHicon())
+# SysPilot-Icon (Doppeldecker), Fallback: blauer Kreis mit "S"
+$trayIco = Join-Path $script:Root 'assets\syspilot.ico'
+if (Test-Path $trayIco) {
+    try { $script:notifyIcon.Icon = [System.Drawing.Icon]::new($trayIco, 32, 32) } catch {}
+}
+if (-not $script:notifyIcon.Icon) {
+    $bmp = New-Object System.Drawing.Bitmap 32, 32
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.SmoothingMode = 'AntiAlias'
+    $g.FillEllipse((New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(79,195,247))), 2, 2, 28, 28)
+    $g.DrawString('S', (New-Object System.Drawing.Font('Segoe UI', 16, [System.Drawing.FontStyle]::Bold)), [System.Drawing.Brushes]::White, 4, 2)
+    $g.Dispose()
+    $script:notifyIcon.Icon = [System.Drawing.Icon]::FromHandle($bmp.GetHicon())
+}
 Set-SysPilotTrayTooltip 'SysPilot - PC wird ueberwacht'
 $script:notifyIcon.Visible = $true
 $script:notifyIcon.BalloonTipTitle = 'SysPilot'

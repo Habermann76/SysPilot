@@ -24,7 +24,7 @@ AllowNoIcons=yes
 LicenseFile=LICENSE
 OutputDir=installer-output
 OutputBaseFilename=SysPilot-Setup-{#MyAppVersion}-x64
-SetupIconFile=
+SetupIconFile=assets\syspilot.ico
 Compression=lzma
 SolidCompression=yes
 WizardStyle=modern
@@ -64,6 +64,7 @@ Source: "extension\*"; DestDir: "{app}\extension"; Flags: ignoreversion recurses
 Source: "extension-manager\*"; DestDir: "{app}\extension-manager"; Flags: ignoreversion recursesubdirs skipifsourcedoesntexist
 Source: "kaggle-tpu\*"; DestDir: "{app}\kaggle-tpu"; Flags: ignoreversion recursesubdirs skipifsourcedoesntexist
 Source: "reggallery\*"; DestDir: "{app}\reggallery"; Flags: ignoreversion recursesubdirs skipifsourcedoesntexist
+Source: "assets\*"; DestDir: "{app}\assets"; Flags: ignoreversion recursesubdirs
 
 [Dirs]
 Name: "{app}\backup"
