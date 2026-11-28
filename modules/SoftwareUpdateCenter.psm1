@@ -3577,7 +3577,10 @@ while ($jobs.Count -gt 0 -and (Get-Date) -lt $deadline) {
         foreach ($gl in @($got | Where-Object { $_ -is [string] -and $_ -like 'COVERAGE|*' })) {
             & $say ("[pm] " + ($gl -replace '^COVERAGE\|',''))
         }
-        $newRows = @($got | Where-Object { -not ($_ -is [string] -and $_ -like 'COVERAGE|*') })
+        # Nur echte Row-Objekte (mit Id) - bloss Strings wie
+        # "9 Aktualisierungen verfuegbar." duerfen nicht als Row
+        # durchrutschen.
+        $newRows = @($got | Where-Object { $_ -isnot [string] -and $_.PSObject.Properties['Id'] })
         $rows += $newRows
         # Progressive Anzeige: jede neue unique Row sofort an die UI
         foreach ($r in $newRows) {
@@ -3605,7 +3608,9 @@ foreach ($j in $jobs) {
     & $say ("[{0}] Timeout nach 480s - uebersprungen" -f $j.Name)
     Stop-Job $j -ErrorAction SilentlyContinue; Remove-Job $j -Force -ErrorAction SilentlyContinue
 }
-$uniq=@($seen.Keys | ForEach-Object { $rows | Where-Object { [string]$_.Id -eq $_ } | Select-Object -First 1 })
+# Fix: $_ in der inneren Where-Object-Clause bezog sich auf die Row,
+# nicht auf den Id-Key - dadurch kam immer "0 Updates insgesamt".
+$uniq=@($seen.Keys | ForEach-Object { $idKey=$_; $rows | Where-Object { [string]$_.Id -eq $idKey } | Select-Object -First 1 })
 & $say "Scan fertig: $($uniq.Count) Updates insgesamt."
 '@
     $fc.ucScanCode = $scanCode
