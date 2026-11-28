@@ -181,6 +181,15 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
   Substring-Heuristik + `Add-SysPilotAiIndexCategories` =
   Herbert-KI-Passage fuer 'Sonstige' mit Cache
   (appindex-aicat.json, inkrementell pro Rebuild);
+  **0.9.5.3-Nachtrag**: `Update-SysPilotIndexSonstige` restauriert
+  vor der KI echte scoop-Manifest-Beschreibungen
+  (`Get-SysPilotScoopManifestMap`, Name = JSON-Dateiname!) und
+  laesst die Keyword-Heuristik ueber den Bestandsindex laufen;
+  KI-Pool ist ProviderMode-aware ('local' = nur lokal mit
+  llama.cpp-Server 8390 (Vulkan/CUDA/ROCm) vor Ollama, 'auto' =
+  Cloud zuerst/lokal nur Fallback, 'cloud' = nur Cloud),
+  Round-Robin ueber bis zu 12 Provider, toleranter Antwort-Parser,
+  Fail-Streak 3 statt Abbruch nach Einzelfehler;
   **0.9.4.9** (UninstallManager.psm1 –
   „CleanSweep" Deinstallations-Center nach REA-Funktionsanalyse von
   IObit Uninstaller; Key `uninstall`; **SoftwareUpdateCenter.psm1 –

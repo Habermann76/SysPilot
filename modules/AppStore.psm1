@@ -403,58 +403,52 @@ function Add-SysPilotAiIndexCategories {
     }
     $changed = @($miss | Where-Object { $_.Cat -ne 'Sonstige' }).Count
     if ($todo.Count -eq 0) { return $changed }
-    # Provider-Strategie: lokales Ollama mit dem GROESSTEN verfuegbaren
-    # Modell ist ideal (kostenlos, privat, schnell) - Resolve-SysPilotAiModel
-    # waehlt sonst die kleinste/free-Variante, die bei 12 Kategorien
-    # schon mal danebengreift. Fallback: generische Provider-Kette.
-    $aiProvider = ''; $aiModel = ''
+    # Provider-Pool je nach ProviderMode des Users:
+    #   'local' = NUR lokale Provider - llama.cpp-Server (Port 8390,
+    #             Vulkan/CUDA/ROCm haert ans Hardware-Backend an)
+    #             zuerst, dann Ollama
+    #   'cloud' = nur Cloud-Provider
+    #   'auto'  = Cloud zuerst, lokal nur als Fallback
+    # Lokal kommt also nur zum Zug, wenn der User es explizit
+    # eingestellt hat (Mode 'local') oder alle Cloud-Wege versagen.
+    $aiMode = 'auto'
+    try { if (Get-Command Get-SysPilotAiProviderMode -ErrorAction SilentlyContinue) { $aiMode = Get-SysPilotAiProviderMode } } catch {}
+    $provPool = @()
+    $modelPref = @{}
     try {
-        $prov = @(Get-SysPilotAiProviders | Where-Object { $_.Enabled -and $_.BaseUrl -match '11434' })[0]
-        if ($prov) {
-            $ml = Get-SysPilotAiProviderModels -Provider $prov -TimeoutSec 10
-            if ($ml.Ok -and @($ml.Models).Count -gt 0) {
-                # 'herbert' ist das SysPilot-eigene Modell - erste Wahl.
-                # Sonst groesstes Modell bis ~9B: 12B+ Modelle sprengen
-                # die 90s-Timeouts bei 80 Eintraegen pro Batch.
-                $best = $null; $bestScore = -1.0
-                foreach ($mm in $ml.Models) {
-                    $id = [string]$mm.Id
-                    $paramsB = 0.0
-                    if ($id -match '(\d+(?:\.\d+)?)\s*b') { $paramsB = [double]$Matches[1] }
-                    if ($paramsB -gt 9) { continue }
-                    $score = [double]$mm.Context + ($paramsB * 1000000)
-                    if ($id -match 'herbert') { $score += 100000000 }
-                    if ($score -gt $bestScore) { $bestScore = $score; $best = $id }
-                }
-                if (-not $best) {
+        $allp = @(Get-SysPilotAiProviders | Where-Object { $_.Enabled })
+        $locals = @($allp | Where-Object { $_.Kind -eq 'local' } |
+            Sort-Object { if ($_.BaseUrl -match '8390') {0} elseif ($_.BaseUrl -match '11434') {1} else {2} })
+        $clouds = @($allp | Where-Object { $_.Kind -ne 'local' })
+        # Fuer lokale Provider das groesste Modell bis ~9B waehlen -
+        # 12B+ sprengen die Batch-Timeouts. Cloud loest sein Modell
+        # selbst auf (Rate-Limit-Alternates bleiben moeglich).
+        foreach ($lp in $locals) {
+            try {
+                $ml = Get-SysPilotAiProviderModels -Provider $lp -TimeoutSec 8
+                if ($ml.Ok -and @($ml.Models).Count -gt 0) {
+                    $best = $null; $bs = -1.0
                     foreach ($mm in $ml.Models) {
-                        $id = [string]$mm.Id
-                        $score = [double]$mm.Context
-                        if ($id -match '(\d+(?:\.\d+)?)\s*b') { $score += [double]$Matches[1] * 1000000 }
-                        if ($score -gt $bestScore) { $bestScore = $score; $best = $id }
+                        $id = [string]$mm.Id; $pb = 0.0
+                        if ($id -match '(\d+(?:\.\d+)?)\s*b') { $pb = [double]$Matches[1] }
+                        if ($pb -gt 9) { continue }
+                        $sc = [double]$mm.Context + ($pb * 1000000)
+                        if ($sc -gt $bs) { $bs = $sc; $best = $id }
                     }
+                    if ($best) { $modelPref[[string]$lp.Name] = $best }
                 }
-                if ($best) { $aiProvider = [string]$prov.Name; $aiModel = $best }
-            }
+            } catch {}
         }
+        if ($aiMode -eq 'local')    { $provPool = @($locals) }
+        elseif ($aiMode -eq 'cloud') { $provPool = @($clouds | Select-Object -First 12) }
+        else                        { $provPool = @($clouds | Select-Object -First 12) + @($locals) }
     } catch {}
     # Token-Liste fuer den Prompt
     $catList = (@($script:AppStoreAiCatTokens.GetEnumerator() | ForEach-Object { "$($_.Key)|$($_.Value)" }) -join ', ')
     $sys = 'Du bist ein Klassifizierer fuer einen Windows-App-Store. Antworte AUSSCHLIESSLICH mit Zeilen "nummer|token" - kein App-Name, keine Erklaerung, kein Markdown, keine nummerierten Wiederholungen.'
-    # Provider-Pool: lokales Ollama (falls vorhanden) zuerst, dann
-    # weitere enabled Provider. Pro Batch Round-Robin: jeder Kandidat
-    # wird einmal pro Runde probiert, der Erfolg wandert ans Ende -
-    # so verteilen sich die Batches ueber alle funktionierenden
-    # Free-Provider statt an einem Rate-Limit zu scheitern.
-    $provPool = @()
-    try {
-        $allp = @(Get-SysPilotAiProviders | Where-Object { $_.Enabled })
-        if ($aiProvider) {
-            $lp = @($allp | Where-Object { $_.Name -eq $aiProvider })[0]
-            if ($lp) { $provPool += $lp }
-        }
-        $provPool += @($allp | Where-Object { $_.Name -ne $aiProvider } | Select-Object -First 10)
-    } catch {}
+    # Round-Robin ueber den Pool: pro Batch wird jeder Kandidat einmal
+    # probiert, Erfolg wandert ans Ende - Batches verteilen sich auf
+    # alle funktionierenden Provider statt an Rate-Limits zu scheitern.
     $batches = [math]::Ceiling($todo.Count / $BatchSize)
     $done = 0
     $failStreak = 0
@@ -481,7 +475,11 @@ $($lines -join "`n")
                 $cand = $provPool[0]
                 $provPool = @($provPool | Select-Object -Skip 1) + $cand
                 $to = $(if ($cand.Kind -eq 'local') { 150 } else { 90 })
-                $r = Invoke-SysPilotAiChat -Prompt $prompt -System $sys -ProviderName ([string]$cand.Name) -TimeoutSec $to -MaxTokens 3000
+                if ($modelPref.ContainsKey([string]$cand.Name)) {
+                    $r = Invoke-SysPilotAiChat -Prompt $prompt -System $sys -ProviderName ([string]$cand.Name) -Model $modelPref[[string]$cand.Name] -TimeoutSec $to -MaxTokens 3000
+                } else {
+                    $r = Invoke-SysPilotAiChat -Prompt $prompt -System $sys -ProviderName ([string]$cand.Name) -TimeoutSec $to -MaxTokens 3000
+                }
                 if ($r.Ok -and $r.Text) { break }
                 $r = $null
                 # Lokales Modell nach erstem Fehlschlag nicht mehr
