@@ -16,17 +16,17 @@
 
 $script:AppStoreCats = @(
     @{ Id='Browser';        Name='Browser';            Keys='chrome edge firefox brave opera vivaldi zen waterfox thorium librewolf mullvad torbrowser seamonkey browser' },
-    @{ Id='Multimedia';     Name='Multimedia';         Keys='vlc mpv mpc mediaplayer kodi foobar aimp audacity handbrake gimp inkscape obs sharex greenshot flameshot screenshot video audio music player editor image photo media codec mp3 flac ogg midi synth tracker mixer podcast audiobook subtitle lyric record screen cast stream radio convert encode decode dvd bluray' },
-    @{ Id='Netzwerk & VPN'; Name='Netzwerk & VPN';     Keys='tailscale zerotier vpn wireguard openvpn cloudflare warp nordvpn proton mullvad windscribe syncthing rclone localsend putty kitty termius filezilla wireshark network torrent qbittorrent transmission utorrent btsync adb adb-tools ngrok cloudflared frp chisel proxy socks5 socks' },
-    @{ Id='Sicherheit';     Name='Sicherheit';         Keys='antivirus avast avg malwarebytes kaspersky avira bitdefender norton eset sophos defender keepass bitwarden veracrypt password manager firewall encrypt backup veeam password passwordmanager credential secret token hashcat john hydra nmap masscan wireshark' },
-    @{ Id='System & Tools'; Name='System & Tools';     Keys='7-zip 7zip winrar notepad++ ditto windirstat wiztree treesize bulkrename advancedip scanner hwinfo cpu-z gpuz process explorer sysinternals speedfan hwmonitor crystal diskmark crystalmark memtest prime95 cpu benchmark cleaner debloat optimize tweak btop htop glances fastfetch neofetch starship oh-my-posh zoxide fzf ripgrep fd bat jq yq tmux screen totalcommander doublecmd xyplorer files ranger nnn vifm mc midnight explorer filemanager taskbar dock rainmeter wallpaper theme icon cursor hotkey shortcut clipboard ditto autohotkey autokey powertoys' },
-    @{ Id='Entwicklung';    Name='Entwicklung';        Keys='git node npm python pip dotnet java jdk visualstudio vscode vscodium cursor windsurf zed jetbrains rider resharper postman insomnia githubdesktop docker kubernetes helm terraform ansible vagrant postgresql mysql mariadb sqlite redis mongodb developer code ide sdk framework runtime compiler nginx apache php ruby perl lua clang gcc llvm cmake make ninja meson bazel gradle maven sbt cargo rustup go golang swift kotlin flutter react vue angular svelte electron tauri jest playwright selenium eslint prettier typescript graphql grpc thrift api cli sdk compiler interpreter debug lint build ci cd devops sre sysadmin script automation macro batch shell bash zsh powershell pwsh cygwin msys mingw msys2 cygwin strawberry perl activeperl activetcl tcl tk wish expect' },
+    @{ Id='Multimedia';     Name='Multimedia';         Keys='vlc mpv mpc mediaplayer kodi foobar aimp audacity handbrake gimp inkscape obs sharex greenshot flameshot screenshot video audio music player editor image photo media codec mp3 flac ogg midi synth tracker mixer podcast audiobook subtitle lyric record screen cast stream radio convert encode decode dvd bluray slideshow' },
+    @{ Id='Netzwerk & VPN'; Name='Netzwerk & VPN';     Keys='tailscale zerotier vpn wireguard openvpn cloudflare warp nordvpn proton mullvad windscribe syncthing rclone localsend putty kitty termius filezilla wireshark network torrent qbittorrent transmission utorrent btsync adb adb-tools ngrok cloudflared frp chisel proxy socks5 socks vnc anydesk teamviewer rustdesk parsec moonlight netcat socat' },
+    @{ Id='Sicherheit';     Name='Sicherheit';         Keys='antivirus avast avg malwarebytes kaspersky avira bitdefender norton eset sophos defender keepass bitwarden veracrypt password manager firewall encrypt backup veeam password passwordmanager credential secret token hashcat john hydra nmap masscan wireshark adaware superantispyware spybot trendmicro fsecure gdata nod32 malware spyware antimalware' },
+    @{ Id='System & Tools'; Name='System & Tools';     Keys='7-zip 7zip winrar notepad++ ditto windirstat wiztree treesize bulkrename advancedip scanner hwinfo cpu-z gpuz process explorer sysinternals speedfan hwmonitor crystal diskmark crystalmark memtest prime95 cpu benchmark cleaner debloat optimize tweak btop htop glances fastfetch neofetch starship oh-my-posh zoxide fzf ripgrep fd bat jq yq tmux screen totalcommander doublecmd xyplorer files ranger nnn vifm mc midnight explorer filemanager taskbar dock rainmeter wallpaper theme icon cursor hotkey shortcut clipboard ditto autohotkey autokey powertoys tray autostart' },
+    @{ Id='Entwicklung';    Name='Entwicklung';        Keys='git node npm python pip dotnet java jdk visualstudio vscode vscodium cursor windsurf zed jetbrains rider resharper postman insomnia githubdesktop docker kubernetes helm terraform ansible vagrant postgresql mysql mariadb sqlite redis mongodb developer code ide sdk framework runtime compiler nginx apache php ruby perl lua clang gcc llvm cmake make ninja meson bazel gradle maven sbt cargo rustup go golang swift kotlin flutter react vue angular svelte electron tauri jest playwright selenium eslint prettier typescript graphql grpc thrift api cli sdk compiler interpreter debug lint build ci cd devops sre sysadmin script automation macro batch shell bash zsh powershell pwsh cygwin msys mingw msys2 cygwin strawberry perl activeperl activetcl tcl tk wish expect gitkraken sourcetree tortoisegit aws azure gcloud' },
     @{ Id='KI-Apps';        Name='KI-Apps';            Keys='chatgpt claude gemini copilot ollama lmstudio openwebui anythingllm jan perplexity deepseek groq openrouter mistral ai assistant llm model' },
-    @{ Id='Gaming';         Name='Gaming';             Keys='steam epicgames gog battle.net xbox geforce riot ubisoft ea origin faceit discord medal games game launcher emu emulator retroarch pcsx2 dolphin yuzu ryujinx' },
-    @{ Id='Buerowerkzeuge'; Name='Buerowerkzeuge';    Keys='libreoffice onlyoffice openoffice office word excel powerpoint pdf calibre sumatra reader pandoc typora marktypora obsidian notion joplin notes document write ebook epub mobi kindle latex tex overleaf scribus drawio diagram gantt kanban whiteboard miro excalidraw plantuml mermaid graphviz svg png jpg gif webp heic' },
+    @{ Id='Gaming';         Name='Gaming';             Keys='steam epicgames gog battle.net xbox geforce riot ubisoft ea origin faceit discord medal games game launcher emu emulator retroarch pcsx2 dolphin yuzu ryujinx lutris heroic playnite' },
+    @{ Id='Buerowerkzeuge'; Name='Buerowerkzeuge';    Keys='libreoffice onlyoffice openoffice office word excel powerpoint pdf calibre sumatra reader pandoc typora marktypora obsidian notion joplin notes document write ebook epub mobi kindle latex tex overleaf scribus drawio diagram gantt kanban whiteboard miro excalidraw plantuml mermaid graphviz svg png jpg gif webp heic bookshelf zotero mendeley' },
     @{ Id='Kommunikation';  Name='Kommunikation';      Keys='discord telegram signal whatsapp threema element matrix zoom teams slack mattermost rocket riot element webex gotomeeting meetup jitsi' },
     @{ Id='Sprachen & Uebungen'; Name='Sprachen & Uebungen'; Keys='anki duolingo quizlet language translate dictionary tutor school learn' },
-    @{ Id='Design & Media'; Name='Design & Media';     Keys='figma sketch canva photoshop gimp blender krita inkscape illustrator darktable rawtherapee davinci resolve premiere aftereffects font icon' },
+    @{ Id='Design & Media'; Name='Design & Media';     Keys='figma sketch canva photoshop gimp blender krita inkscape illustrator darktable rawtherapee davinci resolve premiere aftereffects font icon slicer cura prusaslicer orcaslicer' },
     @{ Id='Sonstige';       Name='Sonstige';           Keys='' }
 )
 
@@ -53,7 +53,11 @@ function Get-SysPilotAppIndex {
             }
             $entries += $e
         }
-        return @{ Entries=$entries; Built=[string]$j.Built; Count=[int]$j.Count; Sources=$j.Sources }
+        # Sources als Hashtable zurueckgeben - Save-SysPilotAppIndex
+        # erwartet [hashtable], ConvertFrom-Json liefert PSCustomObject.
+        $srcH = @{}
+        if ($j.Sources) { foreach ($p in $j.Sources.PSObject.Properties) { $srcH[$p.Name] = $p.Value } }
+        return @{ Entries=$entries; Built=[string]$j.Built; Count=[int]$j.Count; Sources=$srcH }
     } catch { return @{ Entries=@(); Built=''; Count=0; Sources=@{} } }
 }
 
@@ -186,6 +190,29 @@ function Get-SysPilotIndexFromChoco {
     return $rows
 }
 
+function Get-SysPilotScoopManifestMap {
+    <# name(normalisiert) -> description aus den lokalen
+       scoop-Bucket-Manifests (~/scoop/buckets/*/bucket/*.json).
+       Liefert echte Kurzbeschreibungen statt 'Scoop (bucket)'. #>
+    $map = @{}
+    $root = Join-Path $env:USERPROFILE 'scoop\buckets'
+    if (-not (Test-Path $root)) { return $map }
+    Get-ChildItem $root -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+        $bd = Join-Path $_.FullName 'bucket'
+        if (-not (Test-Path $bd)) { return }
+        Get-ChildItem $bd -Filter '*.json' -File -ErrorAction SilentlyContinue | ForEach-Object {
+            try {
+                $j = Get-Content $_.FullName -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+                # scoop-Manifeste haben kein 'name'-Feld - der Name
+                # steht im Dateinamen (bucket/<name>.json)
+                $nm = [string]$_.BaseName; $ds = [string]$j.description
+                if ($nm -and $ds) { $map[(Get-SysPilotIndexNorm $nm)] = $ds }
+            } catch {}
+        }
+    }
+    return $map
+}
+
 function Get-SysPilotIndexFromScoop {
     <# Scoop-Bucket-Apps (ANSI-Output wird gestrippt). #>
     $rows = @()
@@ -193,6 +220,7 @@ function Get-SysPilotIndexFromScoop {
     try { if (Get-Command Get-SysPilotScoopExeLocal -ErrorAction SilentlyContinue) { $exe = Get-SysPilotScoopExeLocal } } catch {}
     if (-not $exe) { $exe = (Get-Command scoop.exe -ErrorAction SilentlyContinue).Source }
     if (-not $exe) { return $rows }
+    $manifestMap = $null
     try {
         $out = & $exe search '' 2>&1 | Out-String
         $out = $out -replace "`e\[[0-9;]*m",''
@@ -203,8 +231,13 @@ function Get-SysPilotIndexFromScoop {
             if ($nm -match '^(Name|Results|----|Software|Bucket)') { continue }
             if ($nm -notmatch '^[a-zA-Z0-9][\w.\-]*$') { continue }
             $bucket = $t[2]
+            # Manifest-Beschreibung nachladen (einmalig gemappt)
+            if ($null -eq $manifestMap) { $manifestMap = Get-SysPilotScoopManifestMap }
+            $desc = ''
+            $mk = $manifestMap[(Get-SysPilotIndexNorm $nm)]
+            if ($mk) { $desc = $mk }
             $rows += [pscustomobject]@{
-                Name=$nm; Desc="Scoop ($bucket)"; Cat=''
+                Name=$nm; Desc="$(if($desc){"$desc "})Scoop ($bucket)"; Cat=''
                 Page="https://scoop.sh/#/$bucket/$nm"
                 Managers=@{ scoop="$bucket/$nm" }
                 Source='scoop'; Priority=30
@@ -349,6 +382,10 @@ function Add-SysPilotAiIndexCategories {
     $say = { param($m) if ($OnProgress) { $null = & $OnProgress ([string]$m) } }
     $miss = @($Entries | Where-Object { $_.Cat -eq 'Sonstige' })
     if ($miss.Count -eq 0) { return 0 }
+    # Common/AiAssist bei Bedarf nachladen (headless Aufruf ohne GUI)
+    if (-not (Get-Command Import-SysPilotModule -ErrorAction SilentlyContinue)) {
+        Import-Module (Join-Path $PSScriptRoot 'Common.psm1') -Force -ErrorAction SilentlyContinue
+    }
     # Provider verfuegbar? (Import + Enabled-Check)
     try {
         if (-not (Get-Command Invoke-SysPilotAiChat -ErrorAction SilentlyContinue)) { Import-SysPilotModule -Name 'AiAssist' -ErrorAction SilentlyContinue }
@@ -376,12 +413,26 @@ function Add-SysPilotAiIndexCategories {
         if ($prov) {
             $ml = Get-SysPilotAiProviderModels -Provider $prov -TimeoutSec 10
             if ($ml.Ok -and @($ml.Models).Count -gt 0) {
+                # 'herbert' ist das SysPilot-eigene Modell - erste Wahl.
+                # Sonst groesstes Modell bis ~9B: 12B+ Modelle sprengen
+                # die 90s-Timeouts bei 80 Eintraegen pro Batch.
                 $best = $null; $bestScore = -1.0
                 foreach ($mm in $ml.Models) {
                     $id = [string]$mm.Id
-                    $score = [double]$mm.Context
-                    if ($id -match '(\d+(?:\.\d+)?)\s*b') { $score += [double]$Matches[1] * 1000000 }
+                    $paramsB = 0.0
+                    if ($id -match '(\d+(?:\.\d+)?)\s*b') { $paramsB = [double]$Matches[1] }
+                    if ($paramsB -gt 9) { continue }
+                    $score = [double]$mm.Context + ($paramsB * 1000000)
+                    if ($id -match 'herbert') { $score += 100000000 }
                     if ($score -gt $bestScore) { $bestScore = $score; $best = $id }
+                }
+                if (-not $best) {
+                    foreach ($mm in $ml.Models) {
+                        $id = [string]$mm.Id
+                        $score = [double]$mm.Context
+                        if ($id -match '(\d+(?:\.\d+)?)\s*b') { $score += [double]$Matches[1] * 1000000 }
+                        if ($score -gt $bestScore) { $bestScore = $score; $best = $id }
+                    }
                 }
                 if ($best) { $aiProvider = [string]$prov.Name; $aiModel = $best }
             }
@@ -390,8 +441,23 @@ function Add-SysPilotAiIndexCategories {
     # Token-Liste fuer den Prompt
     $catList = (@($script:AppStoreAiCatTokens.GetEnumerator() | ForEach-Object { "$($_.Key)|$($_.Value)" }) -join ', ')
     $sys = 'Du bist ein Klassifizierer fuer einen Windows-App-Store. Antworte AUSSCHLIESSLICH mit Zeilen "nummer|token" - kein App-Name, keine Erklaerung, kein Markdown, keine nummerierten Wiederholungen.'
+    # Provider-Pool: lokales Ollama (falls vorhanden) zuerst, dann
+    # weitere enabled Provider. Pro Batch Round-Robin: jeder Kandidat
+    # wird einmal pro Runde probiert, der Erfolg wandert ans Ende -
+    # so verteilen sich die Batches ueber alle funktionierenden
+    # Free-Provider statt an einem Rate-Limit zu scheitern.
+    $provPool = @()
+    try {
+        $allp = @(Get-SysPilotAiProviders | Where-Object { $_.Enabled })
+        if ($aiProvider) {
+            $lp = @($allp | Where-Object { $_.Name -eq $aiProvider })[0]
+            if ($lp) { $provPool += $lp }
+        }
+        $provPool += @($allp | Where-Object { $_.Name -ne $aiProvider } | Select-Object -First 10)
+    } catch {}
     $batches = [math]::Ceiling($todo.Count / $BatchSize)
     $done = 0
+    $failStreak = 0
     for ($b = 0; $b -lt $batches -and $b -lt $MaxBatches; $b++) {
         $slice = @($todo | Select-Object -Skip ($b * $BatchSize) -First $BatchSize)
         & $say "KI-Kategorie Batch $($b+1)/$([math]::Min($batches,$MaxBatches)) ($($slice.Count) Apps) ..."
@@ -406,35 +472,57 @@ Antworte AUSSCHLIESSLICH mit Zeilen "nummer|token" (z.B. "3|browser"), genau ein
 $($lines -join "`n")
 "@
         try {
-            if ($aiProvider) {
-                $r = Invoke-SysPilotAiChat -Prompt $prompt -System $sys -ProviderName $aiProvider -Model $aiModel -TimeoutSec 90
-            } else {
-                $r = Invoke-SysPilotAiChat -Prompt $prompt -System $sys -TimeoutSec 60
+            $r = $null
+            # Max. eine Pool-Runde pro Batch - bei komplett totem
+            # Netz nicht ewig an Timeouts haengen.
+            $poolSize = $provPool.Count
+            for ($t = 0; $t -lt [Math]::Min($poolSize,6); $t++) {
+                if ($provPool.Count -eq 0) { break }
+                $cand = $provPool[0]
+                $provPool = @($provPool | Select-Object -Skip 1) + $cand
+                $to = $(if ($cand.Kind -eq 'local') { 150 } else { 90 })
+                $r = Invoke-SysPilotAiChat -Prompt $prompt -System $sys -ProviderName ([string]$cand.Name) -TimeoutSec $to -MaxTokens 3000
+                if ($r.Ok -and $r.Text) { break }
+                $r = $null
+                # Lokales Modell nach erstem Fehlschlag nicht mehr
+                # probieren - spart pro Batch ~150s Timeout.
+                if ($cand.Kind -eq 'local') { $provPool = @($provPool | Where-Object { $_.Name -ne $cand.Name }) }
             }
-            if (-not $r.Ok -or -not $r.Text) {
-                # Lokaler Versuch fehlgeschlagen -> generische Kette einmalig
-                if ($aiProvider) { $r = Invoke-SysPilotAiChat -Prompt $prompt -System $sys -TimeoutSec 60 }
-                else { break }
+            if (-not $r -or -not $r.Ok -or -not $r.Text) {
+                # Bei wackeligem Netz einzelne Fehlschlaege ueberspringen
+                # statt abzubrechen - Eintraege bleiben 'Sonstige' und
+                # werden beim naechsten Lauf nachgeholt (Cache).
+                $failStreak++
+                if ($failStreak -ge 3) { break }
+                continue
             }
-            if (-not $r.Ok -or -not $r.Text) { break }
+            $failStreak = 0
             foreach ($ln in ([string]$r.Text -split "`r?`n")) {
-                if ($ln -match '^\s*(\d+)\s*[\.\):\-|]?\s*([A-Za-zÄÖÜäöüß]+)') {
-                    $n = [int]$Matches[1]; $tok = $Matches[2].ToLower()
-                    $tok = $tok -replace '[^a-zäöüß]',''
-                    # Token-Aliase + direktes Cat-Match zulaessig
-                    $catId = $null
-                    if ($script:AppStoreAiCatTokens.Contains($tok)) { $catId = $script:AppStoreAiCatTokens[$tok] }
-                    else {
-                        foreach ($kv in $script:AppStoreAiCatTokens.GetEnumerator()) {
-                            $cn = ([regex]::Replace($kv.Value.ToLower(),'[^a-zäöüß]',''))
-                            if ($tok -eq $cn -or $tok -eq ([regex]::Replace($kv.Key,'[^a-z]',''))) { $catId = $kv.Value; break }
-                        }
+                # Toleranter Parse: Markdown (**`, #, >), fuehrende
+                # Aufzaehlungszeichen und Cat-Namen statt nur Tokens
+                # werden akzeptiert - Modelle liefern selten das
+                # exakte "n|token"-Format.
+                if ($ln -notmatch '^\s*[*_`#>\-]*\s*(\d{1,3})\b(.*)$') { continue }
+                $n = [int]$Matches[1]
+                $rest = $Matches[2] -replace '[*_`#>]','' -replace '^[\s\.\):\-|]+','' -replace '[\s\.\):\-|]+$',''
+                $tok = ([regex]::Replace($rest.ToLower(),'[^a-zäöüß]',''))
+                if (-not $tok) { continue }
+                $catId = $null
+                foreach ($kv in $script:AppStoreAiCatTokens.GetEnumerator()) {
+                    $kn = ([regex]::Replace($kv.Key.ToLower(),'[^a-z]',''))
+                    $cn = ([regex]::Replace($kv.Value.ToLower(),'[^a-zäöüß]',''))
+                    $hit = $false
+                    foreach ($cand in @($kn,$cn) | Where-Object { $_.Length -ge 3 }) {
+                        if ($tok.StartsWith($cand)) { $hit = $true; break }
                     }
-                    if ($catId -and $n -ge 1 -and $n -le $slice.Count) {
-                        $slice[$n-1].Cat = $catId
-                        $cache[(Get-SysPilotIndexNorm "$($slice[$n-1].Name) $($slice[$n-1].Desc)")] = $catId
-                        $changed++
-                    }
+                    # 2-Zeichen-Token 'ki' nur exakt (sonst 'kindle' -> KI)
+                    if (-not $hit -and $kn.Length -le 2 -and ($tok -eq $kn -or $tok.StartsWith($kn + 'apps'))) { $hit = $true }
+                    if ($hit) { $catId = $kv.Value; break }
+                }
+                if ($catId -and $n -ge 1 -and $n -le $slice.Count) {
+                    $slice[$n-1].Cat = $catId
+                    $cache[(Get-SysPilotIndexNorm "$($slice[$n-1].Name) $($slice[$n-1].Desc)")] = $catId
+                    $changed++
                 }
             }
             $done += $slice.Count
@@ -453,6 +541,31 @@ function Update-SysPilotIndexSonstige {
     if (@($idx.Entries).Count -eq 0) { return @{ Ok=$false; Error='Kein Index vorhanden'; Changed=0; Before=0; Rest=0 } }
     $before = @($idx.Entries | Where-Object { $_.Cat -eq 'Sonstige' }).Count
     $say = { param($m) if ($OnProgress) { $null = & $OnProgress ([string]$m) } }
+    # Vorstufe 0: scoop-Eintraegen echte Manifest-Beschreibungen
+    # geben - 'Scoop (extras)' als Desc ist fuer Heuristik+KI nutzlos.
+    $scoopEnriched = 0
+    $scoopMap = $null
+    foreach ($e in @($idx.Entries | Where-Object { $_.Cat -eq 'Sonstige' -and $_.Managers.scoop })) {
+        if ($null -eq $scoopMap) { $scoopMap = Get-SysPilotScoopManifestMap }
+        $sp = [string]$e.Managers.scoop
+        $snm = ($sp -split '/')[-1]
+        $mk = $scoopMap[(Get-SysPilotIndexNorm $snm)]
+        if ($mk -and "$($e.Desc)" -notmatch [regex]::Escape($mk.Substring(0,[Math]::Min(30,$mk.Length)))) {
+            $e.Desc = "$(if($e.Desc -and $e.Desc -ne 'Scoop'){$e.Desc.Trim()+' '})$mk"
+            $scoopEnriched++
+        }
+    }
+    if ($scoopEnriched -gt 0) { & $say "Scoop-Manifeste: $scoopEnriched Beschreibungen nachgeladen" }
+    # Vorstufe: Keyword-Heuristik erneut laufen lassen - der Index
+    # persistiert aeltere Kategorien, die Heuristik wurde seitdem
+    # erweitert. Loest den Grossteil der 'Sonstige' kostenlos auf.
+    $heur = 0
+    foreach ($e in @($idx.Entries | Where-Object { $_.Cat -eq 'Sonstige' })) {
+        $c = Get-SysPilotIndexCat -Name ([string]$e.Name) -Desc ([string]$e.Desc)
+        if ($c -ne 'Sonstige') { $e.Cat = $c; $heur++ }
+    }
+    if ($heur -gt 0) { & $say "Keyword-Heuristik: $heur Eintraege neu einsortiert" }
+    $before = @($idx.Entries | Where-Object { $_.Cat -eq 'Sonstige' }).Count
     & $say "Sonstige: $before Eintraege - KI-Kategorisierung startet ..."
     $changed = Add-SysPilotAiIndexCategories -Entries $idx.Entries -MaxBatches $MaxBatches -OnProgress $OnProgress
     $rest = @($idx.Entries | Where-Object { $_.Cat -eq 'Sonstige' }).Count
