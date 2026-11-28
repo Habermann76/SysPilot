@@ -1529,32 +1529,42 @@ function Show-SysPilotCheckupWindow {
         $rs.ApartmentState = 'STA'; $rs.ThreadOptions = 'ReuseThread'
         $rs.Open()
         $rs.SessionStateProxy.SetVariable('Root', $script:Root)
+        # ConcurrentQueue statt $ps.Output: Letzteres puffert auf
+        # diesem Powershell-Pfad komplett bis EndInvoke - 
+        # kam nie ein echtes Live-Streaming an.
+        $script:scanQueue = New-Object 'System.Collections.Concurrent.ConcurrentQueue[object]'
+        $rs.SessionStateProxy.SetVariable('scanQueue', $script:scanQueue)
         $ps = [powershell]::Create()
         $ps.Runspace = $rs
         [void]$ps.AddScript({
+            param($sq)
             Get-ChildItem (Join-Path $Root 'modules') -Filter '*.psm1' | ForEach-Object { Import-Module $_.FullName -Force -Global -WarningAction SilentlyContinue }
-            Invoke-SysPilotCheckupScan -Quiet -Stream
-        })
+            Invoke-SysPilotCheckupScan -Quiet -Stream | ForEach-Object { $sq.Enqueue($_) }
+        }).AddArgument($script:scanQueue)
         $script:scanPs = $ps; $script:scanRs = $rs
         $script:scanHandle = $ps.BeginInvoke()
         $scanTimer.Start()
     }
 
     $scanTimer.Add_Tick({
-        # Live-Drain: neue Scan-Ergebnisse sofort in die Liste
-        if ($script:scanPs -and $script:scanPs.Output) {
-            $pending = $script:scanPs.Output
-            while ($script:checkupSeen -lt $pending.Count) {
-                $raw = $pending[$script:checkupSeen]
-                $script:checkupSeen++
-                if ($null -eq $raw -or $raw -is [string] -or -not $raw.PSObject.Properties['Id']) { continue }
+        # Live-Drain: ConcurrentQueue - Objekte kommen wirklich
+        # waehrend des Scans an (kein $ps.Output-Puffering)
+        if ($script:scanQueue) {
+            $raw = $null
+            while ($script:scanQueue.TryDequeue([ref]$raw)) {
+                if ($null -eq $raw) { $raw=$null; continue }
+                # Fortschritts-Marker: "Pruefe X (i/n)" live anzeigen
+                if ($raw.PSObject.Properties['Prog']) {
+                    $script:checkupScanTotal = [int]$raw.Total
+                    $cctrl.ScanBar.IsIndeterminate = $false
+                    $cctrl.ScanBar.Maximum = [double]$raw.Total
+                    $cctrl.ScanBar.Value = [double]$raw.Idx
+                    $cctrl.StatusText.Text = "Pruefe: $($raw.Name) ($($raw.Idx)/$($raw.Total))"
+                    $raw=$null; continue
+                }
+                if ($raw -is [string] -or -not $raw.PSObject.Properties['Id']) { $raw=$null; continue }
                 $script:checkupItems.Add((& $toUiItem $raw))
-            }
-            if ($script:checkupSeen -gt 0) {
-                $cctrl.ScanBar.IsIndeterminate = $false
-                $cctrl.ScanBar.Maximum = $script:checkupScanTotal
-                $cctrl.ScanBar.Value = [Math]::Min($script:checkupSeen, $script:checkupScanTotal)
-                $cctrl.StatusText.Text = "Scan laeuft ... ($($script:checkupSeen)/$($script:checkupScanTotal) Bereiche)"
+                $raw=$null
             }
         }
         if (-not $script:scanHandle.IsCompleted) { return }
@@ -1565,11 +1575,15 @@ function Show-SysPilotCheckupWindow {
         $out = $script:scanPs.EndInvoke($script:scanHandle)
         $script:scanPs.Dispose(); $script:scanRs.Close(); $script:scanRs.Dispose()
 
-        # Rest nachziehen (falls Output-Drain etwas verpasst hat)
-        foreach ($raw in @($out)) {
-            if ($null -eq $raw -or $raw -is [string] -or -not $raw.PSObject.Properties['Id']) { continue }
-            if (@($script:checkupItems | Where-Object { $_.Id -eq $raw.Id }).Count -eq 0) {
-                $script:checkupItems.Add((& $toUiItem $raw))
+        # Rest-Queue nachziehen (Tick-Intervall kann Rest enthalten)
+        if ($script:scanQueue) {
+            $raw = $null
+            while ($script:scanQueue.TryDequeue([ref]$raw)) {
+                if ($null -ne $raw -and $raw -isnot [string] -and $raw.PSObject.Properties['Id'] -and
+                    @($script:checkupItems | Where-Object { $_.Id -eq $raw.Id }).Count -eq 0) {
+                    $script:checkupItems.Add((& $toUiItem $raw))
+                }
+                $raw = $null
             }
         }
         $foundCount = @($script:checkupItems | Where-Object { $_.Found }).Count

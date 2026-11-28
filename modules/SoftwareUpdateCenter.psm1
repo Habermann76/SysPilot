@@ -3567,6 +3567,7 @@ $jobs += Start-Job -Name 'scoop-pm'-ScriptBlock $mkPm     -ArgumentList $modDir
 $rows=@(); $deadline=(Get-Date).AddSeconds(480)
 $doneN=0; $totN=3
 $seen=@{}
+$lastHb = Get-Date
 while ($jobs.Count -gt 0 -and (Get-Date) -lt $deadline) {
     $done = @($jobs | Where-Object { $_.State -in @('Completed','Failed','Stopped') })
     foreach ($d in $done) {
@@ -3587,6 +3588,14 @@ while ($jobs.Count -gt 0 -and (Get-Date) -lt $deadline) {
         $oq.Enqueue([pscustomobject]@{Type='prog';Idx=$doneN;Total=$totN;Name=[string]$d.Name;Kind='Scan'})
         & $say ("[{0}] {1} Update(s) gefunden" -f $d.Name, @($got).Count)
         Remove-Job $d -Force -ErrorAction SilentlyContinue
+    }
+    # Heartbeat: die PM-Scans liefern ihre Rows erst am Ende - alle
+    # ~8s melden, welche Quellen noch laufen, damit die UI nicht
+    # waehrend laengerer Scans wie eingefroren wirkt.
+    if (((Get-Date) - $lastHb).TotalSeconds -ge 8) {
+        $lastHb = Get-Date
+        $running = @($jobs | ForEach-Object { $_.Name }) -join ' + '
+        if ($running) { $oq.Enqueue([pscustomobject]@{Type='prog';Idx=$doneN;Total=$totN;Name="laeuft: $running";Kind='Scan'}) }
     }
     if ($jobs.Count -gt 0) { Start-Sleep -Milliseconds 400 }
 }

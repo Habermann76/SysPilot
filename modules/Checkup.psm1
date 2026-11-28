@@ -558,6 +558,10 @@ function Invoke-SysPilotCheckupScan {
             Critical   = $false
             Skipped    = $false
         }
+        # Stream-Modus: Fortschritts-Marker VOR jedem Scan-Schritt,
+        # damit die GUI live "Pruefe X (i/n)" anzeigen kann - die
+        # ersten Checks (Datentraeger etc.) brauchen mitunter laenger.
+        if ($Stream) { [pscustomobject]@{ Prog=$true; Idx=$i; Total=$items.Count; Name=$item.Name } }
         if ($item.NeedsAdmin -and -not (Test-SysPilotAdmin)) {
             $r.Skipped = $true
             $r.Summary = 'uebersprungen (braucht Admin)'
