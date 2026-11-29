@@ -457,6 +457,19 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
   `...SuggestionsWindow` in AiAssist.psm1, `-Owner`-Parameter optional,
   `Add-Type -AssemblyName PresentationFramework,...` am Funktionsanfang,
   Console-Fallback vorsehen).
+- **KI-Kuration wo moeglich (verbindlich)**: Metadaten, Klassifizierungen
+  und Anreicherungen, die sich aendern (Provider-Kosten, Inhaltsfilter,
+  Kategorien, Beschreibungen, Sortierungen) NICHT rein hardcoden — das
+  Muster **kuratierte Basis-Tabelle + Herbert-KI-Overlay** verwenden:
+  Vorbild `Get-SysPilotAiProviderIntel` (Basis) + `Invoke-SysPilotAiIntelCurate`
+  → `ai-intel-extra.json` (Overlay mit Vorrang vor 'unbekannt'); ebenso
+  `Add-SysPilotAiIndexCategories` + `appindex-aicat.json`-Cache im
+  Megastore. KI-Antworten IMMER validieren (JSON-Array-Regex,
+  Schema-Check, nur bekannte Enum-Werte) und bei Fehlschlag auf die
+  heuristische Basis zurueckfallen — ein KI-Ausfall darf nie
+  Datenverlust, leere Ergebnisse oder ungueltige Kategorien erzeugen.
+  Modell-Level-Hinweise (unzensiert/abliterated/heretic) via
+  `Get-SysPilotModelContentHint` — Keyword-Heuristik, keine Garantie.
 - **GetNewClosure + `$script:` in Modulen = FALLE (0.9.5.0, verbindlich):**
   In **Modul-Context** sehen `.GetNewClosure()`-Scriptblöcke (WPF-Click-
   Handler, Timer-Ticks) die Modul-`$script:`-Variablen **nicht** — der
