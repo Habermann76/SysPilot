@@ -649,10 +649,11 @@ function Send-SysPilotKiMessage {
                         'fail' { $progQ.Enqueue(("{0} FAIL {1:N1}s: {2}" -f $s.Provider, ($s.ElapsedMs/1000), $s.Error)) }
                         'skip' { $progQ.Enqueue(("{0} uebersprungen" -f $s.Provider)) }
                         'cooldown' { $progQ.Enqueue(("{0}: Quota erschoepft - {1}min Cooldown" -f $s.Provider, $s.Minutes)) }
+                        'trim' { $progQ.Enqueue(("{0}: Payload zu gross - Kontext gekuerzt, Retry" -f $s.Provider)) }
                     }
                 } catch {}
             }
-            Invoke-SysPilotAiChat -Prompt $prompt -System $sys -History $hist -McpToolDefs $defs -TimeoutSec 180 -ProviderName $provName -Model $modelSel -Images $imgs -OnTry $onTry -OnStatus $onStatus
+            Invoke-SysPilotAiChat -Prompt $prompt -System $sys -History $hist -McpToolDefs $defs -TimeoutSec 240 -ProviderName $provName -Model $modelSel -Images $imgs -OnTry $onTry -OnStatus $onStatus
         }).AddArgument($modCommon).AddArgument($modAi).AddArgument($modMcp).AddArgument($q).AddArgument($sys).AddArgument($hist).AddArgument($useMcp).AddArgument($provName).AddArgument($modelSel).AddArgument($imgsToSend).AddArgument($script:kiTryQ)
         $script:kiAsync = $script:kiPs.BeginInvoke()
         $kiPoll.Start()

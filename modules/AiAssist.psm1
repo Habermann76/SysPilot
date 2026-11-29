@@ -3351,8 +3351,8 @@ function Invoke-SysPilotAiChat {
             $lk = $p.BaseUrl.ToLower().TrimEnd('/')
             if ($latMap.ContainsKey($lk) -and ((Get-Date) - [datetime]$latMap[$lk].At).TotalDays -lt 14) {
                 $lm = [double]$latMap[$lk].Ms
-                if ($lm -gt 30000) { $effTimeout = [Math]::Min($TimeoutSec, 120) }
-                elseif ($lm -gt 15000) { $effTimeout = [Math]::Min($TimeoutSec, 150) }
+                if ($lm -gt 30000) { $effTimeout = [Math]::Min($TimeoutSec, 180) }
+                elseif ($lm -gt 15000) { $effTimeout = [Math]::Min($TimeoutSec, 210) }
             }
         } catch {}
         # Plan-Rolle: PlanModel nur bei "seinem" Provider nutzen -
@@ -3391,6 +3391,7 @@ function Invoke-SysPilotAiChat {
                 $reqMessages += @{ role='user'; content=("$Prompt$note") }
             }
         }
+        $trimmedPayload = $false
         for ($attempt = 0; $attempt -lt 6; $attempt++) {
             $useTools = ($openAiTools.Count -gt 0 -and $attempt -eq 0)
             $bodyObj = @{
@@ -3445,6 +3446,36 @@ function Invoke-SysPilotAiChat {
             } catch {
                 if ($useTools) { continue }   # Provider kann kein tools -> ohne Tools erneut
                 $errMsg = "$($_.Exception.Message)"
+                # 413 Payload Too Large: Kontext einmal kuerzen und
+                # beim selben Provider/Modell erneut versuchen -
+                # spart den Sprung in die Fallback-Kette.
+                if (-not $trimmedPayload -and $errMsg -match '(?i)413|payload|too large|entity too large') {
+                    $trimmedPayload = $true
+                    try {
+                        $trim = @()
+                        foreach ($m in @($reqMessages)) {
+                            $mc = $m.content
+                            if ($m.role -eq 'system' -and $mc -is [string] -and $mc.Length -gt 8000) {
+                                $m = @{ role='system'; content=($mc.Substring(0,8000) + "`n[... System-Prompt gekuerzt wegen Provider-Payload-Limit ...]") }
+                            }
+                            $trim += $m
+                        }
+                        # Aelteste Nicht-System-Nachrichten opfern, bis der
+                        # serialisierte Body unter ~48KB liegt
+                        while ($trim.Count -gt 2) {
+                            $sz = [Text.Encoding]::UTF8.GetByteCount((@{ model=$model; messages=$trim; temperature=0.3; max_tokens=$MaxTokens } | ConvertTo-Json -Depth 12 -Compress))
+                            if ($sz -lt 49152) { break }
+                            $idx = -1
+                            for ($i = 1; $i -lt $trim.Count - 1; $i++) { if ($trim[$i].role -ne 'system') { $idx = $i; break } }
+                            if ($idx -lt 0) { break }
+                            $trim = @($trim[0..($idx-1)] + $trim[($idx+1)..($trim.Count-1)])
+                        }
+                        $reqMessages = $trim
+                        Write-SysPilotLog "KI-Chat $($p.Name): 413 Payload - Kontext gekuerzt, Retry"
+                        if ($OnStatus) { try { & $OnStatus @{ Type='trim'; Provider=[string]$p.Name; Model=[string]$model } } catch {} }
+                    } catch {}
+                    continue
+                }
                 # Rate-Limit/Quota: naechstes Modell desselben Providers
                 # versuchen (Freikontingent ist pro Modell) - spart den
                 # Sprung zum naechsten Provider und bleibt budget-schoen.
@@ -3935,13 +3966,14 @@ function Show-SysPilotAiChat {
                 'fail' { Write-Host ("    ! {0} / {1} fehlgeschlagen nach {2:N1}s: {3}" -f $s.Provider, $s.Model, ($s.ElapsedMs/1000), $s.Error) -ForegroundColor Red }
                 'skip' { Write-Host ("    - {0} uebersprungen ({1})" -f $s.Provider, $s.Reason) -ForegroundColor DarkGray }
                 'cooldown' { Write-Host ("    - {0}: Quota erschoepft - {1}min Cooldown" -f $s.Provider, $s.Minutes) -ForegroundColor DarkYellow }
+                'trim' { Write-Host ("    ~ {0}: Payload zu gross - Kontext gekuerzt, Retry" -f $s.Provider) -ForegroundColor Yellow }
             }
         }
         $knowTxt = ''
         try { $knowTxt = Get-SysPilotHerbertKnowledge } catch {}
         $sysFull = 'Du bist Pilot Herbert, der Bord-Assistent von SysPilot (Flug 667), einem Windows-Wartungs-Tool. Antworte knapp und konkret auf Deutsch, wenn nicht anders gewuenscht.'
         if ($knowTxt) { $sysFull += "`n`nHERBERT-WISSEN:`n$knowTxt" }
-        $r = Invoke-SysPilotAiChat -Prompt $q -History $history -System $sysFull -TimeoutSec 180 -OnTry $onTry -OnStatus $onStatus
+        $r = Invoke-SysPilotAiChat -Prompt $q -History $history -System $sysFull -TimeoutSec 240 -OnTry $onTry -OnStatus $onStatus
         if (-not $r.Ok) {
             Write-Host "  [!] $($r.Error)" -ForegroundColor Red
             Write-Host '  Tipp: SysPilot -> KI-Assistenz -> Provider einrichten' -ForegroundColor DarkYellow
@@ -6398,7 +6430,7 @@ function Show-SysPilotAiVoiceChat {
         Write-Host "  Du: $q" -ForegroundColor Cyan
         if ($q -match '^/(quit|exit)') { return }
         if ($q -match '^/clear') { $history = @(); Write-Host '  Verlauf geloescht.' -ForegroundColor DarkGray; continue }
-        $r = Invoke-SysPilotAiChat -Prompt $q -History $history -TimeoutSec 180
+        $r = Invoke-SysPilotAiChat -Prompt $q -History $history -TimeoutSec 240
         if (-not $r.Ok) { Write-Host "  [!] $($r.Error)" -ForegroundColor Red; continue }
         $history += @{ role='user'; content=$q }
         $history += @{ role='assistant'; content=$r.Text }
@@ -9281,10 +9313,11 @@ function Show-SysPilotHerbertAssistant {
                             'fail' { $tryQ.Enqueue(("{0} FAIL {1:N1}s: {2}" -f $s.Provider, ($s.ElapsedMs/1000), $s.Error)) }
                             'skip' { $tryQ.Enqueue(("{0} uebersprungen" -f $s.Provider)) }
                             'cooldown' { $tryQ.Enqueue(("{0}: Quota erschoepft - {1}min Cooldown" -f $s.Provider, $s.Minutes)) }
+                            'trim' { $tryQ.Enqueue(("{0}: Payload zu gross - Kontext gekuerzt, Retry" -f $s.Provider)) }
                         }
                     } catch {}
                 }
-                Invoke-SysPilotAiChat -Prompt $prompt -System $sysPrompt -History $hist -McpToolDefs $defs -Images $chatImgs -ProviderName $provName -Model $modelSel -TimeoutSec 180 -OnTry $onTry -OnStatus $onStatus
+                Invoke-SysPilotAiChat -Prompt $prompt -System $sysPrompt -History $hist -McpToolDefs $defs -Images $chatImgs -ProviderName $provName -Model $modelSel -TimeoutSec 240 -OnTry $onTry -OnStatus $onStatus
             })
             $st.async=$st.ps.BeginInvoke()
             $poll.Start()
