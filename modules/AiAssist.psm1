@@ -3287,6 +3287,22 @@ function Invoke-SysPilotAiChat {
         }
         $failBypass = ($freshCount -eq 0)
     }
+    # Fail-Open global: werden ALLE Provider von mindestens einer Sperre
+    # uebersprungen (Fail-Cache, Health-Tot, Quota-Cooldown), ist Sperren
+    # wirkungslos - sonst Ok=False ohne einen einzigen Versuch.
+    $noSkip = $false
+    if (-not $ProviderName) {
+        $skipAll = $true
+        foreach ($pp in $providers) {
+            $ppk = "$($pp.BaseUrl)".ToLower().TrimEnd('/')
+            $sFail = (-not $failBypass) -and (($script:AiProviderFailCache.ContainsKey($ppk) -and (((Get-Date) - $script:AiProviderFailCache[$ppk]).TotalMinutes -lt 15)) -or ($provFails.ContainsKey($ppk) -and $provFails[$ppk] -gt $provFailCut))
+            $sHealth = (-not $strict) -and ($aliveCount -gt 0) -and $healthDead.ContainsKey($ppk)
+            $sCool = $false
+            if (-not $strict) { try { $sCool = [bool](Test-SysPilotAiProviderCooledDown -Provider $pp) } catch {} }
+            if (-not ($sFail -or $sHealth -or $sCool)) { $skipAll = $false; break }
+        }
+        $noSkip = $skipAll
+    }
     $swTotal = [Diagnostics.Stopwatch]::StartNew()
     foreach ($p in $providers) {
         # Auto-Modus: kuerzlich fehlgeschlagene Provider ueberspringen
@@ -3294,7 +3310,7 @@ function Invoke-SysPilotAiChat {
         # bei jedem Versand Dutzende tote Endpunkte abarbeitet.
         $pk = $p.BaseUrl.ToLower().TrimEnd('/')
         $failHit = $false
-        if (-not $ProviderName -and -not $failBypass) {
+        if (-not $ProviderName -and -not $failBypass -and -not $noSkip) {
             if ($script:AiProviderFailCache.ContainsKey($pk)) {
                 $ft = $script:AiProviderFailCache[$pk]
                 if (((Get-Date) - $ft).TotalMinutes -lt 15) { $failHit = $true }
@@ -3309,7 +3325,7 @@ function Invoke-SysPilotAiChat {
         # Health-tot (<6h /models-FAIL): ueberspringen solange es
         # ueberhaupt gesunde Provider gibt. Strikter Pin/ProviderName
         # ignoriert das (User-Wahl hat Vorrang).
-        if (-not $ProviderName -and -not $strict -and $aliveCount -gt 0 -and $healthDead.ContainsKey($pk)) {
+        if (-not $ProviderName -and -not $strict -and -not $noSkip -and $aliveCount -gt 0 -and $healthDead.ContainsKey($pk)) {
             if ($OnStatus) { try { & $OnStatus @{ Type='skip'; Provider=[string]$p.Name; Reason='health-fail' } } catch {} }
             continue
         }
@@ -3317,7 +3333,7 @@ function Invoke-SysPilotAiChat {
         # lieferten 429): 30 min ueberspringen, statt bei jedem Chat
         # erneut alle Modelle zu verbraten. Strikter Pin bzw. expliziter
         # ProviderName ignorieren die Sperre (User-Wahl hat Vorrang).
-        if (-not $ProviderName -and -not $strict -and (Test-SysPilotAiProviderCooledDown -Provider $p)) {
+        if (-not $ProviderName -and -not $strict -and -not $noSkip -and (Test-SysPilotAiProviderCooledDown -Provider $p)) {
             if ($OnStatus) { try { & $OnStatus @{ Type='skip'; Provider=[string]$p.Name; Reason='quota-cooldown' } } catch {} }
             continue
         }
@@ -3467,7 +3483,8 @@ function Invoke-SysPilotAiChat {
             }
         }
     }
-    return @{ Ok=$false; Text=''; Provider=''; Model=''; Error=$lastErr; ToolCalls=@(); ElapsedMs=$swTotal.ElapsedMilliseconds }
+    $errOut = $(if ($lastErr) { $lastErr } else { 'Kein Provider antwortete - moeglicherweise alle gerade offline oder in Cooldown.' })
+    return @{ Ok=$false; Text=''; Provider=''; Model=''; Error=$errOut; ToolCalls=@(); ElapsedMs=$swTotal.ElapsedMilliseconds }
 }
 
 function Show-SysPilotAiProviderMenu {
