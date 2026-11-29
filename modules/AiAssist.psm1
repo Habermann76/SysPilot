@@ -9419,12 +9419,23 @@ function Show-SysPilotHerbertAssistant {
     & $addMsg 'System' "Hallo, ich bin Pilot Herbert. Kontext: $ctxLabel. Frag mich oder nutze die Schnellfragen. Tipp: Strg+V haengt Bilder an (Vision-Modelle)." '#9CCC65'
     # Nicht-modal nur wenn ein sichtbares Owner-Fenster den Dispatcher
     # weiter pumped; sonst modal, damit der Prozess nicht exited.
+    # WICHTIG: Bei Show() muss die Funktion weiterlaufen (PushFrame),
+    # sonst sterben die lokalen Variablen ($send, $fc, $busy, $history)
+    # und alle Event-Handler ins Leere.
     $hasLiveOwner = $false
     if ($null -ne $Owner) {
         try { $hasLiveOwner = [bool]($Owner.IsLoaded -and $Owner.IsVisible) } catch { $hasLiveOwner = $false }
     }
-    if ($hasLiveOwner) { $win.Show() } else { [void]$win.ShowDialog() }
     try { $fc.TxtInput.Focus() | Out-Null } catch {}
+    if ($hasLiveOwner) {
+        $win.Show()
+        $frame = New-Object System.Windows.Threading.DispatcherFrame
+        $onClosed = { param($s,$e) $frame.Continue = $false }.GetNewClosure()
+        $win.Add_Closed($onClosed)
+        [System.Windows.Threading.Dispatcher]::CurrentDispatcher.PushFrame($frame)
+    } else {
+        [void]$win.ShowDialog()
+    }
     return $true
 }
 
