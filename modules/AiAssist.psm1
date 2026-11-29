@@ -13886,6 +13886,26 @@ claude %*
     return @{ Ok=$true; Path=$cmd; Model=$model; Message="Shortcut erstellt: $cmd`nClaude Code nutzt jetzt Herbert ($model) ueber $base" }
 }
 
+function Sync-SysPilotHerbertApiToTools {
+    <# Ein-Klick-Sync: traegt Endpoint + aktuellen API-Key in alle
+       file-basierten Tool-Configs ein und registriert den
+       Herbert-MCP-Server (stdio, ohne Key) in den MCP-Clients.
+       Idempotent - wird nach Key-Wechsel und aus dem API-Menu
+       aufgerufen. #>
+    $log = @()
+    try { $r = Install-SysPilotContinueConfig; $log += "Continue: $(($r.Message -split "`n")[0])" }
+    catch { $log += "Continue: FEHLER $($_.Exception.Message)" }
+    try { $r = Get-SysPilotClaudeHerbertShortcut; $log += "Claude-Shortcut: $(($r.Message -split "`n")[0])" }
+    catch { $log += "Claude-Shortcut: FEHLER $($_.Exception.Message)" }
+    foreach ($t in 'vscode','cline','windsurf') {
+        try {
+            $r = Install-SysPilotHerbertMcpConfig -Target $t
+            $log += "MCP/$t : $(if($r.Ok){'eingetragen'}else{$r.Message})"
+        } catch { $log += "MCP/$t : FEHLER $($_.Exception.Message)" }
+    }
+    return @{ Ok=($log | Where-Object { $_ -match 'FEHLER' }).Count -eq 0; Log=$log }
+}
+
 function Install-SysPilotContinueConfig {
     <# Traegt Herbert als OpenAI-kompatiblen Provider in Continue
        (VS Code Extension) ein - merged in ~/.continue/config.json. #>
@@ -14769,6 +14789,7 @@ function Show-SysPilotHerbertApiMenu {
             @{ Label='[W] Herbert-MCP eintragen: Cline'; Color='Green'; Tag='w-cline' }
             @{ Label='[W] Herbert-MCP eintragen: Windsurf'; Color='Green'; Tag='w-windsurf' }
             @{ Label='[K] API-Key anzeigen / neuen generieren'; Color='Yellow'; Tag='apikey' }
+            @{ Label='[S] In externe Tools eintragen (Continue, Claude, MCP-Clients)'; Color='Green'; Tag='sync' }
             @{ Label='[T] Provider-Brauchbarkeit anzeigen (lokal tot = raus)'; Color='Cyan'; Tag='usable' }
             @{ Label='[A] Auto-Start mit SysPilot'; Color='Cyan'; Tag='autostart' }
             @{ Label='[C] Claude-Code-Verknuepfung (Desktop, Anthropic-API)'; Color='Green'; Tag='claude' }
@@ -14824,11 +14845,20 @@ function Show-SysPilotHerbertApiMenu {
                     Set-SysPilotHerbertApiKey -Key $k
                     try { $k | Set-Clipboard } catch {}
                     Write-Host "  Neuer API-Key generiert + kopiert: $k" -ForegroundColor Green
-                    Write-Host "  (In den Extension-Einstellungen als Bearer-Key eintragen.)" -ForegroundColor DarkGray
+                    # Auto-Sync: neue Key sofort in alle Tool-Configs
+                    # propagieren (Continue, Claude-Shortcut, MCP).
+                    $sy = Sync-SysPilotHerbertApiToTools
+                    foreach ($l in @($sy.Log)) { Write-Host "    $l" -ForegroundColor DarkGray }
                 } elseif ($act -eq 'l') {
                     Set-SysPilotHerbertApiKey -Key ''
                     Write-Host '  API-Key geloescht - Auth deaktiviert (nur localhost).' -ForegroundColor Yellow
                 }
+                Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            }
+            'sync' {
+                $sy = Sync-SysPilotHerbertApiToTools
+                foreach ($l in @($sy.Log)) { Write-Host "  $l" -ForegroundColor DarkGray }
+                Write-Host "  Sync $(if($sy.Ok){'OK'}else{'mit Fehlern'}) - Clients ggf. neu laden." -ForegroundColor $(if($sy.Ok){'Green'}else{'Yellow'})
                 Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
             }
             'ext' {
@@ -14983,7 +15013,7 @@ Export-ModuleMember -Function `
     Start-SysPilotHerbertApiServer, Invoke-SysPilotHerbertMcpStdio, `
     Get-SysPilotHerbertApiSnippets, Install-SysPilotHerbertMcpConfig, `
     Get-SysPilotHerbertUsableProviders, Set-SysPilotHerbertApiAutoStart, `
-    Get-SysPilotClaudeHerbertShortcut, Install-SysPilotContinueConfig, `
+    Get-SysPilotClaudeHerbertShortcut, Install-SysPilotContinueConfig, Sync-SysPilotHerbertApiToTools, `
     Sync-SysPilotOmniRouteProviders, Get-SysPilotProviderModelPlan, `
     Save-SysPilotUsableProvidersArtifact, `
     Get-SysPilotOmniRouteClientKey, New-SysPilotOmniRouteClientKey, `
