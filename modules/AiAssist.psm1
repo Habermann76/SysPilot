@@ -5224,6 +5224,46 @@ function Get-SysPilotAiFfmpeg {
     return $null
 }
 
+function Get-SysPilotMicDevices {
+    <# Alle Audio-Aufnahmegeraete via ffmpeg dshow auflisten. #>
+    $ff = Get-SysPilotAiFfmpeg
+    if (-not $ff) { return @() }
+    $out = & $ff -hide_banner -list_devices true -f dshow -i dummy 2>&1 | Out-String
+    $devs = @()
+    foreach ($ln in ($out -split "`n")) {
+        if ($ln -match '"([^"]+)"\s*\(audio\)') { $devs += $Matches[1] }
+    }
+    if ($devs.Count -eq 0) {
+        foreach ($ln in ($out -split "`n")) {
+            if ($ln -match '\(audio\)') { $devs += ($ln -replace '.*"([^"]+)".*','$1') }
+        }
+    }
+    return @($devs | Select-Object -Unique)
+}
+
+function Show-SysPilotMicSelect {
+    <# Mikrofon-Auswahl: alle dshow-Audiogeraete listen, Wahl in
+       mic-device.txt cachen (Get-SysPilotMicDevice nutzt Cache). #>
+    $devs = @(Get-SysPilotMicDevices)
+    if ($devs.Count -eq 0) { Write-Host '  Keine Audiogeraete gefunden (ffmpeg noetig).' -ForegroundColor Red; return }
+    $cur = Get-SysPilotMicDevice
+    $cache = Join-Path $env:LOCALAPPDATA 'SysPilot\mic-device.txt'
+    $items = foreach ($d in $devs) {
+        @{ Label = "$d$(if($d -eq $cur){'  <== aktuell'}else{''})"; Color='White'; Tag=$d }
+    }
+    $items += @{ Label='Auto (erstes Audio-Geraet)'; Color='Cyan'; Tag='' }
+    $items += @{ Label='Abbruch'; Color='DarkGray'; Tag=$null }
+    $sel = Show-SysPilotArrowMenu -Items $items -Title 'Mikrofon waehlen' -Footer 'Enter = uebernehmen, Esc = abbruch'
+    if ($null -eq $sel) { return }
+    if ($sel) {
+        try { $sel | Set-Content $cache -Encoding UTF8 } catch {}
+        Write-Host "  Mikrofon: $sel" -ForegroundColor Green
+    } else {
+        Remove-Item $cache -Force -ErrorAction SilentlyContinue
+        Write-Host '  Mikrofon: Auto (erstes Audio-Geraet)' -ForegroundColor Green
+    }
+}
+
 function Get-SysPilotMicDevice {
     <# Erster Audio-Aufnahme-Mikrofon via ffmpeg dshow. Cache in Datei
        (Prozess-uebergreifend, wie ai-probe-cache). #>
@@ -5474,10 +5514,13 @@ function Show-SysPilotAiEndpointsMenu {
         if ($sel -eq 'voice') {
             while ($true) {
                 $vm = Get-SysPilotAiVoiceMode; $tts = Get-SysPilotAiVoiceTts
+                $micName = '?'
+                try { $md = [string](Get-SysPilotMicDevice); if ($md) { $micName = $md.Substring(0,[Math]::Min(38,$md.Length)) } } catch {}
                 $vitems = @(
                     @{ Label="Voice-Chat starten (STT+TTS aktiv, Modus: $vm)"; Color='Green'; Tag='vchat' },
                     @{ Label="Sprachausgabe im Text-Chat: $(if($vm -eq 'speak'){'AN'}else{'aus'})"; Color='Cyan'; Tag='speak' },
                     @{ Label="TTS-Engine: $(if($tts -eq 'provider'){'Provider (/audio/speech)'}else{'System (offline, DE)'})"; Color='Cyan'; Tag='ttseng' },
+                    @{ Label="Mikrofon: $micName - wechseln"; Color='Cyan'; Tag='mic' },
                     @{ Label='[F] Fireflies Talk - unbegrenztes Diktat (Desktop-App, Free-Plan)'; Color='Green'; Tag='fireflies' },
                     @{ Label='Zurueck'; Color='DarkGray'; Tag='back' }
                 )
@@ -5494,6 +5537,7 @@ function Show-SysPilotAiEndpointsMenu {
                     Write-Host "  TTS-Engine: $(if($tts -eq 'provider'){'system (offline)'}else{'provider'})" -ForegroundColor Green
                     continue
                 }
+                if ($v -eq 'mic') { Show-SysPilotMicSelect; continue }
                 if ($v -eq 'fireflies') { Show-SysPilotFirefliesTalk; continue }
             }
             continue
@@ -7024,7 +7068,9 @@ function Show-SysPilotHerbertAssistant {
       <TextBlock x:Name="TxtRoute" FontSize="10" Foreground="#FF7A7A8C" Margin="0,4,0,0" Text="Route: Auto (Fallback-Kette, Smart Budget)"/>
     </StackPanel>
     <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
-      <TextBox x:Name="TxtInput" ToolTip="Enter = senden, Strg+V = Bild aus Zwischenablage anhaengen (Vision-Modelle)"/>
+      <TextBox x:Name="TxtInput" MinLines="1" MaxHeight="110" VerticalScrollBarVisibility="Auto"
+               TextWrapping="Wrap" AcceptsReturn="False"
+               ToolTip="Enter = senden, Strg+V = Bild aus Zwischenablage anhaengen (Vision-Modelle) - Feld waechst mit Text"/>
       <Button x:Name="BtnSend" Content="Senden" Margin="0,6,0,0"/>
       <TextBlock x:Name="TxtStatus" FontSize="10" Foreground="#FF9E9E9E" Margin="0,2,0,0" Text="bereit"/>
     </StackPanel>

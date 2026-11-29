@@ -349,8 +349,9 @@ $xaml = @"
               <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <TextBox x:Name="KiChatInput" Padding="6,4" FontSize="12" TextWrapping="Wrap" AcceptsReturn="False"
+                     MinLines="1" MaxHeight="120" VerticalScrollBarVisibility="Auto"
                      Background="#FF14141F" Foreground="#FFE0E0E0" BorderBrush="#FF4A4A6A" CaretBrush="#FF4FC3F7"
-                     ToolTip="Frage an den KI-Assistenten (Enter = senden, Strg+V = Bild anhaengen)"/>
+                     ToolTip="Frage an den KI-Assistenten (Enter = senden, Strg+V = Bild anhaengen) - Feld waechst mit Text"/>
             <Button x:Name="BtnKiSend" Grid.Column="1" Content="Senden" FontSize="11" Padding="10,4" Margin="6,0,0,0" ToolTip="Nachricht senden"/>
           </Grid>
         </Grid>
