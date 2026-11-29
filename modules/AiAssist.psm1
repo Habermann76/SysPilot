@@ -1238,6 +1238,29 @@ function Get-SysPilotAiUsableProviders {
             $providers = @($scored | Sort-Object K, O | ForEach-Object { $_.P })
         }
     } catch {}
+    # --- Provider-Gesundheit (Hintergrund-Sweep): laut letztem
+    #     /models-Test kranke Provider ans Ende der Kette - spart
+    #     Timeout-Warten bei jedem Chat. Nur Tests <6h alt. ---
+    try {
+        $health = Get-SysPilotAiProviderHealth
+        $hCut = (Get-Date).AddHours(-6)
+        $dead = @{}
+        foreach ($p in $providers) {
+            $k = $p.BaseUrl.ToLower().TrimEnd('/')
+            if ($health.ContainsKey($k)) {
+                $h = $health[$k]
+                try {
+                    if ([datetime]$h.At -gt $hCut -and -not $h.Ok) { $dead[$p.Name] = $true }
+                } catch {}
+            }
+        }
+        if ($dead.Count -gt 0) {
+            # Lebende zuerst (bleiben in ihrer bisherigen Reihenfolge),
+            # Kranke ans Ende - nie geloescht, Fallback bleibt moeglich.
+            $providers = @($providers | Where-Object { -not $dead.ContainsKey($_.Name) }) +
+                         @($providers | Where-Object { $dead.ContainsKey($_.Name) })
+        }
+    } catch {}
     return $providers
 }
 
@@ -1333,6 +1356,85 @@ function Add-SysPilotAiLatency {
         if (-not (Test-Path $dir)) { New-Item $dir -ItemType Directory -Force | Out-Null }
         ($keep | ConvertTo-Json -Depth 4) | Set-Content $f -Encoding UTF8
     } catch {}
+}
+
+# --- Provider-Gesundheit (Hintergrund-Sweep): testet alle aktiven
+#     Provider periodisch per /models und merkt sich Erreichbarkeit
+#     + Antwortzeit. Ergebnis fliesst in Get-SysPilotAiUsableProviders
+#     (kranke Provider ans Ende) - so bleibt die Auto-Kette schnell. ---
+function Get-SysPilotAiHealthFile { Join-Path $env:LOCALAPPDATA 'SysPilot\ai-health.json' }
+function Get-SysPilotAiProviderHealth {
+    <# baseUrl -> @{Ok;Ms;At} vom letzten Hintergrund-Test. #>
+    $h = @{}
+    try {
+        $f = Get-SysPilotAiHealthFile
+        if (Test-Path $f) {
+            $j = Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json
+            foreach ($pr in $j.PSObject.Properties) {
+                $h[$pr.Name] = @{ Ok=[bool]$pr.Value.Ok; Ms=[double]$pr.Value.Ms; At=[string]$pr.Value.At }
+            }
+        }
+    } catch {}
+    return $h
+}
+function Add-SysPilotAiProviderHealth {
+    param([Parameter(Mandatory)]$Provider, [Parameter(Mandatory)][bool]$Ok, [double]$ElapsedMs = 0)
+    try {
+        $f = Get-SysPilotAiHealthFile
+        $all = @{}
+        try {
+            if (Test-Path $f) {
+                $j = Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json
+                foreach ($pr in $j.PSObject.Properties) { $all[$pr.Name] = @{ Ok=[bool]$pr.Value.Ok; Ms=[double]$pr.Value.Ms; At=[string]$pr.Value.At } }
+            }
+        } catch {}
+        $cut = (Get-Date).AddDays(-3).ToString('o')
+        $keep = [ordered]@{}
+        foreach ($kv in ($all.GetEnumerator() | Sort-Object { [datetime]$_.Value.At } -Descending)) {
+            if ($keep.Count -ge 300) { break }
+            if ([string]$kv.Value.At -gt $cut) { $keep[$kv.Key] = $kv.Value }
+        }
+        $key = $Provider.BaseUrl.ToLower().TrimEnd('/')
+        $keep[$key] = @{ Ok=$Ok; Ms=$ElapsedMs; At=(Get-Date).ToString('o') }
+        $dir = Split-Path $f
+        if (-not (Test-Path $dir)) { New-Item $dir -ItemType Directory -Force | Out-Null }
+        ($keep | ConvertTo-Json -Depth 4) | Set-Content $f -Encoding UTF8
+    } catch {}
+}
+function Invoke-SysPilotAiProviderHealthSweep {
+    <# Testet alle aktivierten Provider (Test-SysPilotAiProvider,
+       /models mit kurzem Timeout) und schreibt ai-health.json.
+       Liefert @{Tested;Ok;Failed;Ms}. #>
+    param([int]$TimeoutSec = 5, [object[]]$Providers = @())
+    if ($Providers.Count -eq 0) { $Providers = @(Get-SysPilotAiProviders | Where-Object { $_.Enabled }) }
+    $ok = 0; $fail = 0
+    foreach ($p in $Providers) {
+        $sw = [Diagnostics.Stopwatch]::StartNew()
+        $t = $null
+        try { $t = Test-SysPilotAiProvider -Provider $p -TimeoutSec $TimeoutSec } catch { $t = @{ Ok=$false; Error="$($_.Exception.Message)" } }
+        $sw.Stop()
+        $isOk = ($t -and $t.Ok)
+        if ($isOk) { $ok++ } else { $fail++ }
+        try { Add-SysPilotAiProviderHealth -Provider $p -Ok ([bool]$isOk) -ElapsedMs $sw.ElapsedMilliseconds } catch {}
+        try { Write-SysPilotLog "KI-Health: $($p.Name) $(if($isOk){'OK'}else{'FAIL'}) ($([int]$sw.ElapsedMilliseconds)ms)" } catch {}
+    }
+    return @{ Tested=$Providers.Count; Ok=$ok; Failed=$fail }
+}
+function Start-SysPilotAiHealthSweep {
+    <# Startet den Health-Sweep im Hintergrund (Start-Job, eigener
+       Prozess - blockiert die GUI nicht). Pro Prozess nur ein Job;
+       Ergebnis landet in ai-health.json. #>
+    if ($script:_aiHealthJob -and $script:_aiHealthJob.State -in @('Running','NotStarted')) { return $false }
+    $mod = Join-Path $PSScriptRoot 'AiAssist.psm1'
+    if (-not (Test-Path $mod)) { $mod = Join-Path $env:LOCALAPPDATA 'SysPilot\modules\AiAssist.psm1' }
+    try {
+        $script:_aiHealthJob = Start-Job -ScriptBlock {
+            param($m)
+            try { Import-Module $m -Force -WarningAction SilentlyContinue } catch {}
+            Invoke-SysPilotAiProviderHealthSweep -TimeoutSec 5
+        } -ArgumentList $mod
+        return $true
+    } catch { return $false }
 }
 
 # --- Modell-Cooldowns (FreeLLMAPI-Prinzip: pro Modell gemerkte
@@ -2662,7 +2764,7 @@ SYS-PILOT-ENTWICKLUNGSMETHODEN (bewaehrte Patterns, ab 0.9.5.3):
 - Lokale Modelle: nur wenn gewuenscht (ProviderMode 'local'), sonst Cloud zuerst. llama.cpp-Server waehlt Vulkan/CUDA/ROCm passend zur Hardware; uncensored/abliterated/Vision-Modelle werden empfohlen.
 - Free Web-APIs ohne Key: Wetter, Wikipedia, Wechselkurse, Geocoding, IP-Info, Buecher, Rezepte, Zitate - im Endpunkte-Menue unter [F].
 - DESIGN-PRINZIP: SysPilot setzt auf selbsttaetige intelligente Automatik - vorhersehbare risikoarme Schritte laufen von selbst (Update-Manager aktualisiert Programme + SysPilot mit einem Klick und startet neu, Auto-Fixes, Cache statt Wiederholung). Nur riskante Aktionen (Loeschen, Registry, Dienste) fragen nach. Wer fragt 'muss ich das selbst machen?', bekommt die automatisierte Variante gezeigt.
-- KI-CHAT-TEMPO (Latenz-Auto): Herbert lernt Antwortzeiten pro Provider (ai-latency.json) - schnelle Provider werden in der Auto-Kette bevorzugt (kosten-gewichtet), bekannte langsame (>15s/>30s) bekommen kuerzere Timeouts (60s/40s), '/models'-Fehler werden 3min gecacht. Live sichtbar: 'Denke nach ... (Versuche: X)' + 'Antwort via Provider/Modell (x,xs)'. Provider-Ueberblick zeigt 'Gemessene Antwortzeiten'.
+- KI-CHAT-TEMPO (Latenz-Auto + Health-Sweep): Herbert lernt Antwortzeiten pro Provider (ai-latency.json) - schnelle Provider werden in der Auto-Kette bevorzugt (kosten-gewichtet), bekannte langsame (>15s/>30s) bekommen kuerzere Timeouts (60s/40s), '/models'-Fehler werden 3min gecacht. Zusaetzlich testet ein Hintergrund-Sweep (beim GUI-Start + alle 30 Min, Provider-Menue > [H]) ALLE aktiven Provider per /models und schreibt ai-health.json - im letzten 6h-Test kranke Provider wandern ans Ende der Auto-Kette. Live sichtbar: 'Denke nach ...' zeigt den letzten 4 Ereignissen-Trail (Provider/Modell, Timeout, Rate-Limit-Modellwechsel, FAIL mit Dauer+Grund, uebersprungene) + 'Antwort via Provider/Modell (x,xs)'. Provider-Ueberblick zeigt 'Gemessene Antwortzeiten'.
 '@
         @'
 ALLGEMEIN (ADHS-gerechte Erklaerart):
@@ -2689,7 +2791,8 @@ function Invoke-SysPilotAiChat {
         [int]$MaxTokens = 1500,
         [switch]$NoProtocol,
         [ValidateSet('act','plan')][string]$Role = 'act',
-        [scriptblock]$OnTry = $null
+        [scriptblock]$OnTry = $null,
+        [scriptblock]$OnStatus = $null
     )
     $providers = @(Get-SysPilotAiProviders | Where-Object { $_.Enabled })
     if ($ProviderName) {
@@ -2779,7 +2882,10 @@ function Invoke-SysPilotAiChat {
         $pk = $p.BaseUrl.ToLower().TrimEnd('/')
         if (-not $ProviderName -and $script:AiProviderFailCache.ContainsKey($pk)) {
             $ft = $script:AiProviderFailCache[$pk]
-            if (((Get-Date) - $ft).TotalMinutes -lt 15) { continue }
+            if (((Get-Date) - $ft).TotalMinutes -lt 15) {
+                if ($OnStatus) { try { & $OnStatus @{ Type='skip'; Provider=[string]$p.Name; Reason='kuerzlich fehlgeschlagen' } } catch {} }
+                continue
+            }
             $script:AiProviderFailCache.Remove($pk)
         }
         # Live-Status: UI kann zeigen, welcher Provider gerade
@@ -2814,6 +2920,9 @@ function Invoke-SysPilotAiChat {
                     Where-Object { $_.Id -ne $model } | ForEach-Object { $_.Id }))
             } catch { $altModels = @() }
         }
+        # Live-Status: Modell + Timeout + Alternativen - die UI zeigt
+        # so, was im Hintergrund wirklich passiert (nicht nur "wartet").
+        if ($OnStatus) { try { & $OnStatus @{ Type='try'; Provider=[string]$p.Name; Model=[string]$model; TimeoutSec=$effTimeout; AltCount=$altModels.Count } } catch {} }
         $providerErr = ''
         # Vision-Parts nur fuer faehige Modelle; sonst Text-Hinweis
         $reqMessages = @($messages)
@@ -2881,9 +2990,11 @@ function Invoke-SysPilotAiChat {
                     # Cooldown merken (FreeLLMAPI-Prinzip): naechste
                     # Chats sortieren dieses Modell ans Ende
                     try { Set-SysPilotAiModelCooldown -Provider $p -Model $model -Minutes 15 } catch {}
+                    $prevModel = [string]$model
                     $model = [string]$altModels[0]
                     $altModels = @($altModels | Select-Object -Skip 1)
                     Write-SysPilotLog "KI-Chat $($p.Name): Rate-Limit/Quota - Modell '$model' 15min gesperrt, Wechsel zu '$model'"
+                    if ($OnStatus) { try { & $OnStatus @{ Type='alt'; Provider=[string]$p.Name; Model=[string]$model; From=[string]$prevModel } } catch {} }
                     continue
                 }
                 # Auch das letzte Alternat-Modell cooldownen, wenn's
@@ -2895,6 +3006,7 @@ function Invoke-SysPilotAiChat {
                 $providerErr = "$($p.Name): $errMsg"
                 $script:AiProviderFailCache[$pk] = Get-Date
                 Write-SysPilotLog "KI-Chat $($p.Name) fehlgeschlagen: $errMsg"
+                if ($OnStatus) { try { $es = ($errMsg -replace '\s+',' '); if ($es.Length -gt 80) { $es = $es.Substring(0,80) }; & $OnStatus @{ Type='fail'; Provider=[string]$p.Name; Model=[string]$model; Error=$es; ElapsedMs=$swP.ElapsedMilliseconds } } catch {} }
                 break
             }
         }
@@ -2937,6 +3049,7 @@ function Show-SysPilotAiProviderMenu {
         $items += @{ Label='[PATH] Tool-Pfade pruefen/ergaenzen (Git, Ollama, LM Studio, llama.cpp, ...)'; Color='Yellow'; Tag='path' }
         $items += @{ Label='[K] Kaggle (Gratis-GPU, Kernel per CLI, Notebook-failed-Hilfe)'; Color='Green'; Tag='kaggle' }
         $items += @{ Label='[ok] Provider bereinigen (tote/knappe ausmustern)'; Color='Yellow'; Tag='clean' }
+        $items += @{ Label='[H] Provider-Gesundheit (Hintergrund-Test, Auto-Kette sortiert sich)'; Color='Green'; Tag='health' }
         $bm = Get-SysPilotAiBudgetMode
         $bmLbl = @{ smart='smart (Budget-Automatik)'; sparsam='sparsam (keine teuren)'; qualitaet='qualitaet (Budget aus)'; aus='aus' }[$bm]
         $items += @{ Label="[B] Budget-Modus: $bmLbl"; Color='Green'; Tag='budget' }
@@ -2954,6 +3067,22 @@ function Show-SysPilotAiProviderMenu {
             Write-Host '  Teste alle Provider ...' -ForegroundColor Cyan
             $cr = Invoke-SysPilotAiProviderCleanup
             $cr.Report | ForEach-Object { Write-Host $_ -ForegroundColor DarkGray }
+            Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            continue
+        }
+        if ($sel -eq 'health') {
+            $health = Get-SysPilotAiProviderHealth
+            if ($health.Count -eq 0) { Write-Host '  Noch keine Health-Daten - Starte ersten Test.' -ForegroundColor DarkGray }
+            else {
+                Write-Host '  Letzte Health-Tests:' -ForegroundColor Cyan
+                foreach ($kv in ($health.GetEnumerator() | Sort-Object { [datetime]$_.Value.At } -Descending | Select-Object -First 15)) {
+                    $age = try { [int]((Get-Date) - [datetime]$kv.Value.At).TotalMinutes } catch { -1 }
+                    $col = if ($kv.Value.Ok) { 'Green' } elseif ($age -lt 360) { 'Red' } else { 'DarkGray' }
+                    Write-Host ("    {0,-45} {1,-5} {2,6}ms  vor {3} Min" -f $kv.Key, $(if($kv.Value.Ok){'OK'}else{'FAIL'}), [int]$kv.Value.Ms, $age) -ForegroundColor $col
+                }
+            }
+            $started = Start-SysPilotAiHealthSweep
+            Write-Host "  Hintergrund-Test $(if($started){'gestartet (läuft im Hintergrund, blockiert nicht)'}else{'laeuft bereits'}) - kranke Provider wandern ans Ende der Auto-Kette." -ForegroundColor Cyan
             Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
             continue
         }
@@ -3305,11 +3434,20 @@ function Show-SysPilotAiChat {
         if ($q -eq '/clear') { $history = @(); Write-Host '  Verlauf geloescht.' -ForegroundColor DarkGray; continue }
         Write-Host '  Denke nach ...' -ForegroundColor DarkGray
         $onTry = { param($n) Write-Host "    -> versuche $n ..." -ForegroundColor DarkGray }
+        $onStatus = {
+            param($s)
+            switch ($s.Type) {
+                'try'  { Write-Host ("    -> {0} / {1} (Timeout {2}s{3})" -f $s.Provider, $s.Model, $s.TimeoutSec, $(if($s.AltCount -gt 0){", $($s.AltCount) Fallback-Modelle"}else{''})) -ForegroundColor DarkGray }
+                'alt'  { Write-Host ("    ~ {0}: Rate-Limit -> Wechsel zu {1}" -f $s.Provider, $s.Model) -ForegroundColor Yellow }
+                'fail' { Write-Host ("    ! {0} / {1} fehlgeschlagen nach {2:N1}s: {3}" -f $s.Provider, $s.Model, ($s.ElapsedMs/1000), $s.Error) -ForegroundColor Red }
+                'skip' { Write-Host ("    - {0} uebersprungen ({1})" -f $s.Provider, $s.Reason) -ForegroundColor DarkGray }
+            }
+        }
         $knowTxt = ''
         try { $knowTxt = Get-SysPilotHerbertKnowledge } catch {}
         $sysFull = 'Du bist Pilot Herbert, der Bord-Assistent von SysPilot (Flug 667), einem Windows-Wartungs-Tool. Antworte knapp und konkret auf Deutsch, wenn nicht anders gewuenscht.'
         if ($knowTxt) { $sysFull += "`n`nHERBERT-WISSEN:`n$knowTxt" }
-        $r = Invoke-SysPilotAiChat -Prompt $q -History $history -System $sysFull -TimeoutSec 120 -OnTry $onTry
+        $r = Invoke-SysPilotAiChat -Prompt $q -History $history -System $sysFull -TimeoutSec 120 -OnTry $onTry -OnStatus $onStatus
         if (-not $r.Ok) {
             Write-Host "  [!] $($r.Error)" -ForegroundColor Red
             Write-Host '  Tipp: SysPilot -> KI-Assistenz -> Provider einrichten' -ForegroundColor DarkYellow
@@ -7865,10 +8003,14 @@ function Show-SysPilotHerbertAssistant {
         if(-not $async.IsCompleted){
             try {
                 if ($tryQ) {
-                    $lastTry=$null;$tmpTry=$null
-                    while($tryQ.TryDequeue([ref]$tmpTry)){$lastTry=$tmpTry}
-                    if($lastTry){ $fc.TxtStatus.Text = ("Herbert arbeitet: $lastTry ({0}s)" -f [int]((Get-Date)-$script:_busySince).TotalSeconds) }
-                    else { $fc.TxtStatus.Text = ("Herbert arbeitet ... {0}s" -f [int]((Get-Date)-$script:_busySince).TotalSeconds) }
+                    $newItems=@();$tmpTry=$null
+                    while($tryQ.TryDequeue([ref]$tmpTry)){$newItems+=$tmpTry}
+                    if($newItems.Count){
+                        $script:_tryTrail = @(@($script:_tryTrail) + $newItems)
+                        if($script:_tryTrail.Count -gt 4){ $script:_tryTrail = @($script:_tryTrail | Select-Object -Last 4) }
+                    }
+                    $disp = if(@($script:_tryTrail).Count){ ($script:_tryTrail -join ' | ') } else { 'arbeitet' }
+                    $fc.TxtStatus.Text = ("Herbert: $disp ({0}s)" -f [int]((Get-Date)-$script:_busySince).TotalSeconds)
                 } else {
                     $fc.TxtStatus.Text = ("Herbert arbeitet ... {0}s" -f [int]((Get-Date)-$script:_busySince).TotalSeconds)
                 }
@@ -8034,6 +8176,7 @@ function Show-SysPilotHerbertAssistant {
             $rs.SessionStateProxy.SetVariable('hist',$history)
             $rs.SessionStateProxy.SetVariable('chatImgs',$imgsToSend)
             $tryQ = New-Object System.Collections.Concurrent.ConcurrentQueue[string]
+            $script:_tryTrail = @()
             $rs.SessionStateProxy.SetVariable('tryQ',$tryQ)
             $selProv = $fc.CmbProvider.SelectedItem
             $provName = ''
@@ -8053,7 +8196,17 @@ function Show-SysPilotHerbertAssistant {
                 $defs=@()
                 if(Get-Command Get-SysPilotMcpChatToolDefs -ErrorAction SilentlyContinue){ try{$defs=@(Get-SysPilotMcpChatToolDefs)}catch{$defs=@()} }
                 $onTry = { param($n) try { $tryQ.Enqueue("Versuche: $n") } catch {} }
-                Invoke-SysPilotAiChat -Prompt $prompt -System $sysPrompt -History $hist -McpToolDefs $defs -Images $chatImgs -ProviderName $provName -Model $modelSel -TimeoutSec 100 -OnTry $onTry
+                $onStatus = { param($s)
+                    try {
+                        switch ($s.Type) {
+                            'try'  { $tryQ.Enqueue(("{0} / {1} (Limit {2}s)" -f $s.Provider, $s.Model, $s.TimeoutSec)) }
+                            'alt'  { $tryQ.Enqueue(("{0}: Rate-Limit -> {1}" -f $s.Provider, $s.Model)) }
+                            'fail' { $tryQ.Enqueue(("{0} FAIL {1:N1}s: {2}" -f $s.Provider, ($s.ElapsedMs/1000), $s.Error)) }
+                            'skip' { $tryQ.Enqueue(("{0} uebersprungen" -f $s.Provider)) }
+                        }
+                    } catch {}
+                }
+                Invoke-SysPilotAiChat -Prompt $prompt -System $sysPrompt -History $hist -McpToolDefs $defs -Images $chatImgs -ProviderName $provName -Model $modelSel -TimeoutSec 100 -OnTry $onTry -OnStatus $onStatus
             })
             $async=$ps.BeginInvoke()
             $poll.Start()
@@ -13413,6 +13566,8 @@ Export-ModuleMember -Function `
     Get-SysPilotAiLatencies, Add-SysPilotAiLatency, `
     Get-SysPilotAiNewsSources, Get-SysPilotAiNewsDigest, Get-SysPilotAiYoutubeSearch, `
     Get-SysPilotAiVideoTips, Show-SysPilotAiVideoTips, `
+    Get-SysPilotAiProviderHealth, Add-SysPilotAiProviderHealth, `
+    Invoke-SysPilotAiProviderHealthSweep, Start-SysPilotAiHealthSweep, `
     Show-SysPilotAiNewsItem, Show-SysPilotAiNewsDigest, Invoke-SysPilotAiIntelCurate, `
     Show-SysPilotAiNewsIntelMenu, Get-SysPilotAiIntelExtra, Save-SysPilotAiIntelExtra, `
     Get-SysPilotRssMobileClients, Show-SysPilotQrCode, Show-SysPilotRssClientSetup, `

@@ -589,6 +589,7 @@ function Send-SysPilotKiMessage {
         $useMcp = $false
         try { $useMcp = (@(Get-SysPilotMcpServers | Where-Object { $_.Enabled }).Count -gt 0) } catch {}
         $script:kiTryQ = New-Object System.Collections.Concurrent.ConcurrentQueue[string]
+        $script:kiTryTrail = @()
         [void]$script:kiPs.AddScript({
             param($mc,$ma,$mm,$prompt,$sys,$hist,$useMcp,$provName,$modelSel,$imgs,$progQ)
             Import-Module $mc -Force -Global -WarningAction SilentlyContinue
@@ -599,7 +600,17 @@ function Send-SysPilotKiMessage {
                 try { $defs = @(Get-SysPilotMcpChatToolDefs) } catch { $defs = @() }
             }
             $onTry = { param($n) try { $progQ.Enqueue("Versuche: $n") } catch {} }
-            Invoke-SysPilotAiChat -Prompt $prompt -System $sys -History $hist -McpToolDefs $defs -TimeoutSec 100 -ProviderName $provName -Model $modelSel -Images $imgs -OnTry $onTry
+            $onStatus = { param($s)
+                try {
+                    switch ($s.Type) {
+                        'try'  { $progQ.Enqueue(("{0} / {1} (Limit {2}s)" -f $s.Provider, $s.Model, $s.TimeoutSec)) }
+                        'alt'  { $progQ.Enqueue(("{0}: Rate-Limit -> {1}" -f $s.Provider, $s.Model)) }
+                        'fail' { $progQ.Enqueue(("{0} FAIL {1:N1}s: {2}" -f $s.Provider, ($s.ElapsedMs/1000), $s.Error)) }
+                        'skip' { $progQ.Enqueue(("{0} uebersprungen" -f $s.Provider)) }
+                    }
+                } catch {}
+            }
+            Invoke-SysPilotAiChat -Prompt $prompt -System $sys -History $hist -McpToolDefs $defs -TimeoutSec 100 -ProviderName $provName -Model $modelSel -Images $imgs -OnTry $onTry -OnStatus $onStatus
         }).AddArgument($modCommon).AddArgument($modAi).AddArgument($modMcp).AddArgument($q).AddArgument($sys).AddArgument($hist).AddArgument($useMcp).AddArgument($provName).AddArgument($modelSel).AddArgument($imgsToSend).AddArgument($script:kiTryQ)
         $script:kiAsync = $script:kiPs.BeginInvoke()
         $kiPoll.Start()
@@ -984,12 +995,21 @@ $kiPoll.Interval = [TimeSpan]::FromMilliseconds(400)
 $kiPoll.Add_Tick({
     if (-not $script:kiAsync) { $kiPoll.Stop(); return }
     if (-not $script:kiAsync.IsCompleted) {
-        # Live-Status: welcher Provider gerade probiert wird
+        # Live-Status: welcher Provider/Modell gerade probiert wird,
+        # Timeouts, Rate-Limit-Wechsel und Fehlschlaege - die letzten
+        # 4 Ereignisse als Trail in der Denk-Nachricht.
         try {
             if ($script:kiTryQ) {
-                $lastTry = $null; $tmpTry = $null
-                while ($script:kiTryQ.TryDequeue([ref]$tmpTry)) { $lastTry = $tmpTry }
-                if ($lastTry -and $script:kiThinkMsg) { $script:kiThinkMsg.Text = "Denke nach ... ($lastTry)" }
+                $newItems = $null; $tmpTry = $null
+                $got = @()
+                while ($script:kiTryQ.TryDequeue([ref]$tmpTry)) { $got += $tmpTry }
+                if ($got.Count -gt 0) {
+                    $script:kiTryTrail = @(@($script:kiTryTrail) + $got)
+                    if ($script:kiTryTrail.Count -gt 4) { $script:kiTryTrail = @($script:kiTryTrail | Select-Object -Last 4) }
+                }
+                if ($script:kiTryTrail -and $script:kiTryTrail.Count -gt 0 -and $script:kiThinkMsg) {
+                    $script:kiThinkMsg.Text = "Denke nach ... ($($script:kiTryTrail -join ' | '))"
+                }
             }
         } catch {}
         return
@@ -2540,11 +2560,25 @@ if ($startInTray) {
         $script:notifyIcon.ShowBalloonTip(2500, 'SysPilot', 'Laeuft im Hintergrund weiter. Doppelklick aufs Tray-Symbol oeffnet das Dashboard.', 'Info')
     }
 }
+# Provider-Gesundheit: Hintergrund-Sweep beim Start + alle 30 Min -
+# testet alle aktiven Provider (/models) und sortiert die Auto-Kette
+# (kranke ans Ende). Ergebnis in ai-health.json, blockiert nicht.
+$healthTimer = $null
+try {
+    if (Get-Command Start-SysPilotAiHealthSweep -ErrorAction SilentlyContinue) {
+        [void](Start-SysPilotAiHealthSweep)
+        $healthTimer = New-Object System.Windows.Threading.DispatcherTimer
+        $healthTimer.Interval = [TimeSpan]::FromMinutes(30)
+        $healthTimer.Add_Tick({ try { [void](Start-SysPilotAiHealthSweep) } catch {} })
+        $healthTimer.Start()
+    }
+} catch {}
 # ShowDialog zeigt das Fenster selbst an (bzw. laesst es versteckt bei Tray);
 # Show() vorher wirft "ShowDialog kann nur fuer ausgeblendete Fenster".
 $win.ShowDialog() | Out-Null
 $timer.Stop()
 $showTimer.Stop()
+if ($healthTimer) { $healthTimer.Stop() }
 $updStart.Stop(); $updPoll.Stop()
 $kiWatch.Stop(); $kiPoll.Stop()
 if ($script:kiPs) {
