@@ -1072,6 +1072,7 @@ function Show-SysPilotUpdateCenter {
         Write-Host ""
 
         $items = @(
+            @{ Label = 'UPDATE-MANAGER: alles aktualisieren (Programme + SysPilot, ein Klick)'; Color = 'Green'; Tag = 'updmgr' },
             @{ Label = 'Installierte Programme auf Updates pruefen (winget + Chocolatey)'; Color = 'Green'; Tag = 'scan' },
             @{ Label = 'Programm-Katalog (Kategorien: Browser, Multimedia, Dev, Tools, KI-Apps, Sicherheit ...)'; Color = 'Cyan'; Tag = 'catalog' },
             @{ Label = 'Fehlgeschlagene Updates (Kontrolle, Retry, manuell, KI-Suche)'; Color = 'Red'; Tag = 'failed' },
@@ -1085,6 +1086,7 @@ function Show-SysPilotUpdateCenter {
         if ($null -eq $sel) { return }
 
         switch ($sel) {
+            'updmgr'  { Invoke-SysPilotUpdateManager | Out-Null; Read-SysPilotChoice 'Weiter mit Enter' | Out-Null }
             'scan'    { Show-SysPilotUpdateScan }
             'catalog' { Show-SysPilotCatalogBrowser }
             'auto'    { Show-SysPilotAutoUpdateMenu }
@@ -4542,6 +4544,66 @@ function Show-SysPilotUpdatePrefsMenu {
     Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
 }
 
+function Invoke-SysPilotUpdateManager {
+    <# EIN-KLICK-UPDATE-MANAGER: aktualisiert alles ohne manuellen
+       Schritt. Reihenfolge ist wichtig: (1) alle Programm-Updates
+       (winget/choco/pm) still, (2) SysPilot-Selbstupdate ZULETZT -
+       der Inno-Installer beendet alle SysPilot-Prozesse, danach
+       startet er die GUI automatisch neu (unsichtbar, Tray).
+       Gibt @{AppsOk;AppsFail;SelfUpdate;SelfVersion} zurueck. #>
+    $res = [pscustomobject]@{ AppsOk=0; AppsFail=0; SelfUpdate=''; SelfVersion='' }
+    Import-SysPilotModule -Name 'Updater' -ErrorAction SilentlyContinue
+
+    Write-Host "" -ForegroundColor Cyan
+    Write-Host "  ========================================================" -ForegroundColor Cyan
+    Write-Host "           SYSPilot UPDATE-MANAGER" -ForegroundColor Cyan
+    Write-Host "           Programme + SysPilot selbst, ein Klick" -ForegroundColor Cyan
+    Write-Host "  ========================================================" -ForegroundColor Cyan
+
+    # --- Schritt 1: Programm-Updates (winget/choco/pm) ---
+    Write-Host "`n  [1/2] Programm-Updates (winget + Chocolatey + Paketmanager) ..." -ForegroundColor Cyan
+    $au = Invoke-SysPilotAutoUpdate
+    $res.AppsOk = $au.Ok; $res.AppsFail = $au.Fail
+    Write-Host ("       -> {0}/{1} ok, {2} Fehler" -f $au.Ok, $au.Total, $au.Fail) -ForegroundColor $(if ($au.Fail -eq 0) {'Green'} else {'Yellow'})
+
+    # --- Schritt 2: SysPilot-Selbstupdate (ABSOLUT ZULETZT) ---
+    Write-Host "`n  [2/2] SysPilot-Version pruefen ..." -ForegroundColor Cyan
+    $info = Test-SysPilotUpdate
+    if (-not $info.Ok) {
+        Write-Host "       -> Versionscheck fehlgeschlagen ($($info.Error)) - uebersprungen." -ForegroundColor Yellow
+        $res.SelfUpdate = 'check-failed'
+    } elseif (-not $info.Newer) {
+        Write-Host "       -> SysPilot ist aktuell ($($info.Current))." -ForegroundColor Green
+        $res.SelfUpdate = 'current'
+    } else {
+        Write-Host "       -> Update verfuegbar: $($info.Current) -> $($info.Latest)" -ForegroundColor Yellow
+        if (-not $info.DownloadUrl) {
+            try { $info.DownloadUrl = Get-SysPilotSetupDownloadUrl -Version $info.Latest } catch { }
+        }
+        if (-not $info.DownloadUrl) {
+            Write-Host "       -> Keine Download-URL - Release-Seite:" -ForegroundColor Yellow
+            Write-Host "          $($info.Url)" -ForegroundColor DarkGray
+            $res.SelfUpdate = 'no-url'
+        } else {
+            Write-Host "       -> Installer wird geladen und still installiert ..." -ForegroundColor Cyan
+            Write-Host "       -> HINWEIS: SysPilot beendet sich jetzt selbst und startet" -ForegroundColor DarkGray
+            Write-Host "          nach dem Update automatisch neu (unsichtbar im Tray)." -ForegroundColor DarkGray
+            try {
+                Install-SysPilotUpdate -DownloadUrl $info.DownloadUrl -Version $info.Latest
+                # Normalerweise kommt man hier nicht mehr an - der Installer
+                # beendet diesen Prozess. Falls doch (z.B. Download-Fehler
+                # wurde geworfen):
+                $res.SelfUpdate = 'install-started'
+                $res.SelfVersion = $info.Latest
+            } catch {
+                $res.SelfUpdate = "error: $($_.Exception.Message)"
+                Write-Host "       -> FEHLER: $($_.Exception.Message)" -ForegroundColor Red
+            }
+        }
+    }
+    return $res
+}
+
 function Show-SysPilotAutoUpdateMenu {
     $task = Get-SysPilotUpdateTask
     $state = if ($task) { "AKTIV (taeglich 12:00, silent)" } else { 'aus' }
@@ -4578,7 +4640,7 @@ function Show-SysPilotAutoUpdateMenu {
 Export-ModuleMember -Function Show-SysPilotUpdateCenter, Show-SysPilotUpdateCenterWindow, Get-SysPilotUpdateCatalog,
     Get-SysPilotUpdateCatalogCategories, Get-SysPilotWingetUpgrades, Find-SysPilotWingetSearch, Get-SysPilotChocoOutdated,
     Get-SysPilotGithubLatest, Select-SysPilotGithubAsset, Find-SysPilotCatalogInstalled,
-    Invoke-SysPilotAutoUpdate, Get-SysPilotUpdateTask, Install-SysPilotUpdateTask,
+    Invoke-SysPilotAutoUpdate, Invoke-SysPilotUpdateManager, Get-SysPilotUpdateTask, Install-SysPilotUpdateTask,
     Remove-SysPilotUpdateTask, Show-SysPilotAutoUpdateMenu,
     Show-SysPilotFailedUpdates, Show-SysPilotFailedUpdatesWindow, Show-SysPilotUpdatePrefsMenu, Get-SysPilotUpdatePrefs,
     Set-SysPilotUpdatePrefs, Invoke-SysPilotWingetElevated, Open-SysPilotManualUpdateTerminal,

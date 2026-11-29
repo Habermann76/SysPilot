@@ -2013,7 +2013,14 @@ function Install-SysPilotGuiUpdate {
     $ans = [System.Windows.MessageBox]::Show($txt, 'SysPilot Update', 'YesNo', 'Question')
     if ($ans -ne 'Yes') { return }
     if (-not $info.DownloadUrl) {
-        # Noch kein Installer als Datei am Release -> Download-Seite im Browser oeffnen
+        # Letzter Versuch: URL deterministisch aus der Version bauen
+        # (Asset-Name ist fest: SysPilot-Setup-<ver>-x64.exe)
+        try {
+            $info.DownloadUrl = Get-SysPilotSetupDownloadUrl -Version $info.Latest
+        } catch { }
+    }
+    if (-not $info.DownloadUrl) {
+        # Kein Installer auffindbar -> Download-Seite im Browser oeffnen
         Start-Process $info.Url
         return
     }

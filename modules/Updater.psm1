@@ -26,28 +26,57 @@ function ConvertTo-SysPilotVersionObject {
 }
 
 function Get-SysPilotLatestRelease {
-    <# Fragt GitHub nach dem neuesten Release. Gibt es noch keins, wird version.txt im master gelesen. #>
-    param([int]$TimeoutSec = 6)
+    <# Fragt GitHub nach dem neuesten Release. Gibt es noch keins, wird version.txt im master gelesen.
+       Download-URL wird nach Moeglichkeit deterministisch konstruiert
+       (Asset-Name ist fest: SysPilot-Setup-<ver>-x64.exe), damit bei
+       API-Ausfaellen (wackeliges Netz) trotzdem direkt installiert
+       werden kann statt die Release-Seite zu oeffnen. #>
+    param([int]$TimeoutSec = 15)
     try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
     $ProgressPreference = 'SilentlyContinue'
     $headers = @{ 'User-Agent' = 'SysPilot-Updater'; 'Accept' = 'application/vnd.github+json' }
     $res = [pscustomobject]@{ Ok = $false; Version = $null; Url = $script:ReleasesUrl; DownloadUrl = $null; Error = '' }
-    try {
-        $r = Invoke-RestMethod "$($script:RepoApi)/releases/latest" -Headers $headers -TimeoutSec $TimeoutSec -ErrorAction Stop
+    # API mit Retries (instabile Netze): 3 Versuche, 2s/4s Pause
+    $r = $null
+    foreach ($try in 1..3) {
+        try {
+            $r = Invoke-RestMethod "$($script:RepoApi)/releases/latest" -Headers $headers -TimeoutSec $TimeoutSec -ErrorAction Stop
+            break
+        } catch {
+            $res.Error = $_.Exception.Message
+            if ($try -lt 3) { Start-Sleep -Seconds ($try * 2) }
+        }
+    }
+    if ($r) {
         $asset = @($r.assets) | Where-Object { $_.name -like 'SysPilot-Setup-*.exe' } | Select-Object -First 1
         $res.Ok = $true
         $res.Version = [string]$r.tag_name
         if ($r.html_url) { $res.Url = [string]$r.html_url }
         if ($asset) { $res.DownloadUrl = [string]$asset.browser_download_url }
+        # Asset nicht gefunden -> URL deterministisch bauen
+        if (-not $res.DownloadUrl -and $res.Version) { $res.DownloadUrl = Get-SysPilotSetupDownloadUrl -Version $res.Version }
         return $res
-    } catch { $res.Error = $_.Exception.Message }
+    }
     try {
         $t = Invoke-RestMethod $script:RepoVersion -Headers $headers -TimeoutSec $TimeoutSec -ErrorAction Stop
+        $ver = ([string]$t).Trim()
         $res.Ok = $true
-        $res.Version = ([string]$t).Trim()
+        $res.Version = $ver
         $res.Error = ''
+        $res.DownloadUrl = Get-SysPilotSetupDownloadUrl -Version $ver
     } catch { $res.Error = ($res.Error + ' | ' + $_.Exception.Message).Trim(' |') }
     return $res
+}
+
+function Get-SysPilotSetupDownloadUrl {
+    <# Baut die Setup-Download-URL deterministisch:
+       Tag 'v0.9.5.3' -> .../releases/download/v0.9.5.3/SysPilot-Setup-0.9.5.3-x64.exe #>
+    param([Parameter(Mandatory)][string]$Version)
+    $tag = $Version.Trim() -replace '^v',''
+    $ver = ($tag -replace '[^\d\.]','')
+    if (-not $ver) { return $null }
+    $tagName = 'v' + $ver
+    return "https://github.com/Habermann76/SysPilot/releases/download/$tagName/SysPilot-Setup-$ver-x64.exe"
 }
 
 function Test-SysPilotUpdate {
@@ -91,4 +120,4 @@ function Install-SysPilotUpdate {
 }
 
 Export-ModuleMember -Function Get-SysPilotVersion, Get-SysPilotLatestRelease, Test-SysPilotUpdate,
-    Test-SysPilotUpdateAtStart, Install-SysPilotUpdate
+    Test-SysPilotUpdateAtStart, Install-SysPilotUpdate, Get-SysPilotSetupDownloadUrl
