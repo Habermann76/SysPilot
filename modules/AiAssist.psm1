@@ -26,6 +26,19 @@ $script:AiProviderFailCache = @{}
 function Protect-SysPilotSecret {
     param([Parameter(Mandatory)][string]$Plain)
     if ([string]::IsNullOrEmpty($Plain)) { return '' }
+    # Primär: DPAPI direkt (System.Security) - funktioniert in JEDEM
+    # Prozess, auch wenn Microsoft.PowerShell.Security nicht ladbar
+    # ist (z.B. Herbert-API-Hintergrundprozess). Format 'D1:<base64>'.
+    try {
+        Add-Type -AssemblyName System.Security -ErrorAction Stop
+        $bytes = [Text.Encoding]::UTF8.GetBytes($Plain)
+        $enc = [Security.Cryptography.ProtectedData]::Protect($bytes, $null, [Security.Cryptography.DataProtectionScope]::CurrentUser)
+        return ('D1:' + [Convert]::ToBase64String($enc))
+    } catch {}
+    # Fallback: SecureString-Format (nur wenn Security-Modul ladbar)
+    if (-not (Get-Command ConvertTo-SecureString -ErrorAction SilentlyContinue)) {
+        try { Import-Module Microsoft.PowerShell.Security -Force -ErrorAction Stop } catch {}
+    }
     try {
         $sec = ConvertTo-SecureString $Plain -AsPlainText -Force
         return (ConvertFrom-SecureString $sec)
@@ -35,6 +48,19 @@ function Protect-SysPilotSecret {
 function Unprotect-SysPilotSecret {
     param([string]$Cipher)
     if ([string]::IsNullOrEmpty($Cipher)) { return '' }
+    # Neues DPAPI-Format ('D1:') - kein Modul noetig
+    if ($Cipher.StartsWith('D1:')) {
+        try {
+            Add-Type -AssemblyName System.Security -ErrorAction Stop
+            $enc = [Convert]::FromBase64String($Cipher.Substring(3))
+            $bytes = [Security.Cryptography.ProtectedData]::Unprotect($enc, $null, [Security.Cryptography.DataProtectionScope]::CurrentUser)
+            return [Text.Encoding]::UTF8.GetString($bytes)
+        } catch { return $Cipher }
+    }
+    # Alt-Format: SecureString-DPAPI (braucht Microsoft.PowerShell.Security)
+    if (-not (Get-Command ConvertTo-SecureString -ErrorAction SilentlyContinue)) {
+        try { Import-Module Microsoft.PowerShell.Security -Force -ErrorAction Stop } catch {}
+    }
     try {
         $sec = ConvertTo-SecureString $Cipher
         $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
@@ -12930,6 +12956,57 @@ function Start-SysPilotHerbertApiServer {
         }
     }
 
+    # ---- Async-Chat-Helper: Invoke-SysPilotAiChat in eigenem Runspace,
+    #      Status-/Try-Events landen in einer ConcurrentQueue und koennen
+    #      als SSE-Status-Events an den Client gestreamt werden. ----
+    $modDirApi = Split-Path -Parent $PSCommandPath
+    $startChatAsync = {
+        param($prompt,$sys,$hist,$provName,$modelSel,$timeoutSec = 180)
+        $crs=[runspacefactory]::CreateRunspace();$crs.ApartmentState='STA';$crs.ThreadOptions='ReuseThread';$crs.Open()
+        $statusQ=New-Object System.Collections.Concurrent.ConcurrentQueue[object]
+        $crs.SessionStateProxy.SetVariable('modDir',$modDirApi)
+        $crs.SessionStateProxy.SetVariable('prompt',$prompt)
+        $crs.SessionStateProxy.SetVariable('sys',$sys)
+        $crs.SessionStateProxy.SetVariable('hist',$hist)
+        $crs.SessionStateProxy.SetVariable('provName',$provName)
+        $crs.SessionStateProxy.SetVariable('modelSel',$modelSel)
+        $crs.SessionStateProxy.SetVariable('timeoutSec',$timeoutSec)
+        $crs.SessionStateProxy.SetVariable('statusQ',$statusQ)
+        $cps=[powershell]::Create();$cps.Runspace=$crs
+        [void]$cps.AddScript({
+            param()
+            if(-not(Get-Module Common)){Import-Module (Join-Path $modDir 'Common.psm1') -Force -Global -WarningAction SilentlyContinue}
+            if(-not(Get-Module AiAssist)){Import-Module (Join-Path $modDir 'AiAssist.psm1') -Force -Global -WarningAction SilentlyContinue}
+            $mm = Join-Path $modDir 'McpClient.psm1'
+            if((Test-Path $mm) -and -not(Get-Module McpClient)){Import-Module $mm -Force -Global -WarningAction SilentlyContinue}
+            $defs=@()
+            if(Get-Command Get-SysPilotMcpChatToolDefs -ErrorAction SilentlyContinue){ try{$defs=@(Get-SysPilotMcpChatToolDefs)}catch{$defs=@()} }
+            $onTry={param($n) try{$statusQ.Enqueue(@{Type='try';Text="Versuche: $n"})}catch{}}
+            $onStatus={param($s) try{$statusQ.Enqueue($s)}catch{}}
+            Invoke-SysPilotAiChat -Prompt $prompt -System $sys -History $hist -McpToolDefs $defs -ProviderName $provName -Model $modelSel -TimeoutSec $timeoutSec -OnTry $onTry -OnStatus $onStatus
+        })
+        $a=$cps.BeginInvoke()
+        return @{ Rs=$crs; Ps=$cps; Async=$a; Q=$statusQ }
+    }
+    $finishChatAsync = {
+        param($h)
+        # Rest-Events abholen, Ergebnis holen, Runspace aufraeumen
+        $batch=@();$item=$null
+        while($h.Q.TryDequeue([ref]$item)){$batch+=$item}
+        $res=$null;$err=$null
+        try{$o=@($h.Ps.EndInvoke($h.Async));$res=$o|Where-Object{$_ -is [hashtable]}|Select-Object -First 1}catch{$err=$_.Exception.Message}
+        try{$h.Ps.Dispose()}catch{}
+        try{$h.Rs.Close();$h.Rs.Dispose()}catch{}
+        return @{ Result=$res; Error=$err; Pending=$batch }
+    }
+    $pollChatAsync = {
+        # Liest alle gerade veroeffentlichten Status-Events ab
+        param($h)
+        $batch=@();$item=$null
+        while($h.Q.TryDequeue([ref]$item)){$batch+=$item}
+        return $batch
+    }
+
     while ($listener.IsListening) {
         $ctx = $null
         try { $ctx = $listener.GetContext() } catch { break }
@@ -12979,6 +13056,64 @@ function Start-SysPilotHerbertApiServer {
                 }
                 $chat = & $buildChat $reqBody $false
                 $providerName = $chat.ProviderName
+                if ($chat.Stream) {
+                    # === SSE-Streaming: OpenAI-Chunks + SysPilot-Status ===
+                    # Waehrend Herbert arbeitet, tragen status-Chunks ein
+                    # 'syspilot_status'-Array (Provider, Modell, Versuche,
+                    # Rate-Limits, FAILs, Cooldowns - wie im GUI-Trail).
+                    # Der Inhalts-Chunk traegt zusaetzlich 'syspilot_result'
+                    # (effektive Route: Provider/Modell/Art).
+                    $ctx.Response.StatusCode = 200
+                    $ctx.Response.ContentType = 'text/event-stream; charset=utf-8'
+                    $ctx.Response.Headers['Cache-Control'] = 'no-cache'
+                    $ctx.Response.Headers['Access-Control-Allow-Origin'] = '*'
+                    $w = $ctx.Response.OutputStream
+                    $enc = [Text.Encoding]::UTF8
+                    $chunkId = "chatcmpl-$([guid]::NewGuid().ToString('N').Substring(0,24))"
+                    $chunkModel = $(if ($providerName) { "herbert/$providerName" } else { 'herbert' })
+                    $chunkCreated = [int][double]::Parse((Get-Date -UFormat %s))
+                    $sseData = {
+                        param($obj)
+                        if ($obj -is [string]) { $line = "data: $obj`n`n" }
+                        else { $line = "data: $($obj | ConvertTo-Json -Depth 12 -Compress)`n`n" }
+                        $b = $enc.GetBytes($line); $w.Write($b, 0, $b.Length); $w.Flush()
+                    }
+                    & $sseData @{ id=$chunkId; object='chat.completion.chunk'; created=$chunkCreated; model=$chunkModel; choices=@(@{index=0;delta=@{role='assistant';content=''};finish_reason=$null}) }
+                    # Chat laeuft in eigenem Runspace - Status-Events live
+                    $modelSel = ''
+                    if ($chat.ModelName -and $chat.ModelName -notmatch '^(herbert|auto|default)' -and $chat.ModelName -ne $providerName) { $modelSel = [string]$chat.ModelName }
+                    $ch = & $startChatAsync $chat.Prompt $chat.System $chat.History $providerName $modelSel
+                    $deadline=(Get-Date).AddSeconds(195)
+                    $chatDone=$false;$chatErr=$null;$kaCount=0
+                    while(-not $chatDone){
+                        $batch = @(& $pollChatAsync $ch)
+                        if($batch.Count){
+                            & $sseData @{ id=$chunkId; object='chat.completion.chunk'; created=$chunkCreated; model=$chunkModel; choices=@(); syspilot_status=$batch }
+                            $kaCount=0
+                        } elseif ($ch.Async.IsCompleted) { $chatDone=$true }
+                        elseif ((Get-Date) -gt $deadline) { try{$ch.Ps.Stop()}catch{};$chatDone=$true;$chatErr='Timeout nach 195s' }
+                        else {
+                            # SSE-Keepalive-Kommentar alle ~15s
+                            $kaCount++
+                            if ($kaCount -ge 125) { $kaCount=0; $kb=$enc.GetBytes(": ka`n`n"); try{$w.Write($kb,0,$kb.Length);$w.Flush()}catch{} }
+                            Start-Sleep -Milliseconds 120
+                        }
+                    }
+                    $fin = & $finishChatAsync $ch
+                    if($fin.Pending.Count){ & $sseData @{ id=$chunkId; object='chat.completion.chunk'; created=$chunkCreated; model=$chunkModel; choices=@(); syspilot_status=$fin.Pending } }
+                    $chatRes=$fin.Result;$chatErr=$fin.Error
+                    if($chatRes -and $chatRes.Ok){
+                        $txt=[string]$chatRes.Text
+                        $meta=@{ provider=[string]$chatRes.Provider; model=[string]$chatRes.Model; kind=[string]$chatRes.Kind; thinking=[string]$chatRes.Thinking }
+                        & $sseData @{ id=$chunkId; object='chat.completion.chunk'; created=$chunkCreated; model=$chunkModel; choices=@(@{index=0;delta=@{content=$txt};finish_reason='stop'}); syspilot_result=$meta }
+                        & $sseData '[DONE]'
+                    } else {
+                        $em = if($chatErr){$chatErr}elseif($chatRes){[string]$chatRes.Error}else{'Kein Ergebnis'}
+                        & $sseData @{ error=@{ message="Herbert-Fehler: $em"; type='server_error' } }
+                        & $sseData '[DONE]'
+                    }
+                    continue
+                }
                 $r = Invoke-SysPilotAiChat -Prompt $chat.Prompt -System $chat.System -ProviderName $providerName -TimeoutSec 180 -History $chat.History
                 if ($r.Ok) {
                     & $sendJson $ctx @{
@@ -13007,11 +13142,12 @@ function Start-SysPilotHerbertApiServer {
                 $providerName = $chat.ProviderName
                 $modelOut = $(if ($providerName) { "herbert/$providerName" } else { 'herbert' })
                 $msgId = "msg_$([guid]::NewGuid().ToString('N').Substring(0,24))"
-                $r = Invoke-SysPilotAiChat -Prompt $chat.Prompt -System $chat.System -ProviderName $providerName -TimeoutSec 300 -History $chat.History
-                $text = if ($r.Ok) { [string]$r.Text } else { "Herbert-Fehler: $($r.Error)" }
                 if ($chat.Stream) {
-                    # SSE-Stream: ganzer Text als ein Delta (Herbert liefert
-                    # ohnehin erst am Ende - kein True-Streaming noetig).
+                    # SSE-Stream: message_start, dann Live-Status-Events
+                    # (event: syspilot_status - Provider/Modell/VERSUCHE/
+                    # FAILs/Cooldowns), dann der Inhalt als Delta.
+                    # 'ping'-Events halten die Verbindung waehrend langer
+                    # Provider-Ketten offen (Anthropic-Standard-Event).
                     $ctx.Response.StatusCode = 200
                     $ctx.Response.ContentType = 'text/event-stream; charset=utf-8'
                     $ctx.Response.Headers['Cache-Control'] = 'no-cache'
@@ -13020,16 +13156,41 @@ function Start-SysPilotHerbertApiServer {
                     $enc = [Text.Encoding]::UTF8
                     $emit = {
                         param($event, $dataObj)
-                        $line = "event: $event`ndata: $($dataObj | ConvertTo-Json -Depth 10 -Compress)`n`n"
+                        if ($dataObj -is [string]) { $line = "event: $event`ndata: $dataObj`n`n" }
+                        else { $line = "event: $event`ndata: $($dataObj | ConvertTo-Json -Depth 10 -Compress)`n`n" }
                         $b = $enc.GetBytes($line); $w.Write($b, 0, $b.Length); $w.Flush()
                     }
                     & $emit 'message_start' @{ type='message_start'; message=@{ id=$msgId; type='message'; role='assistant'; model=$modelOut; content=@(); stop_reason=$null; stop_sequence=$null; usage=@{ input_tokens=0; output_tokens=0 } } }
+                    $modelSel = ''
+                    if ($chat.ModelName -and $chat.ModelName -notmatch '^(herbert|auto|default)' -and $chat.ModelName -ne $providerName) { $modelSel = [string]$chat.ModelName }
+                    $ch = & $startChatAsync $chat.Prompt $chat.System $chat.History $providerName $modelSel 300
+                    $deadline=(Get-Date).AddSeconds(315)
+                    $chatDone=$false;$kaCount=0
+                    while(-not $chatDone){
+                        $batch = @(& $pollChatAsync $ch)
+                        if($batch.Count){
+                            & $emit 'syspilot_status' @{ type='syspilot_status'; events=$batch }
+                            $kaCount=0
+                        } elseif ($ch.Async.IsCompleted) { $chatDone=$true }
+                        elseif ((Get-Date) -gt $deadline) { try{$ch.Ps.Stop()}catch{};$chatDone=$true }
+                        else {
+                            $kaCount++
+                            if ($kaCount -ge 125) { $kaCount=0; & $emit 'ping' @{ type='ping' } }
+                            Start-Sleep -Milliseconds 120
+                        }
+                    }
+                    $fin = & $finishChatAsync $ch
+                    if($fin.Pending.Count){ & $emit 'syspilot_status' @{ type='syspilot_status'; events=$fin.Pending } }
+                    $r = $fin.Result
+                    $text = if ($r -and $r.Ok) { [string]$r.Text } else { "Herbert-Fehler: $(if($fin.Error){$fin.Error}elseif($r){[string]$r.Error}else{'Kein Ergebnis'})" }
                     & $emit 'content_block_start' @{ type='content_block_start'; index=0; content_block=@{ type='text'; text='' } }
                     & $emit 'content_block_delta' @{ type='content_block_delta'; index=0; delta=@{ type='text_delta'; text=$text } }
                     & $emit 'content_block_stop' @{ type='content_block_stop'; index=0 }
                     & $emit 'message_delta' @{ type='message_delta'; delta=@{ stop_reason='end_turn'; stop_sequence=$null }; usage=@{ output_tokens=0 } }
                     & $emit 'message_stop' @{ type='message_stop' }
                 } else {
+                    $r = Invoke-SysPilotAiChat -Prompt $chat.Prompt -System $chat.System -ProviderName $providerName -TimeoutSec 300 -History $chat.History
+                    $text = if ($r.Ok) { [string]$r.Text } else { "Herbert-Fehler: $($r.Error)" }
                     & $sendJson $ctx @{
                         id=$msgId; type='message'; role='assistant'; model=$modelOut
                         content=@(@{ type='text'; text=$text })
