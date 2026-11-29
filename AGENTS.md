@@ -97,7 +97,24 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
 - Nicht verwenden: Simultanes $args +=-Füllen
 
 ## Aktuelle Version
-- **0.9.5.3** ist der aktuelle Stand (neu: **echte Live-Scans** —
+- **0.9.5.4** ist der aktuelle Stand (neu: **Der eine Herbert** —
+  Vollbild im GUI-Prozess, persistente Runspaces pro Oberfläche,
+  geteilter State über alle Oberflächen; **Herbert-API** mit
+  AutoStart, SSE-Status-Streaming, DPAPI-Auth (`D1:`-Format,
+  `System.Security.ProtectedData` — `ConvertTo-SecureString`
+  scheitert im versteckten Serverprozess) und Auto-Sync in
+  externe Tools; **Live-Mitlesen**: Sekunden-Counter,
+  Provider-Trail, effektive Route, `reasoning_content`-Anzeige,
+  Reasoning-Ranking-Bonus + `[denkt]`-Badge; **Vollbild**
+  Feature-Parität: Route-Picker, Plan/Act, Mic/Lausch/Spricht;
+  **Provider-Kette**: `ai-provider-failures.json` (15min TTL,
+  datei-übergreifend), Health-Tote-Skip, globales Fail-Open,
+  413-Payload-Retry mit Kontext-Kürzung, Timeouts 240s,
+  adaptive Deckel 180/210s; **Kritische Fixes**: PS-Event-
+  Handler verlieren Scope-Zuweisungen → Window-State in
+  `$st`-Hashtable, `Show()+return` → `[Dispatcher]::PushFrame`
+  (statisch!), Copybar via Read-only-TextBox + Kopieren-Button);
+- **0.9.5.3** (Vorversion; neu: **echte Live-Scans** —
   Checkup scannt jetzt über ConcurrentQueue in den
   Output-Stream, weil `$ps.Output` auf dem Runspace-Pfad alles
   bis `EndInvoke` puffert (der "progressive" Drain war wirkungs-

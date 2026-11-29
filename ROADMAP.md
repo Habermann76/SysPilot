@@ -1,5 +1,36 @@
 # SysPilot — Roadmap
 
+## Version 0.9.5.4
+
+- ✅ **Der eine Herbert**: Vollbild im GUI-Prozess (kein
+  separater `herbertfull`-Prozess), persistente Runspaces pro
+  Oberfläche (Modul-State bleibt zwischen Nachrichten),
+  geteilter State in `%LOCALAPPDATA%\SysPilot\*.json` —
+  GUI/Vollbild/Konsole/API sehen denselben Stand
+- ✅ **Herbert-API**: AutoStart-Pfad-Quoting gefixt, SSE-
+  Status-Streaming (`syspilot_status`-Events + `syspilot_result`
+  in `/v1/chat/completions` und `/v1/messages`), Secret-Storage
+  auf DPAPI (`System.Security.ProtectedData`, `D1:`) —
+  `ConvertTo-SecureString` scheiterte im versteckten Prozess,
+  26 Secrets migriert; `Sync-SysPilotHerbertApiToTools` trägt
+  Key + Endpoint in Continue/Claude-Shortcut/MCP-Configs ein
+- ✅ **Live-Mitlesen**: Sekunden-Counter im „Denke nach"-Trail,
+  Provider/Modell/Timeout/Fallbacks live, effektive Route
+  (cloud/lokal), `reasoning_content`-Extraktion, Reasoning-
+  Ranking (+25/+10) + `[denkt]`-Badge/Filter, TTS-Modelle demotet
+- ✅ **Vollbild-Parität**: Route-Picker, Plan/Act-Reihe
+  (geteilt), Mic/Lausch/Spricht, copybare Nachrichten
+- ✅ **Provider-Kette**: `ai-provider-failures.json` (15min,
+  datei-übergreifend), Health-Tot-Skip (<6h), globales
+  Fail-Open, 413-Payload-Retry (System ≤8KB, History opfern,
+  <48KB), Timeouts 240s, adaptive Deckel 180/210s,
+  Herbert-react-Notiz bei Provider-Umwegen
+- ✅ **Kritische Fixes**: Event-Handler-Scope-Verlust →
+  `$st`-Hashtable-State, `Show()+return` → `PushFrame`,
+  Vollbild `$modDir`/`BtnFs`-Crash, Copybar via TextBox +
+  Kopieren-Button, ComboBox-Lesbarkeit im dunklen Theme
+- ✅ `version.txt` = 0.9.5.4
+
 ## Version 0.9.5.3
 
 - ✅ **Live-Scan-Streaming**: Checkup über ConcurrentQueue

@@ -1,8 +1,8 @@
-# SysPilot 0.9.5.3 — Installationsanleitung
+# SysPilot 0.9.5.4 — Installationsanleitung
 
 ## Schnellstart (empfohlen)
 
-1. **Installer herunterladen**: `SysPilot-Setup-0.9.5.3-x64.exe` von den
+1. **Installer herunterladen**: `SysPilot-Setup-0.9.5.4-x64.exe` von den
    [Releases](https://github.com/Habermann76/SysPilot/releases)
 2. **Doppelklick** → installiert nach `C:\Program Files\SysPilot`
 3. **Startmenü** → "SysPilot" öffnen
@@ -12,7 +12,7 @@ Fertig. SysPilot fragt beim ersten Start, ob es als Administrator laufen soll
 
 ## Portable Version (keine Installation)
 
-1. `SysPilot-0.9.5.3-beta-portable.zip` herunterladen
+1. `SysPilot-0.9.5.4-beta-portable.zip` herunterladen
 2. Entpacken (z. B. nach `C:\SysPilot`)
 3. `SysPilot.ps1` → Rechtsklick → "Mit PowerShell ausführen"
 
@@ -46,6 +46,14 @@ Installationsordner — kann manuell gelöscht werden).
 → [DEBUG.md](DEBUG.md) — Fehler melden, Vorschläge machen
 
 ---
+
+### Neue Features in 0.9.5.4
+
+- **Der eine Herbert**: Vollbild im GUI-Prozess, persistente Runspaces, geteilter State über GUI/Vollbild/Konsole/Herbert-API — gleiche Funktionen, Statusmeldungen und Denkprozesse überall
+- **Herbert-API**: AutoStart repariert, SSE-Status-Streaming (Provider/Modell live), Auth repariert (DPAPI), Auto-Sync in Continue/Claude Code/MCP-Tools
+- **Live-Mitlesen**: Sekunden-Counter, Provider-Trail, effektive Route (cloud/lokal), echtes Modell-Denken, Reasoning-Bevorzugung + `[denkt]`-Badge
+- **Vollbild-Parität**: Route-Picker, Plan/Act, Mic/Lausch/Spricht, kopierbarer Chat
+- **Provider-Kette robuster**: persistente Fehler/Health-Sperren, Fail-Open, 413-Payload-Auto-Kürzung, Timeouts 240s, Herbert-react bei Umwegen
 
 ### Neue Features in 0.9.5.3
 

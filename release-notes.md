@@ -1,3 +1,134 @@
+# SysPilot 0.9.5.4 beta
+
+## Der eine Herbert: Ein Gehirn, eine Wahrheit, drei Fenster
+
+### Ein Herbert-Prozess für alles
+
+- **Vollbild läuft jetzt im GUI-Prozess** — vorher startete jedes
+  Öffnen einen eigenen `SysPilot.ps1 -Tool herbertfull`-Prozess
+  mit frischem Modul und eigenem State. Jetzt ist der komplette
+  Herbert (Chat, Denkprozesse, Provider-Ketten, Voice,
+  MCP-Tools) Teil des Hauptprozesses
+- **Persistente Runspaces pro Oberfläche**: Jede Chat-Nachricht
+  startete früher einen frischen Runspace mit `-Force`-Modul-
+  import — also jedes Mal ein „neuer Herbert" ohne Gedächtnis.
+  GUI-Chat, Vollbild und Konsolen-Chat halten jetzt ihren
+  Runspace offen: Module, Caches, Cooldowns und Learnings bleiben
+  zwischen den Nachrichten erhalten — derselbe Herbert, der sich
+  an den Verlauf erinnert
+- **Geteilter State auf Platte**: Provider-Cooldowns, Health,
+  Latenzen, Fail-Cache und letzte Route-Auswahl liegen in
+  `%LOCALAPPDATA%\SysPilot\*.json` — GUI, Vollbild, Konsole und
+  die Herbert-API sehen alle denselben Stand, auch prozessüber-
+  greifend
+
+### Herbert-API: persistent, gestreamt, für externe Tools
+
+- **AutoStart repariert**: Der API-Server (`http://127.0.0.1:8377/v1`,
+  OpenAI-kompatibel) war faktisch tot — der Skriptpfad wurde
+  unquotiert an `Start-Process` übergeben (`C:\Program Files\...`
+  → Sofort-Exit). Jetzt läuft er als echter Background-Prozess
+- **SSE-Status-Streaming**: `POST /v1/chat/completions` mit
+  `"stream": true` liefert neben den Antwort-Chunks Live-
+  `syspilot_status`-Events — welcher Provider/Modell gerade
+  probiert wird, Timeouts, Rate-Limit-Modellwechsel, FAILs mit
+  Dauer, Cooldowns — plus `syspilot_result` mit der effektiven
+  Route (Provider/Modell/Art cloud-lokal/Thinking). `/v1/messages`
+  (Anthropic/Claude-Code-kompatibel) streamt analog
+- **Auth komplett repariert**: `Microsoft.PowerShell.Security`
+  ließ sich im versteckten Serverprozess nicht laden →
+  `ConvertTo-SecureString` fehlte → jeder Request gab 401, für
+  jeden Key. Secret-Storage nutzt jetzt **DPAPI direkt**
+  (`System.Security.ProtectedData`, `D1:`-Format), Alt-Format
+  bleibt lesbar; **26 Secrets migriert** (API-Key + alle
+  Provider-Keys)
+- **Key-Rotation propagiert automatisch**: neuer API-Key wird per
+  `Sync-SysPilotHerbertApiToTools` sofort in **Continue**
+  (`~/.continue/config.json`), den **Claude-Code-Desktop-
+  Shortcut** und die **MCP-Server-Configs** (VS Code, Cline,
+  Windsurf) eingetragen — auch automatisch nach `[K]`-Neugenerierung
+  im Provider-Menü. Menü: `KI-Assistenz → Herbert-API + MCP →
+  [S] In externe Tools eintragen`
+
+### Live-Mitlesen: Herbert denkt visibly mit
+
+- **Sekunden-Counter**: „Denke nach ... (12s)" tickt live —
+  sofort sichtbar, ob gerechnet wird oder ein Provider hängt
+- **Provider-Trail**: „Versuche: X | Provider / Modell (Limit
+  Ns, N Fallback-Modelle) | FAILs mit Dauer+Grund | Rate-Limit-
+  Wechsel | Cooldowns" — in GUI-Chat, Vollbild und Konsole
+- **Effektive Route nach der Antwort**: „Antwort via Provider /
+  Modell - cloud/lokal (X,Xs)" — auf einen Blick, ob Cloud oder
+  lokal geantwortet hat und ob die Wahl von dir oder der
+  Automatik kam
+- **Echtes Modell-Denken**: `reasoning_content`/`reasoning`/
+  `thinking` aus der API-Response wird als „Herbert denkt:"-
+  Block angezeigt (Reasoning-Modelle wie Groq qwen3, gpt-oss,
+  OpenRouter `:reasoning`)
+- **Reasoning-Bevorzugung**: Auto-Ranking gibt Reasoning-
+  Modellen Bonus (+25 Cloud/+10 lokal), Picker zeigt `[denkt]`-
+  Badge + Filter „Denkt mit (Reasoning)"; TTS-/Audio-Modelle
+  (orpheus/playai) werden demotet
+
+### Herbert-Vollbild auf Feature-Parität
+
+- **Route...-Button**: derselbe 5-Blöcke-Picker wie im Haupt-
+  fenster (Auto/Nur lokal/Exakt, Smart Budget, Suche + Filter,
+  lokale Einrichtung, Cloud-Keys)
+- **Plan/Act-Reihe**: `Plan separat`-Checkbox + Plan-Provider +
+  Plan-Modell — geteilt mit Hauptfenster und Konsolen-Menü
+- **Sprachleiste**: Mic (Diktat→Whisper), Spricht an/aus
+  (TTS-Antworten), Lausch an/aus (Voice-Chat mit Auto-Senden) —
+  dieselbe Engine wie im Hauptfenster
+- **Chat ist kopierbar**: Read-only-TextBox statt TextBlock —
+  markieren + Strg+C oder Rechtsklick→Kopieren
+- **Kopieren-Button** im GUI-Chat-Header: kompletter Verlauf in
+  die Zwischenablage, unabhängig von Text-Auswahl
+
+### Provider-Kette: robuster gegen tote Endpunkte
+
+- **Persistente Provider-Fehler** (`ai-provider-failures.json`,
+  15min TTL): ein Fehlschlag gilt für alle Oberflächen — vorher
+  war der Cache nur pro Session, jeder Chat retryte alle toten
+  Provider mit echten Timeouts (~5 Min pro Versand)
+- **Health-Tote werden übersprungen**: Provider mit frischem
+  `/models`-FAIL (<6h) werden in der Auto-Kette gar nicht erst
+  probiert, solange gesunde existieren
+- **Globales Fail-Open**: sind ALLE Provider gleichzeitig von
+  Fail-Cache, Health-Tot oder Quota-Cooldown gesperrt (z.B.
+  Netzaussetzer), werden die Sperren diese Runde ignoriert —
+  vorher lieferte die Kette `Ok=False` mit **leerer** Fehlermeldung
+- **413 Payload-Retry**: bei „Payload too large" (groq bei großem
+  System-Prompt) wird der Kontext automatisch gekürzt (System auf
+  8KB, älteste History opfern bis <48KB) und derselbe Provider
+  erneut versucht — statt Fallback-Sprung; der Trail zeigt
+  „Payload zu gross - Kontext gekuerzt, Retry"
+- **Timeouts deutlich großzügiger**: alle Chat-Oberflächen
+  100/120s → **240s**; adaptiver Deckel für historisch langsame
+  Provider 40/60s → **180/210s** — Reasoning-Modelle und lokale
+  CPU-Modelle bekommen realistische Zeit statt künstlichem Abbruch
+- **Herbert-react**: Herbert meldet sich sichtbar, wenn die Kette
+  Umwege nehmen musste („Ich musste N Problem(e) in der
+  Provider-Kette ausbügeln — die Antwort kam trotzdem")
+
+### Kritische Bugfixes im Herbert-Fenster
+
+- **Event-Handler Scope-Verlust** (Ursache „keine Antwort"):
+  PowerShell-Event-Handler laufen in eigenen Scopes — alle
+  Zuweisungen (`$busy`, `$async`, `$history`) gingen nach dem
+  Handler-Ende verloren, der Poll-Timer sah ewig `$async=$null`.
+  Gesamter Window-State liegt jetzt in einer `$st`-Hashtable
+  (geteilte Referenz) — funktioniert in Show- und PushFrame-
+  Modus
+- **Show()+return killte den Scope**: mit `-Owner` kehrte die
+  Fenster-Funktion sofort zurück → alle Handler tot. Jetzt
+  `[Dispatcher]::PushFrame` (statisch!) als verschachtelte
+  Message-Loop: Hauptfenster bleibt ansprechbar, Funktions-
+  Scope lebt
+- **Vollbild-Crashes**: `$modDir` vor Zuweisung benutzt +
+  `BtnFs` fehlte in der FindName-Liste → Exceptions bevor das
+  Fenster entstand
+
 # SysPilot 0.9.5.3 beta
 
 ## Live-Scans, Megastore-Sortierung & Spenden

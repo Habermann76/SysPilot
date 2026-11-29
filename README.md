@@ -1,8 +1,36 @@
-# SysPilot 0.9.5.3 beta — Dein intelligenter PC-Autopilot
+# SysPilot 0.9.5.4 beta — Dein intelligenter PC-Autopilot
 
 Kostenlose, offene Alternative zu Camomile Pro — aber cleverer und mit mehr Funktionen.
 Reines PowerShell, bewusst keine Electron-App: klein und schlank, ohne Telemetrie,
 alles bleibt auf deinem PC.
+
+## Version 0.9.5.4 beta
+
+### Was ist neu? (Der eine Herbert & Provider-Robustheit)
+
+- **Ein Herbert für alles**: Vollbild läuft im GUI-Prozess,
+  persistente Runspaces pro Oberfläche (kein „neuer Herbert"
+  pro Nachricht mehr), geteilter State über GUI/Vollbild/
+  Konsole/API — gleiche Funktionen, gleiche Statusmeldungen,
+  gleiches Denken
+- **Herbert-API live**: AutoStart repariert, SSE-Status-
+  Streaming (Provider/Modell/Versuche live als Events),
+  DPAPI-Auth repariert, Auto-Sync in Continue, Claude Code
+  und MCP-Configs externer Tools
+- **Herbert denkt mit**: Sekunden-Counter, Provider-Trail
+  (Versuche, FAILs, Rate-Limits, Cooldowns), effektive Route
+  (Provider/Modell/cloud-lokal), echtes Modell-Denken aus
+  Reasoning-Modellen, `[denkt]`-Badge im Picker
+- **Vollbild auf Feature-Parität**: Route-Picker, Plan/Act,
+  Mic/Lausch/Spricht, kopierbarer Chat
+- **Provider-Kette robuster**: persistente Fehler- und
+  Health-Sperren (kein 5-Min-Timeout-Abarbeiten toter
+  Provider), globales Fail-Open bei Totalsperre, 413-Payload-
+  Auto-Kürzung mit Retry, Timeouts 240s, Reasoning-Bevorzugung
+- **Kritische Fixes**: Event-Handler-Scope-Verlust (keine
+  Antworten), ShowDialog-Ersatz durch PushFrame, leere
+  Fehlermeldungen — alle drei Oberflächen antworten wieder
+  zuverlässig
 
 ## Version 0.9.5.3 beta
 
