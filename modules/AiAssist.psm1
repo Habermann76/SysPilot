@@ -7456,7 +7456,7 @@ function Show-SysPilotAiModelPicker {
     $pxaml = @"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="SysPilot - Herbert: Provider & Modell" Width="760" Height="700"
+        Title="SysPilot - Herbert: Provider &amp; Modell" Width="760" Height="700"
         WindowStartupLocation="CenterOwner" ResizeMode="CanResizeWithGrip"
         Background="#FF1E1E2E" Foreground="#FFE0E0E0">
   <Window.Resources>

@@ -341,7 +341,7 @@ $xaml = @"
             <Button x:Name="BtnKiNew" Content="+ Neu" FontSize="10" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center"
                     ToolTip="Neuen Chat starten (Verlauf wird geleert)"/>
             <Button x:Name="BtnKiPicker" Content="Route..." FontSize="10" Padding="8,2" Margin="6,0,0,0" VerticalAlignment="Center"
-                    ToolTip="Provider & Modell konfigurieren: Auto / Nur lokal / Exakt, Smart Budget, Suche + Content-Filter, lokale Einrichtung"/>
+                    ToolTip="Provider und Modell konfigurieren: Auto / Nur lokal / Exakt, Smart Budget, Suche + Content-Filter, lokale Einrichtung"/>
             <TextBlock x:Name="TxtKiRoute" FontSize="10" Foreground="#FF9CCC65" VerticalAlignment="Center" Margin="12,0,0,0"
                        ToolTip="Aktive Route: Auto = Cloud zuerst, lokal als Fallback. Kind = Cloud/Lokal/Free"/>
           </StackPanel>
