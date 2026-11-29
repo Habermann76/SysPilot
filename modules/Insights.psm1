@@ -1,9 +1,124 @@
 ﻿# SysPilot - Insights: Ressourcen-Fresser erkennen, Statistiken, Massnahmen
 #Requires -Version 5.1
 
+function Get-SysPilotHogEntries {
+    <# KnownHogs aus config.json + von Herbert gelernte Eintraege
+       (%LOCALAPPDATA%\SysPilot\hogs-learned.json, ueberschreiben nichts,
+       dedupliziert nach Name). #>
+    $entries = @()
+    try { $entries = @((Get-SysPilotConfig).Hogs.KnownHogs) } catch { $entries = @() }
+    $ov = Join-Path $env:LOCALAPPDATA 'SysPilot\hogs-learned.json'
+    if (Test-Path $ov) {
+        try {
+            foreach ($l in @(Get-Content $ov -Raw -Encoding UTF8 | ConvertFrom-Json)) {
+                if ($l.Name -and -not ($entries | Where-Object { $_.Name -ieq $l.Name })) { $entries += $l }
+            }
+        } catch { }
+    }
+    return $entries
+}
+
+function Add-SysPilotHogEntry {
+    <# Speichert einen gelernten Fresser-Eintrag im Overlay (nie in config.json
+       schreiben - die bleibt maschinell gepflegt). Action wird gegen eine
+       Whitelist geprueft; unbekannte Aktionen werden verworfen. #>
+    param(
+        [Parameter(Mandatory)][string]$Name,
+        [string]$Fix = '', [string]$HowTo = '', [string]$Link = '', [string]$Action = ''
+    )
+    $Name = $Name.Trim()
+    if (-not $Name) { return $false }
+    $allowed = @('', 'DisableStartup', 'Uninstall', 'DisableService', 'WslShutdown')
+    if ($Action -notin $allowed) { $Action = '' }
+    if ($Fix.Length -gt 500)  { $Fix  = $Fix.Substring(0, 500) }
+    if ($HowTo.Length -gt 800) { $HowTo = $HowTo.Substring(0, 800) }
+    if ($Link -and $Link -notmatch '^https?://') { $Link = '' }
+
+    $dir = Join-Path $env:LOCALAPPDATA 'SysPilot'
+    if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+    $path = Join-Path $dir 'hogs-learned.json'
+    $list = @()
+    if (Test-Path $path) {
+        try { $list = @(Get-Content $path -Raw -Encoding UTF8 | ConvertFrom-Json) } catch { $list = @() }
+    }
+    $list = @($list | Where-Object { $_.Name -ine $Name })
+    $list += [PSCustomObject]@{ Name = $Name; Fix = $Fix; HowTo = $HowTo; Link = $Link; Action = $Action }
+    $list | ConvertTo-Json -Depth 5 | Set-Content $path -Encoding UTF8
+    return $true
+}
+
+function Invoke-SysPilotHogLearn {
+    <# Herbert erstellt einen Fresser-Eintrag fuer einen Prozess, der auf dem
+       System tatsaechlich laeuft. KI-Vorschlag wird gegen ein Schema
+       validiert (Action-Whitelist, Laengen, URL); bei KI-Ausfall oder
+       ungueltiger Antwort gibts einen heuristischen Fallback-Eintrag.
+       Gibt den erstellten Eintrag zurueck. #>
+    param(
+        [Parameter(Mandatory)][string]$ProcessName,
+        [int]$RamMB = 0,
+        [double]$CpuS = 0
+    )
+    $proc = (Get-Process -Name ($ProcessName -replace '\.exe$','') -ErrorAction SilentlyContinue | Select-Object -First 1)
+    $path = ''
+    if ($proc) { try { $path = $proc.Path } catch { $path = '' } }
+
+    $prompt = @"
+Du erstellst einen Eintrag fuer die(SysPilot-)Fresser-Datenbank.
+Prozess: $ProcessName (Prozessname, Pfad: $(if($path){$path}else{'unbekannt'}))
+Aktuell: $RamMB MB RAM, $CpuS s CPU-Zeit gesamt.
+
+Antworte NUR mit einem JSON-Objekt (keine Erklaerung, kein Markdown):
+{"Name":"<prozessname lowercase>","Fix":"<1-2 Saetze: konkrete Massnahme auf Deutsch>","HowTo":"<2-3 Schritte wie der User das selbst macht>","Link":"<offizielle Anleitung als https-URL oder leer>","Action":"<einer von: DisableStartup, Uninstall, DisableService, WslShutdown, oder leer>","Why":"<1 Satz warum es.Resources frisst>"}
+
+Regeln:
+- Action NUR wenn eine dieser Aktionen wirklich passt (z.B. Sync-Tools/Launcher -> DisableStartup, Sharing/Bandwidth-Apps -> Uninstall, WSL/Docker -> WslShutdown). Sonst leer.
+- Uninstall NUR bei bekannter Bandbreiten-/Datensharing- oder potentiell unerwuenschter Software, nicht bei normalen Programmen.
+- Link nur wenn du eine echte offizielle Doku-URL weisst, sonst leer.
+"@
+    $entry = $null
+    try {
+        $res = Invoke-SysPilotAiChat -Prompt $prompt -Role 'plan' -MaxTokens 600 -TimeoutSec 45
+        if ($res.Ok -and $res.Text) {
+            $m = [regex]::Match($res.Text, '\{[\s\S]*\}')
+            if ($m.Success) {
+                $cand = $m.Value | ConvertFrom-Json
+                if ($cand.Name) {
+                    $entry = [PSCustomObject]@{
+                        Name   = [string]$cand.Name
+                        Fix    = [string]$cand.Fix
+                        HowTo  = [string]$cand.HowTo
+                        Link   = [string]$cand.Link
+                        Action = [string]$cand.Action
+                        Why    = [string]$cand.Why
+                    }
+                }
+            }
+        }
+    } catch { }
+
+    # Validierung + Fallback
+    if (-not $entry -or -not $entry.Fix) {
+        $entry = [PSCustomObject]@{
+            Name = $ProcessName.ToLower(); Fix = "Pruefen ob '$ProcessName' dauerhaft noetig ist - ggf. nur bei Bedarf starten.";
+            HowTo = "Im Task-Manager (Strg+Alt+Entf) pruefen, ob das Programm gerade gebraucht wird. Autostart-Eintraege in SysPilot unter Autostart-Manager pruefen.";
+            Link = ''; Action = ''; Why = 'Unbekannter Prozess - heuristischer Eintrag.'
+        }
+    }
+    if (-not $entry.Name) { $entry.Name = $ProcessName.ToLower() }
+    # Action-Whitelist (destruktive Aktionen nur aus positiver KI-Klassifizierung)
+    if ($entry.Action -notin @('','DisableStartup','Uninstall','DisableService','WslShutdown')) { $entry.Action = '' }
+
+    $ok = Add-SysPilotHogEntry -Name $entry.Name -Fix $entry.Fix -HowTo $entry.HowTo -Link $entry.Link -Action $entry.Action
+    if ($ok) {
+        Write-SysPilotLog "Fresser-Eintrag gelernt: $($entry.Name) (Action=$($entry.Action))"
+    }
+    return $entry
+}
+
 function Get-SysPilotHogs {
     <# Findet RAM- und CPU-Fresser, gruppiert nach Programm-Familie, mit Massnahme #>
     $cfg = (Get-SysPilotConfig).Hogs
+    $knownAll = @(Get-SysPilotHogEntries)
     $ramWarn = [int]$cfg.RamWarnMB
     $cpuWarn = [int]$cfg.CpuWarnSeconds
 
@@ -15,7 +130,7 @@ function Get-SysPilotHogs {
         $name = $g.Name
 
         $known = $null
-        foreach ($h in $cfg.KnownHogs) {
+        foreach ($h in $knownAll) {
             if ($name -like "*$($h.Name)*" -or $h.Name -like "*$name*") { $known = $h; break }
         }
 
@@ -93,10 +208,20 @@ function Show-SysPilotHogs {
         }
         $linkItems += @{ Label = "Google-Suche: '$($hog.Programm) Howto'"; Color = 'White'; Tag = "https://www.google.com/search?q=$($hog.Programm)+howto+deutsch" }
         $linkItems += @{ Label = "KI-Suche (Gemini): '$($hog.Programm) optimieren'"; Color = 'White'; Tag = "https://gemini.google.com/app?q=$($hog.Programm)+optimieren+howto+deutsch" }
+        $linkItems += @{ Label = "Herbert: Massnahme lernen (KI erstellt Eintrag)"; Color = 'Cyan'; Tag = 'LEARN' }
         $linkItems += @{ Label = "Funktion erbeten / Fehler melden (GitHub)"; Color = 'Yellow'; Tag = "https://github.com/Habermann76/SysPilot/issues/new" }
         $linkItems += @{ Label = 'Zurueck'; Color = 'DarkGray'; Tag = $null }
 
         $linkSel = Show-SysPilotArrowMenu -Items $linkItems -Title "Anleitung fuer $($hog.Programm)" -Footer 'Pfeiltasten, Enter = oeffnen, Esc = zurueck'
+        if ($linkSel -eq 'LEARN') {
+            Write-Host "  Herbert analysiert '$($hog.Programm)' und erstellt einen Eintrag ..." -ForegroundColor Cyan
+            $learned = Invoke-SysPilotHogLearn -ProcessName $hog.Programm -RamMB $hog.RAM_MB -CpuS $hog.CPU_s
+            Write-Host "  [OK] Gelernt: $($learned.Name)" -ForegroundColor Green
+            if ($learned.Fix)  { Write-Host "       Fix:    $($learned.Fix)" -ForegroundColor DarkGray }
+            if ($learned.HowTo){ Write-Host "       HowTo:  $($learned.HowTo)" -ForegroundColor DarkGray }
+            if ($learned.Action) { Write-Host "       Action: $($learned.Action)" -ForegroundColor DarkGray }
+            continue
+        }
         if ($linkSel) { Start-Process $linkSel }
     }
 }
@@ -271,4 +396,4 @@ function Show-SysPilotReport {
     if ($warnings -eq 0) { Write-Host "  [OK] Keine kritischen Warnungen." -ForegroundColor Green }
 }
 
-Export-ModuleMember -Function Get-SysPilotHogs, Show-SysPilotHogs, Write-SysPilotStatSample, Show-SysPilotStats, Invoke-SysPilotHogAction, Show-SysPilotReport
+Export-ModuleMember -Function Get-SysPilotHogs, Show-SysPilotHogs, Write-SysPilotStatSample, Show-SysPilotStats, Invoke-SysPilotHogAction, Show-SysPilotReport, Get-SysPilotHogEntries, Add-SysPilotHogEntry, Invoke-SysPilotHogLearn

@@ -1606,7 +1606,7 @@ function Update-SysPilotGui {
         $hogs = @($hogs | Sort-Object @{Expression=$sortKey; Descending=($sortKey -ne 'Programm')})
         $hogs = @($hogs | Select-Object -First 15)
 
-        $known = (Get-SysPilotConfig).Hogs.KnownHogs
+        $known = @(Get-SysPilotHogEntries)
         foreach ($h in $hogs) {
             foreach ($k in $known) {
                 if ($h.Programm -like "*$($k.Name)*" -or $k.Name -like "*$($h.Programm)*") {
@@ -1627,7 +1627,8 @@ function Update-SysPilotGui {
                 'Tipp: "x" = Anzahl der laufenden Instanzen dieses Programms.',
                 'Tipp: Hoher RAM-Anteil bei Browsern ist normal - Tabs buendeln sich.',
                 'Tipp: "System"/"Idle" mit CPU-Werten sind Windows-intern, meist unkritisch.',
-                'Tipp: Process Explorer (Button Prozesse) zeigt die Baumansicht pro Elternteil.'
+                'Tipp: Process Explorer (Button Prozesse) zeigt die Baumansicht pro Elternteil.',
+                'Tipp: Doppelklick auf einen Eintrag ohne Massnahme -> Herbert lernt einen neuen Eintrag.'
             )
         }
         $tipIdx = $script:tick % $script:hogTips.Count
@@ -2586,10 +2587,22 @@ $ctrl.HogList.Add_MouseDoubleClick({
             Update-SysPilotGui
         }
     } else {
-        [System.Windows.MessageBox]::Show($msg, $hog.Programm, 'OK', 'Information') | Out-Null
-        if ($hog.Link) {
-            $ans = [System.Windows.MessageBox]::Show("Anleitung im Browser oeffnen?", $hog.Programm, 'YesNo', 'Question')
-            if ($ans -eq 'Yes') { Start-Process $hog.Link }
+        $ans = [System.Windows.MessageBox]::Show($msg + "`n`nHerbert soll eine Massnahme fuer dieses Programm lernen? (KI analysiert den Prozess und erstellt einen Eintrag)", $hog.Programm, 'YesNoCancel', 'Question')
+        if ($ans -eq 'Yes') {
+            $ctrl.HogTip.Text = "Herbert lernt Massnahme fuer $($hog.Programm) ..."
+            $win.Cursor = [System.Windows.Input.Cursors]::Wait
+            try {
+                $learned = Invoke-SysPilotHogLearn -ProcessName $hog.Programm -RamMB $hog.RAM_MB -CpuS $hog.CPU_s
+                [System.Windows.MessageBox]::Show("Gelernt: $($learned.Name)`n`n$($learned.Fix)`n`nHowTo: $($learned.HowTo)", $hog.Programm, 'OK', 'Information') | Out-Null
+            } catch {
+                [System.Windows.MessageBox]::Show("Herbert-Lernen fehlgeschlagen: $($_.Exception.Message)", $hog.Programm, 'OK', 'Warning') | Out-Null
+            } finally {
+                $win.Cursor = [System.Windows.Input.Cursors]::Arrow
+            }
+            Update-SysPilotGui
+        } elseif ($hog.Link) {
+            $ans2 = [System.Windows.MessageBox]::Show("Anleitung im Browser oeffnen?", $hog.Programm, 'YesNo', 'Question')
+            if ($ans2 -eq 'Yes') { Start-Process $hog.Link }
         }
     }
 })
