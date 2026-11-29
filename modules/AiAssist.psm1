@@ -1796,12 +1796,18 @@ function Get-SysPilotAiRankedModels {
         $score = 0
         if ($cooldowns.ContainsKey("$ckBase$id")) { $score -= 500 }
         # --- Nicht-Chat-Modelle stark demoten ---
-        if ($id -match '(?i)embed|bge-|e5-|nomic|gte-|rerank|whisper|tts|speech|moderation|guard|content.?filter|stable.?diffusion|flux|sdxl|imagen|dall-e|midjourney|audio|music|upscale|segment|depth|clip$') { $score -= 100 }
+        if ($id -match '(?i)embed|bge-|e5-|nomic|gte-|rerank|whisper|tts|speech|orpheus|playai|moderation|guard|content.?filter|stable.?diffusion|flux|sdxl|imagen|dall-e|midjourney|audio|music|upscale|segment|depth|clip$') { $score -= 100 }
         # --- Free-Varianten (OpenRouter :free, *-free, free*) ---
         if ($id -match '(?i)(:free$|-free$|(^|[/_-])free([:/_-]|$))') { $score += 60 }
         elseif ($freeish -and $id -match '(?i)free|flash|mini|lite|small|nano|turbo|instant|haiku') { $score += 25 }
         # --- Frontier/Coding-Staerken als Qualitaets-Signal ---
         if ($id -match '(?i)gpt-5|gpt-4\.1|claude|gemini-2|pro|max|reason|o[134]-|deepseek-v?3|kimi|glm-4\.6|qwen3-(max|235|480)|llama-4|hermes|dolphin|abliterated|uncensored|dolphin|venice') { $score += 20 }
+        # --- Reasoning-Modelle bevorzugen (User will Herberts
+        #     Denkprozess mitlesen): deepseek-r1, qwq, qwen3-Thinking,
+        #     gpt-oss, o1/o3/o4, gpt-5, magistral, sonar-reasoning u.a.
+        #     Cloud +25, lokal +10 (CPU-Denken ist langsam). ---
+        $isReason = [bool]($id -match '(?i)deepseek-r1|qwq|qwen3|gpt-oss|(^|[/_.-])o[134]([/_.-]|$)|gpt-5|magistral|phi-4-reason|marco-o1|reason|think|r1-distill|sonar-reasoning')
+        if ($isReason) { $score += $(if ($Provider.Kind -eq 'local' -or $cost -eq 'lokal') { 10 } else { 25 }) }
         # --- Groessen-Klasse ---
         $b = 0
         if ($id -match '(\d+(?:\.\d+)?)\s*b') { $b = [double]$Matches[1] }
@@ -1820,7 +1826,7 @@ function Get-SysPilotAiRankedModels {
         if ($m.Context -gt 0) { $score += [math]::Min(15, [math]::Round([math]::Log10($m.Context) * 3)) }
         # --- SysPilot-Spezial: lokales 'herbert'-Modell hat Vorrang ---
         if ($id -match '^(?i)herbert([: ]|$)') { $score += 50 }
-        [pscustomobject]@{ Id=$id; Score=$score; Context=[int64]$m.Context; Content=(Get-SysPilotModelContentHint -ModelId $id) }
+        [pscustomobject]@{ Id=$id; Score=$score; Context=[int64]$m.Context; Content=(Get-SysPilotModelContentHint -ModelId $id); Reasoning=$isReason }
     }
     return @($ranked | Sort-Object Score -Descending | Select-Object -First $Top)
 }
@@ -7745,6 +7751,7 @@ function Show-SysPilotAiModelPicker {
         @{ V='unzensiert'; L='Unzensiert' }
         @{ V='abliterated';L='Abliterated' }
         @{ V='heretic';    L='Heretic' }
+        @{ V='denkt';      L='Denkt mit (Reasoning)' }
     )
     foreach ($f in $filterDefs) { [void]$mc.CmbFilter.Items.Add([pscustomobject]@{ V=$f.V; L=$f.L }) }
     $mc.CmbFilter.DisplayMemberPath = 'L'
@@ -7757,10 +7764,12 @@ function Show-SysPilotAiModelPicker {
         foreach ($m in $script:pkAllModels) {
             if ($q -and $m.Id.ToLower() -notlike "*$q*") { continue }
             if ($fv -eq 'brav' -and $m.Content -ne '') { continue }
-            elseif ($fv -ne 'alle' -and $fv -ne 'brav' -and $m.Content -ne $fv) { continue }
+            elseif ($fv -eq 'denkt' -and -not $m.Reasoning) { continue }
+            elseif ($fv -ne 'alle' -and $fv -ne 'brav' -and $fv -ne 'denkt' -and $m.Content -ne $fv) { continue }
             $ctxTxt = if ($m.Context -gt 0) { " [$([math]::Round($m.Context/1024))k ctx]" } else { '' }
             $hintTxt = if ($m.Content) { " [$($m.Content)]" } else { '' }
-            $out += [pscustomobject]@{ Id=$m.Id; Content=$m.Content; Context=$m.Context; Label="$($m.Id)$hintTxt$ctxTxt" }
+            $rsnTxt = if ($m.Reasoning) { ' [denkt]' } else { '' }
+            $out += [pscustomobject]@{ Id=$m.Id; Content=$m.Content; Context=$m.Context; Reasoning=$m.Reasoning; Label="$($m.Id)$hintTxt$rsnTxt$ctxTxt" }
         }
         $mc.LstModels.ItemsSource = @($out | Select-Object -First 81)
         $mc.LstModels.DisplayMemberPath = 'Label'
