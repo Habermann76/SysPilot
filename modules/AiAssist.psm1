@@ -1261,6 +1261,28 @@ function Get-SysPilotAiUsableProviders {
                          @($providers | Where-Object { $dead.ContainsKey($_.Name) })
         }
     } catch {}
+    # --- Key-Pflicht: Cloud-Provider OHNE ApiKey ans Ende der Kette -
+    #     ein Key-Provider ohne Key liefert garantiert 401 und kostet
+    #     bei jedem Chat einen Roundtrip. Ausgenommen: Keyless-Endpoints
+    #     (Pollinations, Kilo, OVH u.a.), lokale Router und der
+    #     Preferred-Pin (explizite Wahl hat Vorrang). Nicht geloescht -
+    #     Fallback bleibt, falls Free-Provider alle scheitern. ---
+    try {
+        $keylessHints = @('pollinations','kilo','ovh','electronhub','anyapi','apinex','airforce','navy')
+        $demote = @()
+        foreach ($p in $providers) {
+            if ($p.Name -eq $pin) { continue }
+            if ($p.Kind -in @('local','free')) { continue }
+            if ($p.ApiKey) { continue }
+            $isKeyless = $false
+            foreach ($k in $keylessHints) { if ("$($p.Name)".ToLower().Contains($k)) { $isKeyless = $true; break } }
+            if (-not $isKeyless) { $demote += $p.Name }
+        }
+        if ($demote.Count -gt 0) {
+            $providers = @($providers | Where-Object { $demote -notcontains $_.Name }) +
+                         @($providers | Where-Object { $demote -contains $_.Name })
+        }
+    } catch {}
     return $providers
 }
 
@@ -1458,6 +1480,7 @@ function Start-SysPilotAiHealthSweep {
     try {
         $script:_aiHealthJob = Start-Job -ScriptBlock {
             param($m)
+            try { Import-Module (Join-Path (Split-Path $m) 'Common.psm1') -Force -WarningAction SilentlyContinue } catch {}
             try { Import-Module $m -Force -WarningAction SilentlyContinue } catch {}
             Invoke-SysPilotAiProviderHealthSweep -TimeoutSec 5
         } -ArgumentList $mod
@@ -1500,7 +1523,11 @@ function Invoke-SysPilotAiProviderPingSweep {
                 $ml = Get-SysPilotAiProviderModels -Provider $p -TimeoutSec 8
             }
             if ($ml.Ok -and $ml.Models.Count -gt 0) {
-                $model = [string](@($ml.Models | Select-Object -First 1))[0].Id
+                # Ranking statt blind erstem Modell: erste /models-ID kann
+                # ein Embed/Audio-Modell sein -> 404-False-FAILs.
+                $ranked = @(Get-SysPilotAiRankedModels -Provider $p -Top 1 -TimeoutSec 8)
+                if ($ranked.Count -gt 0 -and $ranked[0].Id) { $model = [string]$ranked[0].Id }
+                else { $model = [string](@($ml.Models | Select-Object -First 1))[0].Id }
             } elseif ($p.Model) { $model = [string]$p.Model }
         } catch {}
         if (-not $model) { $skip++; continue }   # kein Modell loesbar = nicht unbedingt tot - kein Health-Eintrag
@@ -1533,6 +1560,7 @@ function Start-SysPilotAiPingSweep {
     try {
         $script:_aiPingJob = Start-Job -ScriptBlock {
             param($m)
+            try { Import-Module (Join-Path (Split-Path $m) 'Common.psm1') -Force -WarningAction SilentlyContinue } catch {}
             try { Import-Module $m -Force -WarningAction SilentlyContinue } catch {}
             Invoke-SysPilotAiProviderPingSweep -TimeoutSec 25
         } -ArgumentList $mod
