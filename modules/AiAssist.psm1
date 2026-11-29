@@ -2163,6 +2163,9 @@ function Get-SysPilotKiActions {
         @{ Id='empty-recycle'; Label='Papierkorb leeren'; Risk='high'; NeedsAdmin=$false
            Desc='ALLE Dateien im Papierkorb werden ENDBUETIG geloescht - NICHT wiederherstellbar!'
            Run={ Clear-RecycleBin -Force -ErrorAction SilentlyContinue; 'Papierkorb geleert.' } }
+        @{ Id='ki-key-setup'; Label='KI-API-Key eintragen (gemeinsam)'; Risk='low'; NeedsAdmin=$false
+           Desc='Oeffnet die gefuehrte Key-Eingabe: Anbieter waehlen (Groq, Gemini, OpenRouter u.a.), Key einfuegen, Test, DPAPI-Speicherung + Backup nach Dokumente\api keys\.'
+           Run={ Show-SysPilotAiQuickKeySetup; 'Key-Eingabe beendet.' } }
         @{ Id='ki-keys-import'; Label='KI-API-Keys suchen + importieren'; Risk='medium'; NeedsAdmin=$false
            Desc='Sucht .txt-Dateien mit API-Keys/Base-URLs in Dokumente/Desktop/Downloads und importiert sie als KI-Provider (OpenAI-kompatibel).'
            Run={
@@ -2523,6 +2526,14 @@ KI-PROVIDER / HERBERT:
 - Kontext-Budget: History wird automatisch auf ~70% des Modell-Contexts gekuerzt - sehr lange Chats sind normal, aelteste Nachrichten fallen ggf. weg.
 - Bei instabilem Netz (Hotspot): SysPilot wartet kurz auf Wiederkehr statt sofort zu scheitern; Downloads sind resume-faehig (aria2/Segmente).
 - Provider-Details (SysPilot -> KI-Assistenz -> Provider): Key wird MASKIERT angezeigt (...letzte4), [API-Key anzeigen] gibt ihn frei; 'Modell-Scope' beschraenkt per Haken, welche /models-Modelle ein Key nutzen darf (Prefix-Match: 'openai' deckt 'openai-fast'); 'Nutzung' zeigt Monats-Requests+Tokens (ai-usage.json). Katalog enthaelt KEYLESS-Provider (Kilo Gateway, OVH AI Endpoints - kein Account noetig), ~20 weitere Free-Router (LLM7, Agnes, Aion Labs, NaraRouter, OrcaRouter ...) UND ~90 BEZAHLTE OpenAI-kompatible Provider aus der OmniRoute-Registry (OpenAI, xAI, DeepInfra, Baseten, Hetzner, cheaperinference, AI/ML API, Qwen Cloud, MiniMax, Baidu Qianfan, Tencent Hunyuan u.v.m.) - Budget-Mode sortiert 'teuer' nach hinten, 'guenstig' nach vorn. Bei 429/Quota automatisch: 15min Modell-Cooldown + Wechsel zum naechsten Modell, dann Provider. SMART BUDGET (Provider-Menue > [B] Budget-Modus, an-/abschaltbar): 'smart' = Bezahl-Provider nur solange Monats-Token-Budget reicht (dann ans Ende der Kette, nicht geloescht); 'sparsam' = teure/Abo-Provider komplett raus (Pin ausgenommen); 'qualitaet' = Budget-Checks aus, beste Modelle zuerst; 'aus' = alte Sortierung. Globales Monats-Budget + pro-Provider TokenCapMonthly einstellbar, Nutzung kommt aus ai-usage.json (usage.total_tokens pro Request). Pin (bevorzugter Provider) bleibt in jedem Modus erste Wahl.
+'@
+        @'
+API-KEYS / PROVIDER-SETUP (PROAKTIV - Herbert schlaegt das von selbst vor):
+- Wenn der Chat nicht funktioniert, kein Provider konfiguriert ist oder der Nutzer nach 'KI-Schluessel', 'API-Key', 'Provider einrichten' oder 'kostenloses KI-Modell' fragt: SCHLAGE AKTIV vor, GEMEINSAM einen kostenlosen Key anzulegen - nicht nur erklaeren. Konkreter naechster Schritt statt Theorie.
+- EMPFOHLENE Einsteiger (kostenlos, Stand 2026): Groq (sehr schnell, console.groq.com/keys), Google Gemini AI Studio (grosszuegiges Freikontingent, aistudio.google.com/apikey), OpenRouter (ein Key fuer viele :free-Modelle), GitHub Models (GitHub-Account), Mistral, Cerebras. Pollinations braucht GAR KEINEN Key (laeuft automatisch als Fallback).
+- Ablauf: Signup-Link oeffnen -> User erstellt Account/Key -> Key in SysPilot einfuegen -> SysPilot testet automatisch. Keys werden DPAPI-verschluesselt in der SysPilot-Config gespeichert UND als .txt-Backup in Dokumente\api keys\ abgelegt (OneDrive-Dokumente!) - SysPilot findet sie dort beim naechsten Start automatisch wieder (Auto-Import).
+- Bei neuen/Trend-Providern (z.B. in YouTube-Videos oder News erwaehnt): erst pruefen ob ein OpenAI-kompatibler /v1-Endpoint existiert, dann ueber QuickKeySetup 'Eigener Endpoint' eintragen. Nie Keys erfinden - nur echte, gepruefte Endpunkte.
+- Hilfs-Aktionen: 'ki-setup' (kompletter Assistent), 'ki-keys-import' (Key-Dateien suchen+importieren), 'ki-key-setup' (direkte Key-Eingabe).
 '@
         @'
 BROWSER "VERWALTET" / EXTENSION-POLICY (Chrome, Edge, Brave, Vivaldi, Chromium):
@@ -3213,7 +3224,11 @@ function Show-SysPilotAiChat {
         if ($q -eq '/clear') { $history = @(); Write-Host '  Verlauf geloescht.' -ForegroundColor DarkGray; continue }
         Write-Host '  Denke nach ...' -ForegroundColor DarkGray
         $onTry = { param($n) Write-Host "    -> versuche $n ..." -ForegroundColor DarkGray }
-        $r = Invoke-SysPilotAiChat -Prompt $q -History $history -TimeoutSec 120 -OnTry $onTry
+        $knowTxt = ''
+        try { $knowTxt = Get-SysPilotHerbertKnowledge } catch {}
+        $sysFull = 'Du bist Pilot Herbert, der Bord-Assistent von SysPilot (Flug 667), einem Windows-Wartungs-Tool. Antworte knapp und konkret auf Deutsch, wenn nicht anders gewuenscht.'
+        if ($knowTxt) { $sysFull += "`n`nHERBERT-WISSEN:`n$knowTxt" }
+        $r = Invoke-SysPilotAiChat -Prompt $q -History $history -System $sysFull -TimeoutSec 120 -OnTry $onTry
         if (-not $r.Ok) {
             Write-Host "  [!] $($r.Error)" -ForegroundColor Red
             Write-Host '  Tipp: SysPilot -> KI-Assistenz -> Provider einrichten' -ForegroundColor DarkYellow
