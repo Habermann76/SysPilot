@@ -6162,6 +6162,65 @@ function Invoke-SysPilotAiSpeak {
     return $(if ($spoken) { $(if ($engine -eq 'provider') { 'provider' } else { 'system' }) } else { '-' })
 }
 
+# --- GUI-taugliche Sprach-Helfer (nicht-blockierend, fuer WPF-Fenster
+#     wie Show-SysPilotHerbertAssistant; SysPilot-GUI.ps1 hat eigene
+#     Varianten fuer das Hauptfenster) ---
+$script:_voiceRecProc = $null
+$script:_voiceRecFile = $null
+function Start-SysPilotVoiceRec {
+    <# Startet ffmpeg/dshow-Aufnahme ins WAV (non-blocking).
+       Gibt $true/$false zurueck - Fehler still, UI zeigt Hinweis. #>
+    param([int]$MaxSec = 300)
+    if ($script:_voiceRecProc -and -not $script:_voiceRecProc.HasExited) { return $false }
+    $ff = Get-SysPilotAiFfmpeg
+    if (-not $ff) { return $false }
+    $dev = Get-SysPilotMicDevice
+    if (-not $dev) { return $false }
+    $dir = Join-Path $env:TEMP 'SysPilot-Voice'
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    $script:_voiceRecFile = Join-Path $dir ("herb-rec-" + (Get-Date -Format 'yyyyMMdd-HHmmss-fff') + '.wav')
+    $psi = [Diagnostics.ProcessStartInfo]::new()
+    $psi.FileName = $ff
+    $psi.Arguments = "-hide_banner -loglevel error -y -f dshow -i audio=`"$dev`" -ac 1 -ar 16000 -t $MaxSec `"$($script:_voiceRecFile)`""
+    $psi.RedirectStandardInput = $true; $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+    try { $script:_voiceRecProc = [Diagnostics.Process]::Start($psi) } catch { $script:_voiceRecProc = $null; return $false }
+    return $true
+}
+function Stop-SysPilotVoiceRec {
+    <# Stoppt Aufnahme (q an ffmpeg-stdin), gibt WAV-Pfad oder $null. #>
+    if (-not $script:_voiceRecProc) { return $null }
+    try { $script:_voiceRecProc.StandardInput.WriteLine('q'); $script:_voiceRecProc.StandardInput.Flush() } catch {}
+    if (-not $script:_voiceRecProc.WaitForExit(8000)) { try { $script:_voiceRecProc.Kill() } catch {} }
+    $f = $script:_voiceRecFile; $script:_voiceRecProc = $null; $script:_voiceRecFile = $null
+    if ($f -and (Test-Path $f) -and (Get-Item $f).Length -gt 2000) { return $f }
+    return $null
+}
+function Start-SysPilotVoiceTranscribeJob {
+    <# Async STT: WAV -> Text via Whisper-kompatiblem Provider.
+       Start-Job, Ergebnis mit Receive-Job einsammeln. #>
+    param([Parameter(Mandatory)][string]$File)
+    $modDir = $PSScriptRoot
+    return (Start-Job -ScriptBlock {
+        param($md,$file)
+        Import-Module (Join-Path $md 'Common.psm1') -Force -WarningAction SilentlyContinue
+        Import-Module (Join-Path $md 'AiAssist.psm1') -Force -WarningAction SilentlyContinue
+        $stt = Get-SysPilotAiVoiceSttProvider
+        if (-not $stt -or -not $stt.ApiKey) { return @{ Ok=$false; Text=''; Error='Kein STT-Provider mit Key (z.B. Groq whisper-1)' } }
+        Send-SysPilotAiAudioTranscription -Provider $stt -File $file -Language 'de'
+    } -ArgumentList $modDir, $File)
+}
+function Start-SysPilotVoiceSpeakJob {
+    <# Async TTS: Text vorlesen ohne die UI zu blockieren. #>
+    param([Parameter(Mandatory)][string]$Text)
+    $modDir = $PSScriptRoot
+    return (Start-Job -ScriptBlock {
+        param($md,$t)
+        Import-Module (Join-Path $md 'Common.psm1') -Force -WarningAction SilentlyContinue
+        Import-Module (Join-Path $md 'AiAssist.psm1') -Force -WarningAction SilentlyContinue
+        [void](Invoke-SysPilotAiSpeak -Text $t)
+    } -ArgumentList $modDir, $Text)
+}
+
 function Show-SysPilotAiVoiceChat {
     <# Voice-Chat: Aufnahme (Enter = Stopp) -> Whisper-STT -> Herbert-Chat
        -> TTS-Antwort (vorgesprochen). /quit, /clear wie Text-Chat. #>
@@ -8321,7 +8380,12 @@ function Show-SysPilotHerbertAssistant {
       <TextBox x:Name="TxtInput" MinLines="1" MaxHeight="110" VerticalScrollBarVisibility="Auto"
                TextWrapping="Wrap" AcceptsReturn="False"
                ToolTip="Enter = senden, Strg+V = Bild aus Zwischenablage anhaengen (Vision-Modelle) - Feld waechst mit Text"/>
-      <Button x:Name="BtnSend" Content="Senden" Margin="0,6,0,0"/>
+      <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+        <Button x:Name="BtnMic" Content="Mic" Width="54" ToolTip="Diktat: Klick = Aufnahme starten (rot), nochmal = Stopp + Transkription ins Eingabefeld. Braucht ffmpeg + STT-Key (z.B. Groq whisper)."/>
+        <Button x:Name="BtnSpeak" Content="Spricht: aus" Width="94" Margin="4,0,0,0" ToolTip="Sprachausgabe umschalten - Antworten werden vorgelesen (System-TTS offline oder Provider-TTS)."/>
+        <Button x:Name="BtnListen" Content="Lausch: aus" Width="80" Margin="4,0,0,0" ToolTip="Lausch-Modus (Voice-Chat): nimmt 6s-Fenster auf, transkribiert und sendet automatisch. Klick = an/aus."/>
+        <Button x:Name="BtnSend" Content="Senden" Width="76" Margin="8,0,0,0"/>
+      </StackPanel>
       <TextBlock x:Name="TxtStatus" FontSize="10" Foreground="#FF9E9E9E" Margin="0,2,0,0" Text="bereit"/>
     </StackPanel>
     <Border x:Name="SideBar" DockPanel.Dock="Left" Width="190" Margin="0,0,10,0"
@@ -8418,7 +8482,7 @@ function Show-SysPilotHerbertAssistant {
     if (-not $ctxLabel) { $ctxLabel = 'SysPilot' }
 
     $fc = @{}
-    foreach ($n in 'TxtCtx','TxtInput','BtnSend','ChatBox','ChatScroll','BtnNewChat','BtnManager','BtnPerm','BtnExt','CmbProvider','CmbModel','TxtStatus','TxtRoute','SideBar','BtnSideProviders','BtnSideSuggest','BtnSideManager','BtnSidePerm','BtnSideExt','BtnSideNew','TxtSideStatus','LstChats') { $fc[$n] = $win.FindName($n) }
+    foreach ($n in 'TxtCtx','TxtInput','BtnSend','BtnMic','BtnSpeak','BtnListen','ChatBox','ChatScroll','BtnNewChat','BtnManager','BtnPerm','BtnExt','CmbProvider','CmbModel','TxtStatus','TxtRoute','SideBar','BtnSideProviders','BtnSideSuggest','BtnSideManager','BtnSidePerm','BtnSideExt','BtnSideNew','TxtSideStatus','LstChats') { $fc[$n] = $win.FindName($n) }
     $fc.TxtCtx.Text = "Kontext: $ctxLabel"
 
     # --- Provider-/Modell-Auswahl ---
@@ -8753,6 +8817,13 @@ function Show-SysPilotHerbertAssistant {
                 # Alle Marker aus dem Fliesstext entfernen
                 $clean = [regex]::Replace($fullText, '\s*<<<(AKTION|DENK|VORSCHLAG|FRAGE):[\s\S]*?>>>\s*', "`n").Trim()
                 & $addMsg 'Herbert' $clean '#FFEAEAF2'
+                # Sprachausgabe (VoiceMode 'speak'): Antwort vorlesen - async
+                try {
+                    if ((Get-SysPilotAiVoiceMode) -eq 'speak' -and $clean) {
+                        $sj = Start-SysPilotVoiceSpeakJob -Text $clean
+                        $speakJobs = @(@($speakJobs) + $sj)
+                    }
+                } catch {}
                 # Effektive Route anzeigen: welcher Provider/Modell hat
                 # bei Auto-Modus tatsaechlich geantwortet (Smart Budget,
                 # Fallback-Kette, Rate-Limit-Modellwechsel inklusive).
@@ -8988,7 +9059,128 @@ function Show-SysPilotHerbertAssistant {
             } catch {}
         }
     })
-    $win.Add_Closing({ & $stopJob; $poll.Stop(); & $saveCurrentChat })
+    # --- Voice: Mic (Diktat), Lausch (Voice-Chat), Spricht (TTS) ---
+    $micActive = $false
+    $listenOn = $false
+    $listenState = 'idle'    # idle | rec | tr | wait
+    $trJob = $null; $trAction = ''
+    $speakJobs = @()
+    $voiceTimer = New-Object System.Windows.Threading.DispatcherTimer
+    $voiceTimer.Interval = [timespan]::FromMilliseconds(500)
+    $voiceTimer.Add_Tick({
+        # Transkriptions-Ergebnis einsammeln
+        if ($trJob -and $trJob.State -ne 'Running') {
+            $res = @(); try { $res = @(Receive-Job $trJob -ErrorAction Stop) } catch {}
+            Remove-Job $trJob -Force -ErrorAction SilentlyContinue
+            $trJob = $null
+            $tr = @($res | Where-Object { $_ -and $_.PSObject.Properties['Ok'] } | Select-Object -Last 1)
+            if ($tr.Count -gt 0 -and $tr[0].Ok -and "$($tr[0].Text)".Trim()) {
+                $txt = "$($tr[0].Text)".Trim()
+                if ($trAction -eq 'listen') {
+                    $fc.TxtInput.Text = $txt
+                    & $send
+                    $listenState = 'wait'
+                } else {
+                    $cur = "$($fc.TxtInput.Text)".Trim()
+                    $fc.TxtInput.Text = $(if ($cur) { "$cur $txt" } else { $txt })
+                    try { $fc.TxtInput.Focus() | Out-Null } catch {}
+                    & $addMsg 'System' "Diktat: '$txt'" '#FF9CCC65'
+                }
+            } elseif ($trAction -eq 'listen') {
+                $err = if ($tr.Count -gt 0) { "$($tr[0].Error)" } else { 'keine Antwort' }
+                if ($err -notmatch '(?i)kein|leere|stt') { & $addMsg 'System' "Lausch: Transkription: $err" '#FFFFB74D' }
+                $listenState = 'idle'
+            }
+            $trAction = ''
+        }
+        # Lausch-State-Machine: idle -> rec(6s) -> tr -> wait(fertig) -> idle
+        if ($listenOn) {
+            switch ($listenState) {
+                'idle' {
+                    $recBusy = ($script:_voiceRecProc -and -not $script:_voiceRecProc.HasExited)
+                    if (-not $busy -and -not $recBusy) {
+                        if (Start-SysPilotVoiceRec -MaxSec 6) { $listenState = 'rec' }
+                        else { $listenOn = $false; $fc.BtnListen.Content = 'Lausch: aus'; & $addMsg 'System' 'Lausch-Modus beendet (kein Mikrofon/ffmpeg).' '#FFFFB74D' }
+                    }
+                }
+                'rec' {
+                    if ($script:_voiceRecProc -and $script:_voiceRecProc.HasExited) {
+                        $listenState = 'tr'
+                        $f = Stop-SysPilotVoiceRec
+                        if ($f) { $trAction = 'listen'; $trJob = Start-SysPilotVoiceTranscribeJob -File $f }
+                        else { $listenState = 'idle' }
+                    } elseif (-not $script:_voiceRecProc) { $listenState = 'idle' }
+                }
+                'tr' { }   # Tick oben erledigt den Uebergang
+                'wait' { if (-not $busy) { $listenState = 'idle' } }
+            }
+        }
+        # Speak-Jobs aufraeumen
+        if ($speakJobs.Count -gt 0) {
+            $keep = @()
+            foreach ($j in $speakJobs) {
+                if ($j.State -ne 'Running') { try { Receive-Job $j -ErrorAction Stop | Out-Null; Remove-Job $j -Force -ErrorAction SilentlyContinue } catch {} }
+                else { $keep += ,$j }
+            }
+            $speakJobs = $keep
+        }
+    })
+    $voiceTimer.Start()
+
+    $fc.BtnMic.Add_Click({
+        if ($listenOn) { & $addMsg 'System' 'Lausch-Modus laeuft - Diktat pausiert. Erst Lausch ausschalten.' '#FFFFB74D'; return }
+        if ($micActive) {
+            $micActive = $false
+            $fc.BtnMic.Content = 'Mic'; $fc.BtnMic.Background = $null
+            $f = Stop-SysPilotVoiceRec
+            if ($f) {
+                $trAction = 'dictate'; $trJob = Start-SysPilotVoiceTranscribeJob -File $f
+                & $addMsg 'System' 'Transkribiere ...' '#FF9E9E9E'
+            } else { & $addMsg 'System' 'Aufnahme zu kurz/leer.' '#FFFF8A80' }
+        } else {
+            if (Start-SysPilotVoiceRec -MaxSec 300) {
+                $micActive = $true
+                $fc.BtnMic.Content = '■ Stopp'; $fc.BtnMic.Background = '#FF8B1A1A'
+                & $addMsg 'System' 'Aufnahme laeuft - nochmal Mic-Klick = Stopp + Transkription.' '#FF9E9E9E'
+            } else {
+                & $addMsg 'System' 'Sprache nicht moeglich: ffmpeg oder Mikrofon fehlt.' '#FFFF8A80'
+            }
+        }
+    })
+    $fc.BtnSpeak.Add_Click({
+        $cur = Get-SysPilotAiVoiceMode
+        $new = if ($cur -eq 'speak') { 'off' } else { 'speak' }
+        Set-SysPilotAiVoiceMode -Mode $new
+        $fc.BtnSpeak.Content = "Spricht: $(if($new -eq 'speak'){'an'}else{'aus'})"
+        $fc.BtnSpeak.Foreground = $(if ($new -eq 'speak') { '#FF9CCC65' } else { '#FFE0E0E0' })
+        & $addMsg 'System' $(if ($new -eq 'speak') { 'Sprachausgabe AN - Antworten werden vorgelesen.' } else { 'Sprachausgabe AUS.' }) '#9CCC65'
+    })
+    try {
+        $vm0 = Get-SysPilotAiVoiceMode
+        $fc.BtnSpeak.Content = "Spricht: $(if($vm0 -eq 'speak'){'an'}else{'aus'})"
+        if ($vm0 -eq 'speak') { $fc.BtnSpeak.Foreground = '#FF9CCC65' }
+    } catch {}
+    $fc.BtnListen.Add_Click({
+        $listenOn = -not $listenOn
+        $fc.BtnListen.Content = "Lausch: $(if($listenOn){'an'}else{'aus'})"
+        $fc.BtnListen.Foreground = $(if ($listenOn) { '#FFFFB74D' } else { '#FFE0E0E0' })
+        if ($listenOn) {
+            $listenState = 'idle'
+            & $addMsg 'System' 'Lausch-Modus AN: 6s-Fenster, Sprache wird transkribiert + automatisch gesendet. Spricht-Modus fuer Antworten empfohlen.' '#9CCC65'
+        } else {
+            $listenState = 'idle'
+            if ($script:_voiceRecProc -and -not $script:_voiceRecProc.HasExited) { [void](Stop-SysPilotVoiceRec) }
+            & $addMsg 'System' 'Lausch-Modus AUS.' '#9CCC65'
+        }
+    })
+
+    $win.Add_Closing({
+        & $stopJob; $poll.Stop(); $voiceTimer.Stop()
+        if ($trJob -and $trJob.State -eq 'Running') { try { Stop-Job $trJob -ErrorAction Stop; Remove-Job $trJob -Force -ErrorAction SilentlyContinue } catch {} }
+        foreach ($j in @($speakJobs)) { try { if ($j.State -eq 'Running') { Stop-Job $j -ErrorAction Stop }; Remove-Job $j -Force -ErrorAction SilentlyContinue } catch {} }
+        if ($script:_voiceRecProc -and -not $script:_voiceRecProc.HasExited) { [void](Stop-SysPilotVoiceRec) }
+        & $saveCurrentChat
+    })
 
     & $addMsg 'System' "Hallo, ich bin Pilot Herbert. Kontext: $ctxLabel. Frag mich oder nutze die Schnellfragen. Tipp: Strg+V haengt Bilder an (Vision-Modelle)." '#9CCC65'
     # Nicht-modal nur wenn ein sichtbares Owner-Fenster den Dispatcher
@@ -14327,6 +14519,8 @@ Export-ModuleMember -Function `
     Get-SysPilotMicDevice, Save-SysPilotMicRecording, `
     Send-SysPilotAiAudioTranscription, Send-SysPilotAiSpeech, `
     Send-SysPilotSystemSpeech, Invoke-SysPilotAiSpeak, `
+    Start-SysPilotVoiceRec, Stop-SysPilotVoiceRec,
+    Start-SysPilotVoiceTranscribeJob, Start-SysPilotVoiceSpeakJob, `
     Get-SysPilotAiVoiceSttProvider, Show-SysPilotAiVoiceChat, Get-SysPilotAiFfmpeg, `
     Get-SysPilotAiLastSelection, Set-SysPilotAiLastSelection, `
     Get-SysPilotAiPlanSelection, Set-SysPilotAiPlanSelection, `
