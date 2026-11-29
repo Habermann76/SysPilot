@@ -315,7 +315,7 @@ DATEI: $(Split-Path $RegPath -Leaf)
 $preview
 "@
     try {
-        $r = Invoke-SysPilotAiChat -Prompt $prompt -System 'Du bist ein Windows-Registry-Sicherheitspruefer. Antworte knapp auf Deutsch.' -MaxTokens 600 -TimeoutSec 90
+        $r = Invoke-SysPilotAiChat -Prompt $prompt -System 'Du bist ein Windows-Registry-Sicherheitspruefer. Antworte knapp auf Deutsch.' -MaxTokens 600 -TimeoutSec 90 -Role 'plan'
         if ($r.Ok) {
             Write-Host "`n  --- KI-Bewertung ---" -ForegroundColor Magenta
             Write-Host "  $($r.Text)" -ForegroundColor White

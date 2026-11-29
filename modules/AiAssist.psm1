@@ -72,6 +72,23 @@ function Set-SysPilotAiLastSelection {
     Write-SysPilotAiAssistConfig $cfg
 }
 
+function Get-SysPilotAiPlanSelection {
+    <# 'Plan'-Rolle: Provider/Modell fuer interne Routine-Aufgaben
+       (News-Summaries, Kuration, Debug-Analysen, Katalog-Checks).
+       'Act' = User-Chat = bestehende Auswahl (Auto-Kette mit
+       Smart Budget oder manuelle Pin). Leer = Auto wie Act. #>
+    $cfg = Read-SysPilotAiAssistConfig
+    return @{ Provider=[string]$cfg.PlanProvider; Model=[string]$cfg.PlanModel }
+}
+
+function Set-SysPilotAiPlanSelection {
+    param([string]$Provider = '', [string]$Model = '')
+    $cfg = Read-SysPilotAiAssistConfig
+    $cfg | Add-Member -NotePropertyName PlanProvider -NotePropertyValue $Provider -Force
+    $cfg | Add-Member -NotePropertyName PlanModel    -NotePropertyValue $Model    -Force
+    Write-SysPilotAiAssistConfig $cfg
+}
+
 # =====================================================================
 # HERBERT-PERMISSIONS (Cline/Devin-Style)
 # Modi: ask = bei medium/high fragen (Standard),
@@ -624,7 +641,7 @@ function Show-SysPilotAiNewsItem {
                 $txt = ($page.Content -replace '(?s)<script.*?</script>','' -replace '(?s)<style.*?</style>','' -replace '<[^>]+>',' ' -replace '\s+',' ').Trim()
                 $txt = $txt.Substring(0, [Math]::Min(6000, $txt.Length))
                 $pr = "Fasse diesen Artikel in 4-6 Stichpunkten zusammen (Deutsch, knapp):`n`n$txt"
-                $r = Invoke-SysPilotAiChat -Prompt $pr -System 'Du bist ein Nachrichten-Zusammenfasser. Antworte nur mit den Stichpunkten.' -MaxTokens 500 -TimeoutSec 90
+                $r = Invoke-SysPilotAiChat -Prompt $pr -System 'Du bist ein Nachrichten-Zusammenfasser. Antworte nur mit den Stichpunkten.' -MaxTokens 500 -TimeoutSec 90 -Role 'plan'
                 if ($r.Ok) { Write-Host "`n  [$($r.Provider)/$($r.Model)]`n  $($r.Text)`n" -ForegroundColor White }
                 else { Write-Host "  KI nicht verfuegbar: $($r.Error)" -ForegroundColor Yellow }
             } catch { Write-Host "  Seite nicht lesbar: $($_.Exception.Message)" -ForegroundColor Yellow }
@@ -679,7 +696,7 @@ $($known -join "`n")
 Aktuelle News (Kontext):
 $($news -join "`n")
 "@
-    $r = Invoke-SysPilotAiChat -Prompt $prompt -System 'Du bist ein Dat curator. Antworte NUR mit validerm JSON-Array.' -MaxTokens 2000 -TimeoutSec 120
+    $r = Invoke-SysPilotAiChat -Prompt $prompt -System 'Du bist ein Dat curator. Antworte NUR mit validerm JSON-Array.' -MaxTokens 2000 -TimeoutSec 120 -Role 'plan'
     if (-not $r.Ok) { Write-Host "  KI nicht verfuegbar: $($r.Error)" -ForegroundColor Red; return }
     $txt = $r.Text
     $json = $txt
@@ -1901,7 +1918,7 @@ Gib KEINE Code-Aenderungen, sondern pro Muster maximal 3 kurze deutsche Saetze: 
 MUSTER:
 $(( $top | ForEach-Object { "- [x$($_.Value.Count)] $($_.Key)" } ) -join "`n")
 "@
-            $r = Invoke-SysPilotAiChat -Prompt $prompt -System 'Du bist ein knapper technischer Debugger. Antworte nur mit der Analyse, keine Einleitung.' -TimeoutSec 75
+            $r = Invoke-SysPilotAiChat -Prompt $prompt -System 'Du bist ein knapper technischer Debugger. Antworte nur mit der Analyse, keine Einleitung.' -TimeoutSec 75 -Role 'plan'
             if ($r.Ok -and $r.Text) { $aiText = $r.Text.Trim() }
             else { Write-Host "  [!] Keine KI-Antwort ($($r.Error)) - Report ohne Analyse." -ForegroundColor DarkYellow }
         } else {
@@ -2445,7 +2462,8 @@ function Invoke-SysPilotAiChat {
         [object[]]$McpToolDefs = @(),
         [object[]]$Images = @(),
         [int]$MaxTokens = 1500,
-        [switch]$NoProtocol
+        [switch]$NoProtocol,
+        [ValidateSet('act','plan')][string]$Role = 'act'
     )
     $providers = @(Get-SysPilotAiProviders | Where-Object { $_.Enabled })
     if ($ProviderName) {
@@ -2454,6 +2472,18 @@ function Invoke-SysPilotAiChat {
         # Brauchbare-Liste: Provider-Modus (auto=cloud->lokal->free,
         # local=strict, cloud=strict) + Preferred-Pin an erster Stelle.
         $providers = @(Get-SysPilotAiUsableProviders)
+    }
+    # Plan-Rolle: konfigurierte Plan-Auswahl (guenstiges/schnelles
+    # Modell fuer Routine-Aufgaben) an erste Stelle pinnen - Fallback
+    # auf die normale Kette bleibt erhalten. Explizite -ProviderName/
+    # -Model-Aufrufe (z.B. AppStore-Kategorisierung) sind unberuehrt.
+    $planSel = @{ Provider=''; Model='' }
+    if ($Role -eq 'plan' -and -not $ProviderName) {
+        $planSel = Get-SysPilotAiPlanSelection
+        if ($planSel.Provider) {
+            $pp = @($providers | Where-Object { $_.Name -eq $planSel.Provider })
+            if ($pp.Count -gt 0) { $providers = @($pp) + @($providers | Where-Object { $_.Name -ne $planSel.Provider }) }
+        }
     }
     if ($providers.Count -eq 0) {
         return @{ Ok=$false; Text=''; Provider=''; Model=''; Error='Kein KI-Provider konfiguriert/erreichbar. Siehe SysPilot -> KI-Assistenz.' }
@@ -2473,7 +2503,9 @@ function Invoke-SysPilotAiChat {
     # passen (lokal oft 8k, Cloud 32k+). Verhindert Context-Overflow.
     try {
         $bp = $providers[0]
-        $bmodel = if ($Model) { $Model } else { Resolve-SysPilotAiModel -Provider $bp -TimeoutSec 8 }
+        $bmodel = if ($Model) { $Model }
+                  elseif ($planSel.Provider -and $bp.Name -eq $planSel.Provider -and $planSel.Model) { $planSel.Model }
+                  else { Resolve-SysPilotAiModel -Provider $bp -TimeoutSec 8 }
         $bctx = 0
         $ml = Get-SysPilotAiProviderModels -Provider $bp -TimeoutSec 8
         if ($ml.Ok -and $ml.Models) {
@@ -2518,7 +2550,11 @@ function Invoke-SysPilotAiChat {
             if (((Get-Date) - $ft).TotalMinutes -lt 15) { continue }
             $script:AiProviderFailCache.Remove($pk)
         }
-        $model = if ($Model) { $Model } else { Resolve-SysPilotAiModel -Provider $p -TimeoutSec 12 }
+        # Plan-Rolle: PlanModel nur bei "seinem" Provider nutzen -
+        # ein Fallback auf einen anderen Provider loest normal.
+        $model = if ($Model) { $Model }
+                 elseif ($planSel.Provider -and $p.Name -eq $planSel.Provider -and $planSel.Model) { $planSel.Model }
+                 else { Resolve-SysPilotAiModel -Provider $p -TimeoutSec 12 }
         # Rate-Limit-Fallback: bei 429/Quota zuerst ALTERNATIVE Modelle
         # desselben Providers probieren (Budget schonend - das
         # Freikontingent ist pro Modell), ERST dann zum naechsten
@@ -2685,6 +2721,83 @@ function Show-SysPilotAiProviderMenu {
     }
 }
 
+function Show-SysPilotAiPlanRoleMenu {
+    <# Plan/Act-Rollen: 'Act' = User-Chat (Auto-Kette/Smart Budget
+       oder manuelle Pin im Chat). 'Plan' = interne Routine-Aufgaben
+       (News-Summaries, Kuration, Debug-Analysen, Katalog-Checks) -
+       optional auf einen guenstigeren/schnelleren Provider+Modell
+       pinnen, damit das Monats-Budget schont wird. #>
+    while ($true) {
+        $sel = Get-SysPilotAiPlanSelection
+        $cur = if ($sel.Provider) { "$($sel.Provider) / $(if($sel.Model){$sel.Model}else{'auto'})" } else { 'Auto (wie Chat)' }
+        $bm = Get-SysPilotAiBudgetMode
+        Write-Host "`n  Plan/Act-Rollen" -ForegroundColor Cyan
+        Write-Host "  Act (Chat): Auto-Kette, Budget-Modus '$bm' - manuell waehlbar in Herbert" -ForegroundColor DarkGray
+        Write-Host "  Plan (intern): $cur" -ForegroundColor DarkGray
+        $items = @(
+            @{ Label="Plan-Auswahl: $cur"; Color='Cyan'; Tag='pick' },
+            @{ Label='Plan = Auto (wie Chat, keine Extra-Pin)' ; Color='DarkGray'; Tag='reset' },
+            @{ Label='Was ist die Plan-Rolle?'; Color='Yellow'; Tag='info' },
+            @{ Label='Zurueck'; Color='DarkGray'; Tag='back' }
+        )
+        $a = Show-SysPilotArrowMenu -Items $items -Title 'Plan/Act-Rollen' -Footer 'Enter = waehlen, Esc = zurueck'
+        if ($null -eq $a -or $a -eq 'back') { return }
+        if ($a -eq 'info') {
+            Write-Host @"
+
+  PLAN = interne, automatische KI-Aufgaben: News-Zusammenfassungen,
+  Anbieter-Kuration, Debug-Log-Analysen, Katalog-/Treiber-Checks,
+  Registry-Sicherheitspruefungen. Sie laufen ohne dass du fragst -
+  dafuer reicht meist ein guenstiges/schnelles Modell.
+
+  ACT = alles was du direkt siehst: Herbert-Chat (Hauptfenster +
+  schwebendes Fenster), Voice-Chat, Quick-Ask. Hier sollte die
+  beste verfuegbare Qualitaet laufen - die Auto-Kette mit Smart
+  Budget kuemmert sich darum.
+
+  Empfehlung: Plan auf einen kostenlosen/starken Provider pinnen
+  (z.B. Groq, Gemini-Free, lokales Ollama), Act bleibt Auto.
+  Budget-Modus 'smart' beruecksichtigt die Pins weiterhin.
+"@ -ForegroundColor DarkGray
+            Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            continue
+        }
+        if ($a -eq 'reset') { Set-SysPilotAiPlanSelection -Provider '' -Model ''; Write-Host '  Plan = Auto.' -ForegroundColor Green; continue }
+        if ($a -eq 'pick') {
+            # Provider waehlen (inkl. Auto-Reset)
+            $plist = @(@{ Name=''; Label='(Auto - wie Chat)'; Prov=$null })
+            foreach ($p in @(Get-SysPilotAiProviders | Where-Object { $_.Enabled })) {
+                $cost = if ($p.Cost) { " [$($p.Cost)]" } else { '' }
+                $plist += [pscustomobject]@{ Name=$p.Name; Label="$($p.Name)$cost"; Prov=$p }
+            }
+            $pitems = @($plist | ForEach-Object { @{ Label=$_.Label; Color='White'; Tag=$_.Name } })
+            $pitems += @{ Label='Abbruch'; Color='DarkGray'; Tag=$null }
+            $pn = Show-SysPilotArrowMenu -Items $pitems -Title 'Plan-Provider waehlen' -Footer 'Enter = waehlen, Esc = abbruch'
+            if ($null -eq $pn) { continue }
+            if (-not $pn) { Set-SysPilotAiPlanSelection -Provider '' -Model ''; Write-Host '  Plan = Auto.' -ForegroundColor Green; continue }
+            $pObj = @($plist | Where-Object { $_.Name -eq $pn } | Select-Object -First 1)[0]
+            # Modell waehlen (auto = gerankt)
+            $mitems = @(@{ Label='(auto - Herbert waehlt das beste/sparsame Modell)'; Color='Cyan'; Tag='' })
+            try {
+                $ml = Get-SysPilotAiProviderModels -Provider $pObj.Prov -TimeoutSec 10
+                if ($ml.Ok) {
+                    foreach ($m in @($ml.Models)) {
+                        $ctx = if ($m.Context -gt 0) { " [$([math]::Round($m.Context/1024))k]" } else { '' }
+                        $mitems += @{ Label="$($m.Id)$ctx"; Color='White'; Tag=$m.Id }
+                    }
+                }
+            } catch {}
+            $mitems += @{ Label='Abbruch'; Color='DarkGray'; Tag=$null }
+            $mn = Show-SysPilotArrowMenu -Items $mitems -Title "Plan-Modell - $pn" -Footer 'Enter = waehlen, Esc = abbruch'
+            if ($null -eq $mn) { continue }
+            if ($null -eq $mn -or $mn -eq '__abort__') { continue }
+            # Tag '' = auto, 'Abbruch' hat Tag $null -> $mn waere dann $null? ArrowMenu gibt Tag zurueck
+            Set-SysPilotAiPlanSelection -Provider $pn -Model ([string]$mn)
+            Write-Host "  Plan: $pn / $(if($mn){$mn}else{'auto'})" -ForegroundColor Green
+        }
+    }
+}
+
 function Show-SysPilotAiBudgetMenu {
     <# Smart-Budget Konfiguration: Modus + globales Monats-Token-Budget
        + Uebersicht der Bezahler-Nutzung. #>
@@ -2708,6 +2821,9 @@ function Show-SysPilotAiBudgetMenu {
         @{ Label='aus - urspruengliche Sortierung'; Color='DarkGray'; Tag='aus' }
     )
     $items += @{ Label="Monats-Token-Budget setzen (aktuell: $(if($bud -gt 0){"$($bud/1000)k"}else{'unbegrenzt'}))"; Color='Yellow'; Tag='cap' }
+    $planSel = Get-SysPilotAiPlanSelection
+    $planLbl = if ($planSel.Provider) { "$($planSel.Provider) / $(if($planSel.Model){$planSel.Model}else{'auto'})" } else { 'Auto (wie Chat)' }
+    $items += @{ Label="Plan-Rolle (interne Aufgaben): $planLbl"; Color='Cyan'; Tag='planrole' }
     $items += @{ Label='Provider-Nutzung diesen Monat'; Color='DarkGray'; Tag='usage' }
     $items += @{ Label='Zurueck'; Color='DarkGray'; Tag='back' }
     $a = Show-SysPilotArrowMenu -Items $items -Title 'Smart Budget' -Footer 'Enter = waehlen, Esc = zurueck'
@@ -2727,6 +2843,7 @@ function Show-SysPilotAiBudgetMenu {
                 Write-Host "  Budget: $(if($v -gt 0){"$($v/1000)k Tokens/Monat"}else{'unbegrenzt'})" -ForegroundColor Green
             }
         }
+        'planrole' { Show-SysPilotAiPlanRoleMenu }
         'usage' {
             $j = Get-SysPilotAiUsage
             if ($j) {
@@ -2922,7 +3039,15 @@ function Show-SysPilotAiChat {
     Write-Host "`n  === PILOT HERBERT - FLUG 667 ===" -ForegroundColor Cyan
     Write-Host "  (Bord-Assistent von SysPilot)" -ForegroundColor DarkGray
     Write-Host "  Provider werden automatisch probiert (Fallback-Kette)." -ForegroundColor DarkGray
-    Write-Host "  Befehle: /clear (Verlauf), /quit (Ende)`n" -ForegroundColor DarkGray
+    Write-Host "  Befehle: /clear (Verlauf), /quit (Ende)" -ForegroundColor DarkGray
+    try {
+        $last = Get-SysPilotAiLastSelection
+        $bm = Get-SysPilotAiBudgetMode
+        $bmTxt = @{ smart='Smart Budget'; sparsam='sparsam'; qualitaet='Qualitaet'; aus='Auto' }[$bm]
+        if (-not $bmTxt) { $bmTxt = 'Auto' }
+        $routeTxt = if ($last.Provider) { "$($last.Provider) / $(if($last.Model){$last.Model}else{'auto'})" } else { "Auto (Fallback-Kette, $bmTxt)" }
+        Write-Host "  Route: $routeTxt" -ForegroundColor DarkGray
+    } catch {}
     while ($true) {
         $q = Read-SysPilotChoice "Du$sysNote"
         if (-not $q) { continue }
@@ -4387,7 +4512,7 @@ function Invoke-SysPilotBrowserPageTask {
         $pr = "URL: $url`n`n$content"
     }
     Write-Host "  Analysiere per KI ($($ctx.Server)-Browser)..." -ForegroundColor Cyan
-    $ai = Invoke-SysPilotAiChat -Prompt $pr -System $sys -TimeoutSec 180
+    $ai = Invoke-SysPilotAiChat -Prompt $pr -System $sys -TimeoutSec 180 -Role 'plan'
     if ($ai.Ok) {
         Write-Host "`n  [$($ai.Provider)/$($ai.Model)]`n" -ForegroundColor DarkCyan -NoNewline
         Write-Host $ai.Text
@@ -6896,6 +7021,7 @@ function Show-SysPilotHerbertAssistant {
         <TextBlock Text="Modell:" VerticalAlignment="Center" Foreground="#FF9E9E9E" FontSize="11" Margin="10,0,4,0"/>
         <ComboBox x:Name="CmbModel" Width="240" VerticalAlignment="Center" IsEditable="True" ToolTip="Modell des Providers (leer = automatisch)"/>
       </WrapPanel>
+      <TextBlock x:Name="TxtRoute" FontSize="10" Foreground="#FF7A7A8C" Margin="0,4,0,0" Text="Route: Auto (Fallback-Kette, Smart Budget)"/>
     </StackPanel>
     <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
       <TextBox x:Name="TxtInput" ToolTip="Enter = senden, Strg+V = Bild aus Zwischenablage anhaengen (Vision-Modelle)"/>
@@ -6996,7 +7122,7 @@ function Show-SysPilotHerbertAssistant {
     if (-not $ctxLabel) { $ctxLabel = 'SysPilot' }
 
     $fc = @{}
-    foreach ($n in 'TxtCtx','TxtInput','BtnSend','ChatBox','ChatScroll','BtnNewChat','BtnManager','BtnPerm','BtnExt','CmbProvider','CmbModel','TxtStatus','SideBar','BtnSideProviders','BtnSideSuggest','BtnSideManager','BtnSidePerm','BtnSideExt','BtnSideNew','TxtSideStatus','LstChats') { $fc[$n] = $win.FindName($n) }
+    foreach ($n in 'TxtCtx','TxtInput','BtnSend','ChatBox','ChatScroll','BtnNewChat','BtnManager','BtnPerm','BtnExt','CmbProvider','CmbModel','TxtStatus','TxtRoute','SideBar','BtnSideProviders','BtnSideSuggest','BtnSideManager','BtnSidePerm','BtnSideExt','BtnSideNew','TxtSideStatus','LstChats') { $fc[$n] = $win.FindName($n) }
     $fc.TxtCtx.Text = "Kontext: $ctxLabel"
 
     # --- Provider-/Modell-Auswahl ---
@@ -7062,12 +7188,39 @@ function Show-SysPilotHerbertAssistant {
         })
         $script:_herbMdlTimer.Start()
     }
+    # Route-Anzeige: welcher Provider/Modell gerade gilt
+    # (Auswahl ODER Auto-Kette mit Budget-Modus). Wird nach jeder
+    # Antwort mit dem tatsaechlich benutzten Provider/Modell ergaenzt.
+    $updateRoute = {
+        try {
+            $sp = $fc.CmbProvider.SelectedItem
+            $pn = if ($sp -and $sp.Name) { [string]$sp.Name } else { '' }
+            $mm = "$($fc.CmbModel.Text)".Trim()
+            if ($pn) {
+                $fc.TxtRoute.Text = "Route: $pn / $(if($mm){$mm}else{'auto'})"
+            } else {
+                $bm = Get-SysPilotAiBudgetMode
+                $bmTxt = @{ smart='Smart Budget'; sparsam='sparsam'; qualitaet='Qualitaet'; aus='Auto' }[$bm]
+                if (-not $bmTxt) { $bmTxt = 'Auto' }
+                $fc.TxtRoute.Text = "Route: Auto (Fallback-Kette, $bmTxt)"
+            }
+            if ($script:_herbLastRoute) { $fc.TxtRoute.Text += " | letzte: $($script:_herbLastRoute)" }
+            try {
+                $spn = if ($pn) { $pn } else { 'Auto' }
+                $fc.TxtSideStatus.Text = "Provider: $spn`nModell: $(if($mm){$mm}else{'auto'})`nKontext: $ctxLabel"
+            } catch {}
+        } catch {}
+    }
     $fc.CmbProvider.Add_SelectionChanged({
         $sel = $fc.CmbProvider.SelectedItem
         & $loadModelsForProvider $(if ($sel) { $sel.Prov } else { $null })
+        & $updateRoute
     })
+    $fc.CmbModel.Add_SelectionChanged({ & $updateRoute })
+    $fc.CmbModel.Add_LostKeyboardFocus({ & $updateRoute })
     # Beim Oeffnen Modelle des ersten Providers nicht automatisch laden
     # (Auto = Fallback) - Combo bleibt leer bis Provider gewaehlt wird.
+    & $updateRoute
 
     $fc.BtnNewChat.Add_Click({ & $newChat })
     $fc.BtnManager.Add_Click({ try { Show-SysPilotHerbertManager | Out-Null } catch {} })
@@ -7290,6 +7443,17 @@ function Show-SysPilotHerbertAssistant {
                 # Alle Marker aus dem Fliesstext entfernen
                 $clean = [regex]::Replace($fullText, '\s*<<<(AKTION|DENK|VORSCHLAG|FRAGE):[\s\S]*?>>>\s*', "`n").Trim()
                 & $addMsg 'Herbert' $clean '#FFEAEAF2'
+                # Effektive Route anzeigen: welcher Provider/Modell hat
+                # bei Auto-Modus tatsaechlich geantwortet (Smart Budget,
+                # Fallback-Kette, Rate-Limit-Modellwechsel inklusive).
+                try {
+                    $rp = [string]$r.Provider; $rm = [string]$r.Model
+                    if ($rp) {
+                        $script:_herbLastRoute = "$rp / $rm"
+                        & $addMsg 'System' "Antwort via $rp / $rm" '#FF7A7A8C'
+                        & $updateRoute
+                    }
+                } catch {}
                 # DENK-Marker -> Gedanke-Anzeige (dunkel, kursiv)
                 $denks = @([regex]::Matches($fullText, '<<<DENK:([\s\S]*?)>>>') | ForEach-Object { $_.Groups[1].Value.Trim() })
                 if($denks.Count -gt 0){
@@ -11868,8 +12032,11 @@ function Save-SysPilotUsableProvidersArtifact {
             @{ name=$p.Name; baseUrl=$p.BaseUrl; model=$plan.Model; models=$plan.Models
                kind=$p.Kind; apiKeyPresent=([bool]$p.ApiKey) }
         }
+        $plan = Get-SysPilotAiPlanSelection
         @{
             updated = (Get-Date).ToString('o')
+            planProvider = [string]$plan.Provider
+            planModel    = [string]$plan.Model
             providers = @($list)
         } | ConvertTo-Json -Depth 6 | Set-Content $file -Encoding UTF8
         return $file
@@ -12788,6 +12955,7 @@ Export-ModuleMember -Function `
     Send-SysPilotSystemSpeech, Invoke-SysPilotAiSpeak, `
     Get-SysPilotAiVoiceSttProvider, Show-SysPilotAiVoiceChat, Get-SysPilotAiFfmpeg, `
     Get-SysPilotAiLastSelection, Set-SysPilotAiLastSelection, `
+    Get-SysPilotAiPlanSelection, Set-SysPilotAiPlanSelection, `
     Show-SysPilotAiAssist, Show-SysPilotAiChat, Show-SysPilotAiQuickAsk, `
     Show-SysPilotAiProviderMenu, Add-SysPilotAiProviderInteractive, `
     Show-SysPilotAiSuggestions, Get-SysPilotAiFreeTierSuggestions, Get-SysPilotAiProviderCatalog, `

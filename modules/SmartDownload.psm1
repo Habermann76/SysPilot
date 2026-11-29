@@ -345,7 +345,7 @@ Zusaetzlich entscheide die INSTALLATIONS-METHODE (Herbert-decide):
   Antworte METHODE: smartdl (PM nur wenn das Paket selbst die Datei ist).
 - Fuer magnet:/torrent-Quellen: METHODE: torrent.
 "@
-    $ai = Invoke-SysPilotAiChat -Prompt $prompt -TimeoutSec 90
+    $ai = Invoke-SysPilotAiChat -Prompt $prompt -TimeoutSec 90 -Role 'plan'
     if ($ai.Ok) {
         $aiText = [string]$ai.Text
         foreach ($m in [regex]::Matches($aiText, 'https?://[^\s)"''<>\]]+')) {
@@ -1389,7 +1389,7 @@ Regeln:
 - Wenn die App nur als Quelltext existiert: sage das ehrlich, rate keinen Fake-Download.
 - Maximal 6 Zeilen PM/CMD/LINK insgesamt, danach 2-3 Saetze Erklaerung.
 "@
-    $ai = Invoke-SysPilotAiChat -Prompt $prompt -TimeoutSec $TimeoutSec
+    $ai = Invoke-SysPilotAiChat -Prompt $prompt -TimeoutSec $TimeoutSec -Role 'plan'
     if (-not $ai.Ok) {
         & $say "Herbert nicht erreichbar: $($ai.Error)"
         return @{ Ok=$false; Error=[string]$ai.Error; AiText=''; Pm=@(); Cmd=@(); Links=@() }

@@ -2991,7 +2991,7 @@ sonst nenne die beste manuelle Update-Moeglichkeit. Antworte KURZ auf Deutsch:
 2. Optional 1-2 weitere 'URL:'-Zeilen fuer Alternativen
 3. Dann 2-3 Saetze Zusammenfassung/A walkthrough auf Deutsch.
 "@
-    $ai = Invoke-SysPilotAiChat -Prompt $prompt -TimeoutSec 90
+    $ai = Invoke-SysPilotAiChat -Prompt $prompt -TimeoutSec 90 -Role 'plan'
     if ($ai.Ok) {
         $aiText = [string]$ai.Text
         foreach ($m in [regex]::Matches($aiText, 'https?://[^\s)"''<>\]]+')) {

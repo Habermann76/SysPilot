@@ -941,7 +941,7 @@ Danach maximal 3 Saetze Gesamteinschaetzung auf Deutsch.
 Extensions:
 $lines
 "@
-            $r = Invoke-SysPilotAiChat -Prompt $prompt -TimeoutSec 120
+            $r = Invoke-SysPilotAiChat -Prompt $prompt -TimeoutSec 120 -Role 'plan'
             if ($r.Ok) { $r.Text } else { "KI-Fehler: $($r.Error)" }
         }
         & $runAsync $jobScript @{ md=$modDir; payload=$payload } {

@@ -374,7 +374,7 @@ MS Update Catalog oder Herstellerseite. Antworte KURZ auf Deutsch:
 2. Optional weitere 'URL:'-Zeilen fuer Alternativen
 3. 2-3 Saetze: warum dieser Treiber, WHQL-Hinweis, Installations-Tipp.
 "@
-    $ai = Invoke-SysPilotAiChat -Prompt $prompt -TimeoutSec 90
+    $ai = Invoke-SysPilotAiChat -Prompt $prompt -TimeoutSec 90 -Role 'plan'
     if ($ai.Ok) {
         $aiText = [string]$ai.Text
         foreach ($m in [regex]::Matches($aiText, 'https?://[^\s)"''<>\]]+')) {
@@ -1794,7 +1794,7 @@ BEST|<nummer>   <- der beste installierbare Treffer (nur einer)
 NOTE|<text>     <- 1-3 Saetze deutsche Erklaerung (warum dieser, WHQL-Hinweis)
 Wenn nichts falsch ist, keine DROP-Zeilen. Wenn unklar, lieber KEEPEN.
 "@
-$ai = Invoke-SysPilotAiChat -Prompt $prompt -TimeoutSec 90
+$ai = Invoke-SysPilotAiChat -Prompt $prompt -TimeoutSec 90 -Role 'plan'
 $drop=@(); $best=0; $note=''
 if($ai.Ok){
   $note = [string]$ai.Text

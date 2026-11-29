@@ -157,7 +157,7 @@ Admin-Tweaks nur wenn sie wirklich Sinn ergeben). Antworte KURZ:
 1. Eine Zeile 'ID: <id>' pro Empfehlung, beste zuerst (max. $TopN)
 2. 2-3 Saetze Begruendung auf Deutsch.
 "@
-        $ai = Invoke-SysPilotAiChat -Prompt $prompt -TimeoutSec 60
+        $ai = Invoke-SysPilotAiChat -Prompt $prompt -TimeoutSec 60 -Role 'plan'
         if (-not $ai.Ok) { return @{ Ok=$true; Picks=$fbIds; Text=''; Reason="Herbert nicht erreichbar ($($ai.Error)) - deterministische Reihenfolge."; UsedAi=$false } }
         $picks = @()
         foreach ($m in [regex]::Matches([string]$ai.Text, '(?im)^\s*ID:\s*([a-z]+:[a-z0-9\-_]+)')) {
