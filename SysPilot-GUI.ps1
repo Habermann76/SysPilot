@@ -647,7 +647,7 @@ function Send-SysPilotKiMessage {
                     }
                 } catch {}
             }
-            Invoke-SysPilotAiChat -Prompt $prompt -System $sys -History $hist -McpToolDefs $defs -TimeoutSec 100 -ProviderName $provName -Model $modelSel -Images $imgs -OnTry $onTry -OnStatus $onStatus
+            Invoke-SysPilotAiChat -Prompt $prompt -System $sys -History $hist -McpToolDefs $defs -TimeoutSec 180 -ProviderName $provName -Model $modelSel -Images $imgs -OnTry $onTry -OnStatus $onStatus
         }).AddArgument($modCommon).AddArgument($modAi).AddArgument($modMcp).AddArgument($q).AddArgument($sys).AddArgument($hist).AddArgument($useMcp).AddArgument($provName).AddArgument($modelSel).AddArgument($imgsToSend).AddArgument($script:kiTryQ)
         $script:kiAsync = $script:kiPs.BeginInvoke()
         $kiPoll.Start()

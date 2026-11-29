@@ -1,4 +1,4 @@
-﻿# =====================================================================
+# =====================================================================
 # AiAssist.psm1 - KI-Assistenz fuer SysPilot
 # OpenAI-kompatible Provider: lokale Router (Ollama, LM Studio,
 # FreeLLMAPI, OmniRoute) + kostenlose Cloud-Tiers mit eigenem API-Key
@@ -3342,15 +3342,17 @@ function Invoke-SysPilotAiChat {
         if ($OnTry) { try { & $OnTry ([string]$p.Name) } catch {} }
         $swP = [Diagnostics.Stopwatch]::StartNew()
         # Adaptives Timeout: bekannte langsame Provider (>15s) bekommen
-        # 60s, sehr langsame (>30s) nur 40s - spart Wartezeit in der
-        # Fallback-Kette. Unbekannte/ schnelle: voller Timeout.
+        # mehr Zeit statt kuenstlichknapp - Reasoning-/Lokal-Modelle
+        # brauchen fuer lange Antworten Minuten. Unbekannte: voller
+        # Timeout. (Frueher 40s/60s-Deckel => lokale Modelle timeouteten
+        # garantiert und wurden faelschlich als tot markiert.)
         $effTimeout = $TimeoutSec
         try {
             $lk = $p.BaseUrl.ToLower().TrimEnd('/')
             if ($latMap.ContainsKey($lk) -and ((Get-Date) - [datetime]$latMap[$lk].At).TotalDays -lt 14) {
                 $lm = [double]$latMap[$lk].Ms
-                if ($lm -gt 30000) { $effTimeout = [Math]::Min($TimeoutSec, 40) }
-                elseif ($lm -gt 15000) { $effTimeout = [Math]::Min($TimeoutSec, 60) }
+                if ($lm -gt 30000) { $effTimeout = [Math]::Min($TimeoutSec, 120) }
+                elseif ($lm -gt 15000) { $effTimeout = [Math]::Min($TimeoutSec, 150) }
             }
         } catch {}
         # Plan-Rolle: PlanModel nur bei "seinem" Provider nutzen -
@@ -3939,7 +3941,7 @@ function Show-SysPilotAiChat {
         try { $knowTxt = Get-SysPilotHerbertKnowledge } catch {}
         $sysFull = 'Du bist Pilot Herbert, der Bord-Assistent von SysPilot (Flug 667), einem Windows-Wartungs-Tool. Antworte knapp und konkret auf Deutsch, wenn nicht anders gewuenscht.'
         if ($knowTxt) { $sysFull += "`n`nHERBERT-WISSEN:`n$knowTxt" }
-        $r = Invoke-SysPilotAiChat -Prompt $q -History $history -System $sysFull -TimeoutSec 120 -OnTry $onTry -OnStatus $onStatus
+        $r = Invoke-SysPilotAiChat -Prompt $q -History $history -System $sysFull -TimeoutSec 180 -OnTry $onTry -OnStatus $onStatus
         if (-not $r.Ok) {
             Write-Host "  [!] $($r.Error)" -ForegroundColor Red
             Write-Host '  Tipp: SysPilot -> KI-Assistenz -> Provider einrichten' -ForegroundColor DarkYellow
@@ -6396,7 +6398,7 @@ function Show-SysPilotAiVoiceChat {
         Write-Host "  Du: $q" -ForegroundColor Cyan
         if ($q -match '^/(quit|exit)') { return }
         if ($q -match '^/clear') { $history = @(); Write-Host '  Verlauf geloescht.' -ForegroundColor DarkGray; continue }
-        $r = Invoke-SysPilotAiChat -Prompt $q -History $history -TimeoutSec 120
+        $r = Invoke-SysPilotAiChat -Prompt $q -History $history -TimeoutSec 180
         if (-not $r.Ok) { Write-Host "  [!] $($r.Error)" -ForegroundColor Red; continue }
         $history += @{ role='user'; content=$q }
         $history += @{ role='assistant'; content=$r.Text }
@@ -9282,7 +9284,7 @@ function Show-SysPilotHerbertAssistant {
                         }
                     } catch {}
                 }
-                Invoke-SysPilotAiChat -Prompt $prompt -System $sysPrompt -History $hist -McpToolDefs $defs -Images $chatImgs -ProviderName $provName -Model $modelSel -TimeoutSec 100 -OnTry $onTry -OnStatus $onStatus
+                Invoke-SysPilotAiChat -Prompt $prompt -System $sysPrompt -History $hist -McpToolDefs $defs -Images $chatImgs -ProviderName $provName -Model $modelSel -TimeoutSec 180 -OnTry $onTry -OnStatus $onStatus
             })
             $st.async=$st.ps.BeginInvoke()
             $poll.Start()
