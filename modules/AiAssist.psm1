@@ -3427,9 +3427,20 @@ function Show-SysPilotAiChat {
         $routeTxt = if ($last.Provider) { "$($last.Provider) / $(if($last.Model){$last.Model}else{'auto'})" } else { "Auto (Fallback-Kette, $bmTxt)" }
         Write-Host "  Route: $routeTxt" -ForegroundColor DarkGray
     } catch {}
+    # Auto-Gesundheit: Provider-Sweep beim Chat-Start + alle 30 Min
+    # (Hintergrund-Job, blockiert nicht) - haelt ai-health.json frisch,
+    # die Auto-Kette sortiert kranke Provider ans Ende.
+    $script:_lastHealthSweep = Get-Date
+    try { [void](Start-SysPilotAiHealthSweep) } catch {}
     while ($true) {
         $q = Read-SysPilotChoice "Du$sysNote"
         if (-not $q) { continue }
+        try {
+            if (((Get-Date) - $script:_lastHealthSweep).TotalMinutes -ge 30) {
+                $script:_lastHealthSweep = Get-Date
+                [void](Start-SysPilotAiHealthSweep)
+            }
+        } catch {}
         if ($q -eq '/quit' -or $q -eq '/exit') { return }
         if ($q -eq '/clear') { $history = @(); Write-Host '  Verlauf geloescht.' -ForegroundColor DarkGray; continue }
         Write-Host '  Denke nach ...' -ForegroundColor DarkGray
