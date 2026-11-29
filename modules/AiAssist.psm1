@@ -3255,6 +3255,13 @@ function Invoke-SysPilotAiChat {
                 $resp = Invoke-RestMethod -Uri ($p.BaseUrl.TrimEnd('/') + '/chat/completions') `
                         -Method Post -Headers $headers -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec $effTimeout -ErrorAction Stop
                 $msg = $resp.choices[0].message
+                # Echtes Modell-Denken (Reasoning-Modelle wie Groq
+                # qwen/deepseek, OpenRouter reasoning, Thinking-Modelle)
+                # mitschicken - die UI kann es live mitlesen.
+                $thinkTxt = ''
+                foreach ($tf in 'reasoning_content','reasoning','thinking') {
+                    if ($msg.PSObject.Properties[$tf] -and $msg.$tf) { $thinkTxt = ([string]$msg.$tf).Trim(); break }
+                }
                 if ($msg.tool_calls -and @($msg.tool_calls).Count -gt 0) {
                     $calls = @()
                     foreach ($tc in @($msg.tool_calls)) {
@@ -3267,7 +3274,7 @@ function Invoke-SysPilotAiChat {
                     try { Add-SysPilotAiUsageRecord -Provider $p -Model $model -Tokens ([int64]$(if ($resp.usage.total_tokens) { $resp.usage.total_tokens } else { 0 })) } catch {}
                     try { Add-SysPilotAiLatency -Provider $p -ElapsedMs $swP.ElapsedMilliseconds } catch {}
                     try { Clear-SysPilotAiProviderCooldown -Provider $p } catch {}
-                    return @{ Ok=$true; Text=''; Provider=$p.Name; Model=$model; Error=''; ToolCalls=$calls; ElapsedMs=$swTotal.ElapsedMilliseconds }
+                    return @{ Ok=$true; Text=''; Provider=$p.Name; Model=$model; Kind=[string]$p.Kind; Thinking=$thinkTxt; Error=''; ToolCalls=$calls; ElapsedMs=$swTotal.ElapsedMilliseconds }
                 }
                 $txt = $msg.content
                 if (-not $txt) { $txt = [string]$resp.choices[0].text }
@@ -3277,7 +3284,7 @@ function Invoke-SysPilotAiChat {
                     try { Add-SysPilotAiUsageRecord -Provider $p -Model $model -Tokens ([int64]$(if ($resp.usage.total_tokens) { $resp.usage.total_tokens } else { 0 })) } catch {}
                     try { Add-SysPilotAiLatency -Provider $p -ElapsedMs $swP.ElapsedMilliseconds } catch {}
                     try { Clear-SysPilotAiProviderCooldown -Provider $p } catch {}
-                    return @{ Ok=$true; Text=($txt -join "`n").Trim(); Provider=$p.Name; Model=$model; Error=''; ToolCalls=@(); ElapsedMs=$swTotal.ElapsedMilliseconds }
+                    return @{ Ok=$true; Text=($txt -join "`n").Trim(); Provider=$p.Name; Model=$model; Kind=[string]$p.Kind; Thinking=$thinkTxt; Error=''; ToolCalls=@(); ElapsedMs=$swTotal.ElapsedMilliseconds }
                 }
                 $providerErr = 'leere Antwort'
                 break
@@ -3785,7 +3792,12 @@ function Show-SysPilotAiChat {
             continue
         }
         $secTxt = $(if ($r.ElapsedMs) { "  ({0:N1}s)" -f ($r.ElapsedMs/1000) } else { '' })
-        Write-Host "`n  [$($r.Provider) / $($r.Model)]$secTxt`n" -ForegroundColor DarkCyan -NoNewline
+        $kindTxt = switch ([string]$r.Kind) { 'local' {' - lokal'} 'cloud' {' - cloud'} default {''} }
+        Write-Host "`n  [$($r.Provider) / $($r.Model)]$kindTxt$secTxt`n" -ForegroundColor DarkCyan -NoNewline
+        if ($r.Thinking) {
+            $tt = [string]$r.Thinking; if ($tt.Length -gt 800) { $tt = $tt.Substring(0,800) + ' ...' }
+            Write-Host "  [denkt] $tt" -ForegroundColor DarkMagenta
+        }
         $clean = [regex]::Replace($r.Text, '\s*<<<AKTION:[a-zA-Z0-9_-]+>>>\s*', "`n").Trim()
         $hadAct = ($clean -ne $r.Text.Trim())
         Write-Host $clean -ForegroundColor White
@@ -8740,8 +8752,16 @@ function Show-SysPilotHerbertAssistant {
                     if ($rp) {
                         $script:_herbLastRoute = "$rp / $rm"
                         $secTxt = $(if ($r.ElapsedMs) { " ({0:N1}s)" -f ($r.ElapsedMs/1000) } else { '' })
-                        & $addMsg 'System' "Antwort via $rp / $rm$secTxt" '#FF7A7A8C'
+                        $kindTxt = switch ([string]$r.Kind) { 'local' {' - lokal'} 'cloud' {' - cloud'} default {''} }
+                        & $addMsg 'System' "Antwort via $rp / $rm$kindTxt$secTxt" '#FF7A7A8C'
                         & $updateRoute
+                    }
+                } catch {}
+                # Echtes Modell-Denken (Reasoning-Felder der API)
+                try {
+                    if ($r.Thinking) {
+                        $tt = [string]$r.Thinking; if ($tt.Length -gt 1200) { $tt = $tt.Substring(0,1200) + ' ...' }
+                        & $addMsg 'Herbert denkt' $tt '#FF7A7A8C'
                     }
                 } catch {}
                 # DENK-Marker -> Gedanke-Anzeige (dunkel, kursiv)

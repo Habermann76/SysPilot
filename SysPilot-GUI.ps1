@@ -590,6 +590,7 @@ function Send-SysPilotKiMessage {
     $ctrl.BtnKiSend.IsEnabled = $false
     $ctrl.KiChatInput.IsEnabled = $false
     $script:kiThinkMsg = Add-SysPilotKiMsg 'sys' 'Denke nach ...'
+    $script:kiThinkStart = Get-Date
     # Provider/Modell-Auswahl + angehaengte Bilder
     $selProv = $ctrl.CmbKiProvider.SelectedItem
     $provName = if ($selProv -and $selProv.Name) { [string]$selProv.Name } else { '' }
@@ -1336,8 +1337,12 @@ $kiPoll.Add_Tick({
                     $script:kiTryTrail = @(@($script:kiTryTrail) + $got)
                     if ($script:kiTryTrail.Count -gt 4) { $script:kiTryTrail = @($script:kiTryTrail | Select-Object -Last 4) }
                 }
+                $elapsed = ''
+                try { if ($script:kiThinkStart) { $elapsed = ' ({0}s)' -f [int]((Get-Date) - $script:kiThinkStart).TotalSeconds } } catch {}
                 if ($script:kiTryTrail -and $script:kiTryTrail.Count -gt 0 -and $script:kiThinkMsg) {
-                    $script:kiThinkMsg.Text = "Denke nach ... ($($script:kiTryTrail -join ' | '))"
+                    $script:kiThinkMsg.Text = "Denke nach ...$elapsed ($($script:kiTryTrail -join ' | '))"
+                } elseif ($script:kiThinkMsg) {
+                    $script:kiThinkMsg.Text = "Denke nach ...$elapsed"
                 }
             }
         } catch {}
@@ -1389,7 +1394,15 @@ $kiPoll.Add_Tick({
     if ($r -and $r.Ok) {
         # Effektive Route anzeigen: bei Auto-Modus sieht man so,
         # welcher Provider/Modell (Smart Budget/Fallback) geantwortet hat
-        try { if ($r.Provider) { $secTxt = $(if ($r.ElapsedMs) { " ({0:N1}s)" -f ($r.ElapsedMs/1000) } else { '' }); [void](Add-SysPilotKiMsg 'sys' "Antwort via $($r.Provider) / $($r.Model)$secTxt") } } catch {}
+        try {
+            if ($r.Provider) {
+                $secTxt = $(if ($r.ElapsedMs) { " ({0:N1}s)" -f ($r.ElapsedMs/1000) } else { '' })
+                $kindTxt = switch ([string]$r.Kind) { 'local' {' - lokal'} 'cloud' {' - cloud'} default {''} }
+                [void](Add-SysPilotKiMsg 'sys' "Antwort via $($r.Provider) / $($r.Model)$kindTxt$secTxt")
+            }
+        } catch {}
+        # Echtes Modell-Denken (Reasoning-Modelle) lesbar machen
+        try { if ($r.Thinking) { $tt = [string]$r.Thinking; if ($tt.Length -gt 1200) { $tt = $tt.Substring(0,1200) + ' ...' }; [void](Add-SysPilotKiMsg 'think' "Herbert denkt:`n$tt") } } catch {}
         # MCP-Tool-Calls haben Prioritaet (content ist dann meist leer)
         $calls = @($r.ToolCalls)
         if ($calls.Count -gt 0) {
