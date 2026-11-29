@@ -12813,7 +12813,10 @@ function Start-SysPilotHerbertApi {
     if ($st.Running) { return @{ Ok=$true; Message="Laeuft bereits: $($st.Url) (PID $($st.Pid))" } }
     $sp = Get-SysPilotHerbertApiScriptPath
     if (-not (Test-Path $sp)) { return @{ Ok=$false; Message="SysPilot.ps1 nicht gefunden: $sp" } }
-    $argList = @('-NoProfile','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-STA','-File',$sp,'-Tool','herbertapi')
+    # Pfad quotieren - 'Program Files' enthaelt ein Leerzeichen,
+    # sonst zerbricht powershell.exe die Argumente und der Server
+    # startet nie (still Exit).
+    $argList = @('-NoProfile','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-STA','-File',('"{0}"' -f $sp),'-Tool','herbertapi')
     if ($Port -gt 0) { $argList += @('-ApiPort', "$Port") }
     try { Start-Process powershell.exe -ArgumentList $argList | Out-Null } catch {
         return @{ Ok=$false; Message="Start fehlgeschlagen: $($_.Exception.Message)" }
