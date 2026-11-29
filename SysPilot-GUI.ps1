@@ -501,8 +501,13 @@ function Add-SysPilotKiDrag {
 
 function Add-SysPilotKiMsg {
     param([string]$who, [string]$text)
-    $tb = New-Object System.Windows.Controls.TextBlock
-    $tb.TextWrapping = 'Wrap'; $tb.FontSize = 12; $tb.Margin = '0,3'
+    # Read-only TextBox statt TextBlock: Text ist selektierbar
+    # und per Strg+C / Rechtsklick kopierbar.
+    $tb = New-Object System.Windows.Controls.TextBox
+    $tb.IsReadOnly = $true; $tb.IsTabStop = $false
+    $tb.Background = 'Transparent'; $tb.BorderThickness = '0'
+    $tb.Padding = '0'; $tb.TextWrapping = 'Wrap'
+    $tb.FontSize = 12; $tb.Margin = '0,3'
     if ($who -eq 'user') { $tb.Foreground = '#FF4FC3F7'; $tb.Text = "Du: $text" }
     elseif ($who -eq 'think') { $tb.Foreground = '#FF90A4AE'; $tb.FontStyle = 'Italic'; $tb.Text = "Herbert denkt: $text" }
     elseif ($who -eq 'sys') { $tb.Foreground = '#FFFFB74D'; $tb.FontStyle = 'Italic'; $tb.Text = $text }
