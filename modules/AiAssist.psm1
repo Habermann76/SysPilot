@@ -8401,6 +8401,7 @@ function Show-SysPilotHerbertAssistant {
     # Persistenter Vollbild-Modus (config.json -> Herbert.Fullscreen)
     # kann den -Fullscreen-Switch ergaenzen, nicht aufheben.
     $fsMode = [bool]$Fullscreen -or (Get-SysPilotHerbertFullscreen)
+    $modDir = Split-Path -Parent $PSCommandPath
     try {
         [void][reflection.assembly]::LoadWithPartialName('PresentationFramework')
         [void][reflection.assembly]::LoadWithPartialName('PresentationCore')
@@ -8612,7 +8613,7 @@ function Show-SysPilotHerbertAssistant {
     if (-not $ctxLabel) { $ctxLabel = 'SysPilot' }
 
     $fc = @{}
-    foreach ($n in 'TxtCtx','TxtInput','BtnSend','BtnMic','BtnSpeak','BtnListen','BtnRoute','ChkPlanSep','CmbPlanProvider','CmbPlanModel','ChatBox','ChatScroll','BtnNewChat','BtnManager','BtnPerm','BtnExt','CmbProvider','CmbModel','TxtStatus','TxtRoute','SideBar','BtnSideProviders','BtnSideSuggest','BtnSideManager','BtnSidePerm','BtnSideExt','BtnSideNew','TxtSideStatus','LstChats') { $fc[$n] = $win.FindName($n) }
+    foreach ($n in 'TxtCtx','TxtInput','BtnSend','BtnMic','BtnSpeak','BtnListen','BtnRoute','BtnFs','ChkPlanSep','CmbPlanProvider','CmbPlanModel','ChatBox','ChatScroll','BtnNewChat','BtnManager','BtnPerm','BtnExt','CmbProvider','CmbModel','TxtStatus','TxtRoute','SideBar','BtnSideProviders','BtnSideSuggest','BtnSideManager','BtnSidePerm','BtnSideExt','BtnSideNew','TxtSideStatus','LstChats') { $fc[$n] = $win.FindName($n) }
     $fc.TxtCtx.Text = "Kontext: $ctxLabel"
 
     # --- Provider-/Modell-Auswahl ---
@@ -8937,7 +8938,6 @@ function Show-SysPilotHerbertAssistant {
     $busy = $false
     $tryQ = $null
     $rs=$null; $ps=$null; $async=$null
-    $modDir = Split-Path -Parent $PSCommandPath
 
     $addImageMsg = {
         <# Clipboard-Bild -> PNG (Base64 fuer API) + Thumbnail im Chat. #>
