@@ -631,6 +631,7 @@ function Send-SysPilotKiMessage {
                         'alt'  { $progQ.Enqueue(("{0}: Rate-Limit -> {1}" -f $s.Provider, $s.Model)) }
                         'fail' { $progQ.Enqueue(("{0} FAIL {1:N1}s: {2}" -f $s.Provider, ($s.ElapsedMs/1000), $s.Error)) }
                         'skip' { $progQ.Enqueue(("{0} uebersprungen" -f $s.Provider)) }
+                        'cooldown' { $progQ.Enqueue(("{0}: Quota erschoepft - {1}min Cooldown" -f $s.Provider, $s.Minutes)) }
                     }
                 } catch {}
             }

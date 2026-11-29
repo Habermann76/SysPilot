@@ -10,6 +10,7 @@ Diese Datei ist vor Änderungen am Projekt zu lesen.
 - **Kaggle**: `Get-SysPilotKaggleStatus`/`Invoke-SysPilotKaggleKernelPush`/`Show-SysPilotKaggleMenu` (AiAssist) — CLI-Kernels pushen umgeht „Notebook failed"; kernel-metadata.json ohne BOM.
 - Bestehende installierte und lokale Version prüfen; sinnvolle Änderungen übernehmen, nichts blind überschreiben.
 - Elegante, wartbare und möglichst automatische Lösungen bevorzugen.
+- **Automatik vor manuellem Aufwand (verbindlich):** Der User soll nicht mit Einstellungen belastet werden, die SysPilot/Herbert selbst klug regeln kann. Beispiele: Provider-Ketten, Modellwahl, Quota/Rate-Limits (Modell-Rotation + Cooldowns statt Fehlermeldung), Fresser-Maßnahmen (Hintergrund-Lernen), Update-Checks. Nur echte Entscheidungen (Risiko, Kosten, persönliche Daten) bleiben dem User.
 - Wichtige, potenziell riskante Schritte bleiben als feste Auswahl mit Rückfrage sichtbar.
 - GUI zuerst: Funktionen sollen über die WPF-GUI und Toolbox sauber per Klick erreichbar sein.
 - Informative Anzeigen, verständliche Tooltips und Status-/Fehlermeldungen ergänzen.

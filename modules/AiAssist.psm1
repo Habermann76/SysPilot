@@ -1583,10 +1583,13 @@ function Get-SysPilotAiModelCooldowns {
         try {
             $j = Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json
             foreach ($prop in $j.PSObject.Properties) {
+                # ConvertFrom-Json liefert Datums-Strings schon als
+                # [datetime] - [string]-Cast waere Locale-Format und
+                # TryParse wuerde auf de-DE scheitern (Monat 13+).
                 $until = [datetime]::MinValue
-                if ([datetime]::TryParse([string]$prop.Value, [ref]$until) -and $until -gt (Get-Date)) {
-                    $map[$prop.Name] = $until
-                }
+                if ($prop.Value -is [datetime]) { $until = [datetime]$prop.Value }
+                else { [void][datetime]::TryParse([string]$prop.Value, [ref]$until) }
+                if ($until -gt (Get-Date)) { $map[$prop.Name] = $until }
             }
         } catch {}
     }
@@ -1625,6 +1628,66 @@ function Clear-SysPilotAiModelCooldown {
             ($obj | ConvertTo-Json -Depth 3) | Set-Content $f -Encoding UTF8
         } catch {}
     }
+}
+
+# --- Provider-Cooldowns (Quota komplett erschoepft: ALLE Modelle
+#     liefern 429 -> ganzer Provider wird X Min ans Ende der Kette
+#     geschoben, statt bei jedem Chat alle Modelle erneut zu
+#     verbraten. Persistiert in ai-provider-cooldowns.json.) ---
+function Get-SysPilotAiProviderCooldownFile {
+    return (Join-Path $env:LOCALAPPDATA 'SysPilot\ai-provider-cooldowns.json')
+}
+function Get-SysPilotAiProviderCooldowns {
+    <# Hashtable baseUrl -> [datetime] Cooldown-Ende.
+       Abgelaufene Eintraege werden beim Lesen entfernt. #>
+    $map = @{}
+    $f = Get-SysPilotAiProviderCooldownFile
+    if (Test-Path $f) {
+        try {
+            $j = Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json
+            foreach ($prop in $j.PSObject.Properties) {
+                $until = [datetime]::MinValue
+                if ($prop.Value -is [datetime]) { $until = [datetime]$prop.Value }
+                else { [void][datetime]::TryParse([string]$prop.Value, [ref]$until) }
+                if ($until -gt (Get-Date)) { $map[$prop.Name] = $until }
+            }
+        } catch {}
+    }
+    return $map
+}
+function Set-SysPilotAiProviderCooldown {
+    <# Sperrt einen ganzen Provider (Quota erschoepft). Default 30 min -
+       Tageskontingente resettet spaetestens alle 24h, nach Ablauf prueft
+       der naechste Chat automatisch wieder. #>
+    param([Parameter(Mandatory)]$Provider, [int]$Minutes = 30)
+    $key = "$($Provider.BaseUrl.ToLower().TrimEnd('/'))"
+    $map = Get-SysPilotAiProviderCooldowns
+    $map[$key] = (Get-Date).AddMinutes($Minutes)
+    $f = Get-SysPilotAiProviderCooldownFile
+    try {
+        $dir = Split-Path $f -Parent; if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+        $obj = [ordered]@{}; foreach ($k in $map.Keys) { $obj[$k] = $map[$k].ToString('o') }
+        ($obj | ConvertTo-Json -Depth 3) | Set-Content $f -Encoding UTF8
+    } catch {}
+}
+function Clear-SysPilotAiProviderCooldown {
+    param([Parameter(Mandatory)]$Provider)
+    $key = "$($Provider.BaseUrl.ToLower().TrimEnd('/'))"
+    $map = Get-SysPilotAiProviderCooldowns
+    if ($map.ContainsKey($key)) {
+        $map.Remove($key)
+        $f = Get-SysPilotAiProviderCooldownFile
+        try {
+            $obj = [ordered]@{}; foreach ($k in $map.Keys) { $obj[$k] = $map[$k].ToString('o') }
+            ($obj | ConvertTo-Json -Depth 3) | Set-Content $f -Encoding UTF8
+        } catch {}
+    }
+}
+function Test-SysPilotAiProviderCooledDown {
+    param([Parameter(Mandatory)]$Provider)
+    $key = "$($Provider.BaseUrl.ToLower().TrimEnd('/'))"
+    $map = Get-SysPilotAiProviderCooldowns
+    return $map.ContainsKey($key)
 }
 
 function Get-SysPilotAiUsageFile {
@@ -2980,7 +3043,7 @@ SYS-PILOT-ENTWICKLUNGSMETHODEN (bewaehrte Patterns, ab 0.9.5.3):
 - RESSOURCEN-FRESSER-LERNEN: Die Fresser-Liste (Top Ressourcen-Fresser in der GUI, Menü 'hogs' in der Konsole) kennt Einträge aus config.json (Hogs.KnownHogs) plus Herbert-gelernte Einträge in %LOCALAPPDATA%\SysPilot\hogs-learned.json. Fehlt fuer einen laufenden Prozess eine Massnahme, kann Herbert per Invoke-SysPilotHogLearn einen Eintrag erstellen (KI-Vorschlag, gegen Action-Whitelist + Schema validiert, Fallback heuristisch). Wer fragt 'warum steht bei X keine Massnahme?', bietet das Herbert-Lernen an (GUI: Doppelklick auf Eintrag ohne Massnahme; Konsole: Fresser-Menü > 'Herbert: Massnahme lernen'). Läuft auch AUTOMATISCH im Hintergrund: GUI-Timer alle 30 Min + beim Öffnen des Konsolen-Fresser-Menüs (Start-SysPilotHogLearnSweep, Start-Job, max 3 unbekannte Fresser pro Lauf) - gelernte Einträge erscheinen von selbst in der Liste.
 - ROUTE & MODELL-PICKER (Show-SysPilotAiModelPicker): ADHS-gerechte 5-Bloecke-Wahl - 1) Route: Auto (Smart-Kette Cloud->lokal) / Nur lokal (ProviderMode 'local') / Festlegen (exakt); 2) Smart Budget (smart/sparsam/qualitaet/aus); 3) Exakt: Provider + Modell mit Suche + Content-Filter (brav/unzensiert/abliterated/heretic), Pin = PreferredProvider + ProviderModel + LastSelection, optional STRIKT (StrictProvider = nur dieser Provider, kein Fallback - Invoke-SysPilotAiChat filtert die Kette); 4) Lokal: Hardware-Profil (RAM/VRAM/GPU), empfohlene GGUFs (Get-SysPilotLlamaModelSuggestions), llama.cpp-Server-Start (Port 8390), Ollama-Pull, HF-Suche; 5) Cloud: Key-Setup, Provider-Katalog, Health. Aufruf: Provider-Menue > [R], Provider-Fenster > 'Route/Modell', Chat-Panel > 'Route...'. Wer fragt 'welcher Provider/modell ist richtig?', erklaert die 5 Bloecke und verweist auf den Picker.
 - DESIGN-PRINZIP: SysPilot setzt auf selbsttaetige intelligente Automatik - vorhersehbare risikoarme Schritte laufen von selbst (Update-Manager aktualisiert Programme + SysPilot mit einem Klick und startet neu, Auto-Fixes, Cache statt Wiederholung). Nur riskante Aktionen (Loeschen, Registry, Dienste) fragen nach. Wer fragt 'muss ich das selbst machen?', bekommt die automatisierte Variante gezeigt.
-- KI-CHAT-TEMPO (Latenz-Auto + Health-Sweep): Herbert lernt Antwortzeiten pro Provider (ai-latency.json) - schnelle Provider werden in der Auto-Kette bevorzugt (kosten-gewichtet), bekannte langsame (>15s/>30s) bekommen kuerzere Timeouts (60s/40s), '/models'-Fehler werden 3min gecacht. Zusaetzlich testet ein Hintergrund-Sweep (beim GUI-Start + alle 30 Min, Konsolen-Chat Start + 30 Min, Provider-Menue > [H]) ALLE aktiven Provider per /models und schreibt ai-health.json - im letzten 6h-Test kranke Provider wandern ans Ende der Auto-Kette. Der PING-SWEEP (GUI alle 60 Min, Chat zufaellig) schickt zusaetzlich eine Mini-Chat-Anfrage ('ping', 5 Token) pro Free/Guenstig-Provider und misst ECHTE Chat-Latenz - ai-latency.json lernt so auch ohne User-Chats. Live sichtbar: 'Denke nach ...' zeigt den letzten 4 Ereignissen-Trail (Provider/Modell, Timeout, Rate-Limit-Modellwechsel, FAIL mit Dauer+Grund, uebersprungene) + 'Antwort via Provider/Modell (x,xs)'. Provider-Ueberblick zeigt 'Gemessene Antwortzeiten'.
+- KI-CHAT-TEMPO (Latenz-Auto + Health-Sweep): Herbert lernt Antwortzeiten pro Provider (ai-latency.json) - schnelle Provider werden in der Auto-Kette bevorzugt (kosten-gewichtet), bekannte langsame (>15s/>30s) bekommen kuerzere Timeouts (60s/40s), '/models'-Fehler werden 3min gecacht. Zusaetzlich testet ein Hintergrund-Sweep (beim GUI-Start + alle 30 Min, Konsolen-Chat Start + 30 Min, Provider-Menue > [H]) ALLE aktiven Provider per /models und schreibt ai-health.json - im letzten 6h-Test kranke Provider wandern ans Ende der Auto-Kette. Der PING-SWEEP (GUI alle 60 Min, Chat zufaellig) schickt zusaetzlich eine Mini-Chat-Anfrage ('ping', 5 Token) pro Free/Guenstig-Provider und misst ECHTE Chat-Latenz - ai-latency.json lernt so auch ohne User-Chats. Live sichtbar: 'Denke nach ...' zeigt den letzten 4 Ereignissen-Trail (Provider/Modell, Timeout, Rate-Limit-Modellwechsel, FAIL mit Dauer+Grund, uebersprungene) + 'Antwort via Provider/Modell (x,xs)'. Provider-Ueberblick zeigt 'Gemessene Antwortzeiten'. QUOTA-AUTOMATIK: Bei 429/Rate-Limit rotiert Herbert automatisch durch bis zu 8 alternative Modelle desselben Providers (Freikontingent ist pro Modell), jedes quotierte Modell bekommt 15min Cooldown (ai-model-cooldowns.json). Sind ALLE Modelle eines Providers quotiert, wird der ganze Provider 30min in Cooldown gesetzt (ai-provider-cooldowns.json) und die Kette ueberspringt ihn automatisch - nach Ablauf wird automatisch wieder getestet. Cloud-Provider OHNE ApiKey stehen automatisch hinten in der Kette (401-Vermeidung). KEIN Key noetig: Pollinations ist keyless. Wenn der User 'zu langsam/keine Antwort' meldet: Latenz-Tabelle [S] + Health [H] zeigen die Ursachen; Groq/Gemini Free-Tiers haben Tageskontingente - 429 ist dann normal und selbstheilend.
 '@
         @'
 ALLGEMEIN (ADHS-gerechte Erklaerart):
@@ -3116,6 +3179,14 @@ function Invoke-SysPilotAiChat {
             }
             $script:AiProviderFailCache.Remove($pk)
         }
+        # Provider-Cooldown (Quota komplett erschoepft - ALLE Modelle
+        # lieferten 429): 30 min ueberspringen, statt bei jedem Chat
+        # erneut alle Modelle zu verbraten. Strikter Pin bzw. expliziter
+        # ProviderName ignorieren die Sperre (User-Wahl hat Vorrang).
+        if (-not $ProviderName -and -not $strict -and (Test-SysPilotAiProviderCooledDown -Provider $p)) {
+            if ($OnStatus) { try { & $OnStatus @{ Type='skip'; Provider=[string]$p.Name; Reason='quota-cooldown' } } catch {} }
+            continue
+        }
         # Live-Status: UI kann zeigen, welcher Provider gerade
         # probiert wird (behebt "dauert ewig ohne Info").
         if ($OnTry) { try { & $OnTry ([string]$p.Name) } catch {} }
@@ -3144,7 +3215,7 @@ function Invoke-SysPilotAiChat {
         $altModels = @()
         if (-not $Model) {
             try {
-                $altModels = @((Get-SysPilotAiRankedModels -Provider $p -TimeoutSec 8 -Top 4 |
+                $altModels = @((Get-SysPilotAiRankedModels -Provider $p -TimeoutSec 8 -Top 8 |
                     Where-Object { $_.Id -ne $model } | ForEach-Object { $_.Id }))
             } catch { $altModels = @() }
         }
@@ -3195,6 +3266,7 @@ function Invoke-SysPilotAiChat {
                     }
                     try { Add-SysPilotAiUsageRecord -Provider $p -Model $model -Tokens ([int64]$(if ($resp.usage.total_tokens) { $resp.usage.total_tokens } else { 0 })) } catch {}
                     try { Add-SysPilotAiLatency -Provider $p -ElapsedMs $swP.ElapsedMilliseconds } catch {}
+                    try { Clear-SysPilotAiProviderCooldown -Provider $p } catch {}
                     return @{ Ok=$true; Text=''; Provider=$p.Name; Model=$model; Error=''; ToolCalls=$calls; ElapsedMs=$swTotal.ElapsedMilliseconds }
                 }
                 $txt = $msg.content
@@ -3204,6 +3276,7 @@ function Invoke-SysPilotAiChat {
                     if (-not $Model) { try { Clear-SysPilotAiModelCooldown -Provider $p -Model $model } catch {} }
                     try { Add-SysPilotAiUsageRecord -Provider $p -Model $model -Tokens ([int64]$(if ($resp.usage.total_tokens) { $resp.usage.total_tokens } else { 0 })) } catch {}
                     try { Add-SysPilotAiLatency -Provider $p -ElapsedMs $swP.ElapsedMilliseconds } catch {}
+                    try { Clear-SysPilotAiProviderCooldown -Provider $p } catch {}
                     return @{ Ok=$true; Text=($txt -join "`n").Trim(); Provider=$p.Name; Model=$model; Error=''; ToolCalls=@(); ElapsedMs=$swTotal.ElapsedMilliseconds }
                 }
                 $providerErr = 'leere Antwort'
@@ -3238,7 +3311,17 @@ function Invoke-SysPilotAiChat {
                 break
             }
         }
-        if ($providerErr) { $lastErr = $providerErr }
+        if ($providerErr) {
+            $lastErr = $providerErr
+            # Alle Modelle dieses Providers quotiert (429/Rate-Limit):
+            # Provider-Cooldown 30 min setzen - die Kette ueberspringt
+            # ihn dann automatisch, bis das Kontingent wieder da ist.
+            if ($providerErr -match '(?i)429|rate.?limit|quota|budget|too many|insufficient|exceeded|capacity|overloaded') {
+                try { Set-SysPilotAiProviderCooldown -Provider $p -Minutes 30 } catch {}
+                Write-SysPilotLog "KI-Chat $($p.Name): Quota erschoepft - Provider 30min in Cooldown"
+                if ($OnStatus) { try { & $OnStatus @{ Type='cooldown'; Provider=[string]$p.Name; Minutes=30 } } catch {} }
+            }
+        }
     }
     return @{ Ok=$false; Text=''; Provider=''; Model=''; Error=$lastErr; ToolCalls=@(); ElapsedMs=$swTotal.ElapsedMilliseconds }
 }
@@ -3688,6 +3771,7 @@ function Show-SysPilotAiChat {
                 'alt'  { Write-Host ("    ~ {0}: Rate-Limit -> Wechsel zu {1}" -f $s.Provider, $s.Model) -ForegroundColor Yellow }
                 'fail' { Write-Host ("    ! {0} / {1} fehlgeschlagen nach {2:N1}s: {3}" -f $s.Provider, $s.Model, ($s.ElapsedMs/1000), $s.Error) -ForegroundColor Red }
                 'skip' { Write-Host ("    - {0} uebersprungen ({1})" -f $s.Provider, $s.Reason) -ForegroundColor DarkGray }
+                'cooldown' { Write-Host ("    - {0}: Quota erschoepft - {1}min Cooldown" -f $s.Provider, $s.Minutes) -ForegroundColor DarkYellow }
             }
         }
         $knowTxt = ''
@@ -8821,6 +8905,7 @@ function Show-SysPilotHerbertAssistant {
                             'alt'  { $tryQ.Enqueue(("{0}: Rate-Limit -> {1}" -f $s.Provider, $s.Model)) }
                             'fail' { $tryQ.Enqueue(("{0} FAIL {1:N1}s: {2}" -f $s.Provider, ($s.ElapsedMs/1000), $s.Error)) }
                             'skip' { $tryQ.Enqueue(("{0} uebersprungen" -f $s.Provider)) }
+                            'cooldown' { $tryQ.Enqueue(("{0}: Quota erschoepft - {1}min Cooldown" -f $s.Provider, $s.Minutes)) }
                         }
                     } catch {}
                 }
@@ -14201,6 +14286,8 @@ Export-ModuleMember -Function `
     Resolve-SysPilotAiModel, Get-SysPilotAiRankedModels, Invoke-SysPilotAiChat, `
     Get-SysPilotAiModelCooldowns, Set-SysPilotAiModelCooldown,
     Test-SysPilotAiModelCooledDown, Clear-SysPilotAiModelCooldown, `
+    Get-SysPilotAiProviderCooldowns, Set-SysPilotAiProviderCooldown,
+    Test-SysPilotAiProviderCooledDown, Clear-SysPilotAiProviderCooldown, `
     Get-SysPilotAiUsage, Add-SysPilotAiUsageRecord, Get-SysPilotAiUsageSummary, `
     Get-SysPilotAiBudgetMode, Set-SysPilotAiBudgetMode, `
     Get-SysPilotAiMonthlyTokenBudget, Set-SysPilotAiMonthlyTokenBudget, `
