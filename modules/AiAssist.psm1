@@ -9432,7 +9432,7 @@ function Show-SysPilotHerbertAssistant {
         $frame = New-Object System.Windows.Threading.DispatcherFrame
         $onClosed = { param($s,$e) $frame.Continue = $false }.GetNewClosure()
         $win.Add_Closed($onClosed)
-        [System.Windows.Threading.Dispatcher]::CurrentDispatcher.PushFrame($frame)
+        [System.Windows.Threading.Dispatcher]::PushFrame($frame)
     } else {
         [void]$win.ShowDialog()
     }
