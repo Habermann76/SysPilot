@@ -1341,7 +1341,7 @@ function Add-SysPilotAiLatency {
         try {
             if (Test-Path $f) {
                 $j = Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json
-                foreach ($pr in $j.PSObject.Properties) { $all[$pr.Name] = @{ Ms=[double]$pr.Value.Ms; At=[string]$pr.Value.At } }
+                foreach ($pr in $j.PSObject.Properties) { $all[$pr.Name] = @{ Ms=[double]$pr.Value.Ms; At=$(try { ([datetime]$pr.Value.At).ToString('o') } catch { [string]$pr.Value.At }) } }
             }
         } catch {}
         $cut = (Get-Date).AddDays(-14).ToString('o')
@@ -1385,7 +1385,7 @@ function Add-SysPilotAiProviderHealth {
         try {
             if (Test-Path $f) {
                 $j = Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json
-                foreach ($pr in $j.PSObject.Properties) { $all[$pr.Name] = @{ Ok=[bool]$pr.Value.Ok; Ms=[double]$pr.Value.Ms; At=[string]$pr.Value.At } }
+                foreach ($pr in $j.PSObject.Properties) { $all[$pr.Name] = @{ Ok=[bool]$pr.Value.Ok; Ms=[double]$pr.Value.Ms; At=$(try { ([datetime]$pr.Value.At).ToString('o') } catch { [string]$pr.Value.At }) } }
             }
         } catch {}
         $cut = (Get-Date).AddDays(-3).ToString('o')
