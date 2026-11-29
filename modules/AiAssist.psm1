@@ -3958,6 +3958,7 @@ function Show-SysPilotAiChat {
         if ($q -eq '/clear') { $history = @(); Write-Host '  Verlauf geloescht.' -ForegroundColor DarkGray; continue }
         Write-Host '  Denke nach ...' -ForegroundColor DarkGray
         $onTry = { param($n) Write-Host "    -> versuche $n ..." -ForegroundColor DarkGray }
+        $script:_chatIssueN = 0
         $onStatus = {
             param($s)
             switch ($s.Type) {
@@ -3968,6 +3969,7 @@ function Show-SysPilotAiChat {
                 'cooldown' { Write-Host ("    - {0}: Quota erschoepft - {1}min Cooldown" -f $s.Provider, $s.Minutes) -ForegroundColor DarkYellow }
                 'trim' { Write-Host ("    ~ {0}: Payload zu gross - Kontext gekuerzt, Retry" -f $s.Provider) -ForegroundColor Yellow }
             }
+            if ($s.Type -in 'fail','trim','alt','cooldown') { $script:_chatIssueN++ }
         }
         $knowTxt = ''
         try { $knowTxt = Get-SysPilotHerbertKnowledge } catch {}
@@ -3982,6 +3984,8 @@ function Show-SysPilotAiChat {
         $secTxt = $(if ($r.ElapsedMs) { "  ({0:N1}s)" -f ($r.ElapsedMs/1000) } else { '' })
         $kindTxt = switch ([string]$r.Kind) { 'local' {' - lokal'} 'cloud' {' - cloud'} default {''} }
         Write-Host "`n  [$($r.Provider) / $($r.Model)]$kindTxt$secTxt`n" -ForegroundColor DarkCyan -NoNewline
+        if ($script:_chatIssueN -gt 0) { Write-Host "  (Herbert: $($script:_chatIssueN) Provider-Problem(e) unterwegs ausgebuegelt - siehe Trail oben)" -ForegroundColor DarkYellow }
+        $script:_chatIssueN = 0
         if ($r.Thinking) {
             $tt = [string]$r.Thinking; if ($tt.Length -gt 800) { $tt = $tt.Substring(0,800) + ' ...' }
             Write-Host "  [denkt] $tt" -ForegroundColor DarkMagenta
@@ -9094,6 +9098,9 @@ function Show-SysPilotHerbertAssistant {
                     $newItems=@();$tmpTry=$null
                     while($st.tryQ.TryDequeue([ref]$tmpTry)){$newItems+=$tmpTry}
                     if($newItems.Count){
+                        # Herbert-react: Provider-Probleme fuer die
+                        # Abschluss-Notiz im Chat mitzaehlen
+                        foreach($ni in $newItems){ if($ni -match 'FAIL |gekuerzt|Rate-Limit|Quota'){ $st.issueCount = [int]$st.issueCount + 1 } }
                         $script:_tryTrail = @(@($script:_tryTrail) + $newItems)
                         if($script:_tryTrail.Count -gt 4){ $script:_tryTrail = @($script:_tryTrail | Select-Object -Last 4) }
                     }
@@ -9135,6 +9142,13 @@ function Show-SysPilotHerbertAssistant {
                         $secTxt = $(if ($r.ElapsedMs) { " ({0:N1}s)" -f ($r.ElapsedMs/1000) } else { '' })
                         $kindTxt = switch ([string]$r.Kind) { 'local' {' - lokal'} 'cloud' {' - cloud'} default {''} }
                         & $addMsg 'System' "Antwort via $rp / $rm$kindTxt$secTxt" '#FF7A7A8C'
+                        # Herbert-react: Hinweis, wenn die Kette
+                        # Umwege nehmen musste (Fails, Kuerzung, Limits)
+                        try {
+                            if ([int]$st.issueCount -gt 0) {
+                                & $addMsg 'System' "Herbert: Ich musste $([int]$st.issueCount) Problem(e) in der Provider-Kette ausbügeln (siehe Status-Trail) - die Antwort kam trotzdem." '#FF7A7A8C'
+                            }
+                        } catch {}
                         & $updateRoute
                     }
                 } catch {}
@@ -9263,6 +9277,7 @@ function Show-SysPilotHerbertAssistant {
         if ($imgsToSend.Count -gt 0) { & $addMsg 'System' "$($imgsToSend.Count) Bild(er) werden mitgesendet." '#FF9CCC65' }
         $script:_lastQ = $q
         $st.busy=$true;$fc.BtnSend.IsEnabled=$false;$fc.TxtInput.IsEnabled=$false
+        $st.issueCount=0
         $script:_busySince = Get-Date
         $provLbl = if($st.provName){$st.provName}else{'Auto-Fallback'}
         & $addMsg 'System' "Denke nach ... ($provLbl)" '#FF9E9E9E'

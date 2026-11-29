@@ -314,6 +314,9 @@ $xaml = @"
           </Grid.RowDefinitions>
           <Border x:Name="KiChatHeader" Background="#FF2D2D44" CornerRadius="6" Padding="8,5">
             <DockPanel>
+              <Button x:Name="BtnKiCopy" Content="Kopieren" DockPanel.Dock="Right" Padding="8,1" FontSize="10"
+                      Background="#FF2D2D44" Foreground="#FFCE93D8" BorderBrush="#FF4A4A6A" BorderThickness="1" Cursor="Hand"
+                      VerticalAlignment="Center" Margin="0,0,8,0" ToolTip="Ganzen Chat-Verlauf in die Zwischenablage kopieren"/>
               <Button x:Name="BtnKiClose" Content="x" DockPanel.Dock="Right" Padding="7,0" FontSize="11" ToolTip="Chat schliessen"/>
               <Button x:Name="BtnKiMenu" Content="Menue" DockPanel.Dock="Right" Padding="8,1" FontSize="10"
                       Background="#FF2D2D44" Foreground="#FFFFB74D" BorderBrush="#FF4A4A6A" BorderThickness="1" Cursor="Hand"
@@ -430,7 +433,7 @@ $script:hogSort = 'RAM_MB'
 $script:hogTips = $null
 
 # === Schwebender KI-Assistent (Overlay) ===
-foreach ($n in 'KiOverlay','KiChatPanel','KiChatHeader','KiChatLog','KiChatScroll','KiChatInput','BtnKiSend','BtnKiClose','BtnKiFloat','ChkKiHints','ChkKiAnn','BtnKiProviders','BtnKiPerm','BtnKiExt','BtnKiMenu','CmbKiProvider','CmbKiModel','BtnKiNew','TxtKiRoute','BtnKiMic','BtnKiSpeak','BtnKiListen','ChkKiPlanSep','CmbKiPlanProvider','CmbKiPlanModel','BtnKiPicker') {
+foreach ($n in 'KiOverlay','KiChatPanel','KiChatHeader','KiChatLog','KiChatScroll','KiChatInput','BtnKiSend','BtnKiClose','BtnKiCopy','BtnKiFloat','ChkKiHints','ChkKiAnn','BtnKiProviders','BtnKiPerm','BtnKiExt','BtnKiMenu','CmbKiProvider','CmbKiModel','BtnKiNew','TxtKiRoute','BtnKiMic','BtnKiSpeak','BtnKiListen','ChkKiPlanSep','CmbKiPlanProvider','CmbKiPlanModel','BtnKiPicker') {
     $ctrl[$n] = $win.FindName($n)
 }
 $script:kiHistory = @()
@@ -459,6 +462,7 @@ $script:kiWatchTick = 0
 $script:kiPendingErrors = 0
 $script:kiThinkMsg = $null
 $script:kiTryQ = $null
+$script:kiIssueCount = 0
 $script:kiRsOpen = $false
 $script:kiImages = @()
 $script:kiMdlJob = $null
@@ -630,6 +634,7 @@ function Send-SysPilotKiMessage {
         try { $useMcp = (@(Get-SysPilotMcpServers | Where-Object { $_.Enabled }).Count -gt 0) } catch {}
         $script:kiTryQ = New-Object System.Collections.Concurrent.ConcurrentQueue[string]
         $script:kiTryTrail = @()
+        $script:kiIssueCount = 0
         [void]$script:kiPs.AddScript({
             param($mc,$ma,$mm,$prompt,$sys,$hist,$useMcp,$provName,$modelSel,$imgs,$progQ)
             # Nur fehlende Module laden - geladene behalten ihren State
@@ -870,6 +875,36 @@ $ctrl.BtnKiFloat.Add_Click({
     if ($script:kiMoved) { $script:kiMoved = $false; return }
     if ($ctrl.KiChatPanel.Visibility -eq 'Visible') { $ctrl.KiChatPanel.Visibility = 'Collapsed' }
     else { Show-SysPilotKiPanel }
+})
+$ctrl.BtnKiCopy.Add_Click({
+    # Ganzen Chat-Verlauf als Text in die Zwischenablage legen -
+    # funktioniert unabhaengig von Text-Auswahl im Panel.
+    try {
+        $parts = @()
+        foreach ($c in @($ctrl.KiChatLog.Children)) {
+            if ($c -is [System.Windows.Controls.TextBox]) { $parts += [string]$c.Text }
+            elseif ($c -is [System.Windows.Controls.TextBlock]) { $parts += [string]$c.Text }
+            else {
+                # Panel-Container (Vorschlaege/Fragen): Text der Kind-Elemente
+                try {
+                    foreach ($cc in @($c.Children)) {
+                        if ($cc -is [System.Windows.Controls.TextBlock]) { $parts += [string]$cc.Text }
+                        elseif ($cc -is [System.Windows.Controls.TextBox]) { $parts += [string]$cc.Text }
+                    }
+                } catch {}
+            }
+        }
+        $clip = ($parts | Where-Object { $_ }) -join "`n"
+        if ($clip) {
+            [System.Windows.Clipboard]::SetText($clip)
+            $ctrl.BtnKiCopy.Content = 'Kopiert!'
+            $w = $ctrl.BtnKiCopy
+            $t = New-Object System.Windows.Threading.DispatcherTimer
+            $t.Interval = [TimeSpan]::FromSeconds(1.5)
+            $t.Add_Tick({ param($s,$e) $s.Stop(); try { $w.Content = 'Kopieren' } catch {} })
+            $t.Start()
+        }
+    } catch {}
 })
 $ctrl.BtnKiClose.Add_Click({
     $ctrl.KiChatPanel.Visibility = 'Collapsed'
@@ -1358,6 +1393,10 @@ $kiPoll.Add_Tick({
                 $got = @()
                 while ($script:kiTryQ.TryDequeue([ref]$tmpTry)) { $got += $tmpTry }
                 if ($got.Count -gt 0) {
+                    # Herbert-react: zaehlt Provider-Probleme (FAILs,
+                    # Payload-Kuerzung, Rate-Limits, Cooldowns), um am
+                    # Ende einen Hinweis ins Chatprotokoll zu schreiben.
+                    foreach ($g in $got) { if ($g -match 'FAIL |gekuerzt|Rate-Limit|Quota') { $script:kiIssueCount++ } }
                     $script:kiTryTrail = @(@($script:kiTryTrail) + $got)
                     if ($script:kiTryTrail.Count -gt 4) { $script:kiTryTrail = @($script:kiTryTrail | Select-Object -Last 4) }
                 }
@@ -1425,6 +1464,15 @@ $kiPoll.Add_Tick({
                 $secTxt = $(if ($r.ElapsedMs) { " ({0:N1}s)" -f ($r.ElapsedMs/1000) } else { '' })
                 $kindTxt = switch ([string]$r.Kind) { 'local' {' - lokal'} 'cloud' {' - cloud'} default {''} }
                 [void](Add-SysPilotKiMsg 'sys' "Antwort via $($r.Provider) / $($r.Model)$kindTxt$secTxt")
+                # Herbert-react: sichtbarer Hinweis, wenn die Kette
+                # Umwege nehmen musste (Provider-Fails, gekuerzter
+                # Kontext, Rate-Limits) - die Antwort kam trotzdem.
+                try {
+                    if ($script:kiIssueCount -gt 0) {
+                        [void](Add-SysPilotKiMsg 'sys' "Herbert: Ich musste $($script:kiIssueCount) Problem(e) in der Provider-Kette ausbügeln (siehe Denke-nach-Trail) - die Antwort kam trotzdem.")
+                    }
+                    $script:kiIssueCount = 0
+                } catch {}
             }
         } catch {}
         # Echtes Modell-Denken (Reasoning-Modelle) lesbar machen
