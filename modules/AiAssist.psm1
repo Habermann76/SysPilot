@@ -3273,6 +3273,20 @@ function Invoke-SysPilotAiChat {
             if (-not $healthDead.ContainsKey($pk2)) { $aliveCount++ }
         }
     } catch { $aliveCount = $providers.Count }
+    # Fail-Open: sind ALLE Provider frisch gescheitert (z.B. Netzaussetzer),
+    # wird der Cache diese Runde ignoriert - sonst liefert die Kette
+    # sofort Ok=False ohne einen einzigen Versuch.
+    $failBypass = $false
+    if (-not $ProviderName) {
+        $freshCount = 0
+        foreach ($pp in $providers) {
+            $ppk = "$($pp.BaseUrl)".ToLower().TrimEnd('/')
+            $inSession = $script:AiProviderFailCache.ContainsKey($ppk) -and (((Get-Date) - $script:AiProviderFailCache[$ppk]).TotalMinutes -lt 15)
+            $inFile = $provFails.ContainsKey($ppk) -and $provFails[$ppk] -gt $provFailCut
+            if (-not ($inSession -or $inFile)) { $freshCount++ }
+        }
+        $failBypass = ($freshCount -eq 0)
+    }
     $swTotal = [Diagnostics.Stopwatch]::StartNew()
     foreach ($p in $providers) {
         # Auto-Modus: kuerzlich fehlgeschlagene Provider ueberspringen
@@ -3280,7 +3294,7 @@ function Invoke-SysPilotAiChat {
         # bei jedem Versand Dutzende tote Endpunkte abarbeitet.
         $pk = $p.BaseUrl.ToLower().TrimEnd('/')
         $failHit = $false
-        if (-not $ProviderName) {
+        if (-not $ProviderName -and -not $failBypass) {
             if ($script:AiProviderFailCache.ContainsKey($pk)) {
                 $ft = $script:AiProviderFailCache[$pk]
                 if (((Get-Date) - $ft).TotalMinutes -lt 15) { $failHit = $true }
@@ -8813,11 +8827,20 @@ function Show-SysPilotHerbertAssistant {
     $fc.BtnExt.Add_Click({ try { Show-SysPilotHerbertExtensions -Owner $win | Out-Null } catch {} })
 
     # === Chat-Verlauf (persistent unter %LOCALAPPDATA%\SysPilot\herbert-chats) ===
-    $chatId = [guid]::NewGuid().ToString('N')
-    $chatCreated = (Get-Date).ToString('o')
-    $chatTitle = ''
-    $loadingChat = $false
-    $history = @(); $pendingImages = @()
+    # Geteilter Fenster-State: Event-Handler-Scriptbloecke laufen in
+    # eigenen Scopes - Zuweisungen auf normale Variablen gehen verloren.
+    # Hashtable-Eigenschaften werden dagegen per Referenz geteilt.
+    $st = @{ chatId=''; chatCreated=''; chatTitle=''; loadingChat=$false
+        history=@(); pendingImages=@(); busy=$false; tryQ=$null
+        rs=$null; ps=$null; async=$null
+        micActive=$false; listenOn=$false; listenState='idle'
+        trJob=$null; trAction=''; speakJobs=@()
+        provName=''; modelSel='' }
+    $st.chatId = [guid]::NewGuid().ToString('N')
+    $st.chatCreated = (Get-Date).ToString('o')
+    $st.chatTitle = ''
+    $st.loadingChat = $false
+    $st.history = @(); $st.pendingImages = @()
 
     $refreshChatList = {
         try {
@@ -8826,7 +8849,7 @@ function Show-SysPilotHerbertAssistant {
                 $li = New-Object Windows.Controls.ListBoxItem
                 $li.Content = "$($c.Title)`n$($c.Updated.ToString('dd.MM. HH:mm')) - $($c.Count) Nachrichten"
                 $li.Tag = $c.Id
-                if ($c.Id -eq $chatId) {
+                if ($c.Id -eq $st.chatId) {
                     try { $li.Background = [Windows.Media.BrushConverter]::new().ConvertFromString('#FF2D2D44') } catch {}
                 }
                 $fc.LstChats.Items.Add($li)
@@ -8835,9 +8858,9 @@ function Show-SysPilotHerbertAssistant {
     }
 
     $saveCurrentChat = {
-        if ($history.Count -eq 0) { return }
+        if ($st.history.Count -eq 0) { return }
         try {
-            Save-SysPilotHerbertChat -Id $chatId -Title $chatTitle -Messages $history -Created $chatCreated | Out-Null
+            Save-SysPilotHerbertChat -Id $st.chatId -Title $st.chatTitle -Messages $st.history -Created $st.chatCreated | Out-Null
             & $refreshChatList
         } catch {}
     }
@@ -8846,25 +8869,25 @@ function Show-SysPilotHerbertAssistant {
         param([string]$id)
         $j = Read-SysPilotHerbertChat -Id $id
         if (-not $j) { return }
-        $loadingChat = $true
+        $st.loadingChat = $true
         try {
-            $history = @($j.Messages | ForEach-Object { @{ role=[string]$_.role; content=[string]$_.content } })
-            $pendingImages = @()
-            $chatId = [string]$j.Id; $chatCreated = [string]$j.Created; $chatTitle = [string]$j.Title
+            $st.history = @($j.Messages | ForEach-Object { @{ role=[string]$_.role; content=[string]$_.content } })
+            $st.pendingImages = @()
+            $st.chatId = [string]$j.Id; $st.chatCreated = [string]$j.Created; $st.chatTitle = [string]$j.Title
             try { $fc.ChatBox.Document.Blocks.Clear() } catch {}
-            & $addMsg 'System' "Chat geladen: $($j.Title) ($(@($history).Count) Nachrichten) - zum Loeschen im Chat-Menu" '#9CCC65'
-            foreach ($m in $history) {
+            & $addMsg 'System' "Chat geladen: $($j.Title) ($(@($st.history).Count) Nachrichten) - zum Loeschen im Chat-Menu" '#9CCC65'
+            foreach ($m in $st.history) {
                 if ($m.role -eq 'user')      { & $addMsg 'Du'      $m.content '#FFB0B0C0' }
                 elseif ($m.role -eq 'assistant') { & $addMsg 'Herbert' $m.content '#FFEAEAF2' }
             }
             & $refreshChatList
-        } finally { $loadingChat = $false }
+        } finally { $st.loadingChat = $false }
     }
 
     $newChat = {
         & $saveCurrentChat
-        $history = @(); $pendingImages = @()
-        $chatId = [guid]::NewGuid().ToString('N'); $chatCreated = (Get-Date).ToString('o'); $chatTitle = ''
+        $st.history = @(); $st.pendingImages = @()
+        $st.chatId = [guid]::NewGuid().ToString('N'); $st.chatCreated = (Get-Date).ToString('o'); $st.chatTitle = ''
         try { $fc.ChatBox.Document.Blocks.Clear() } catch {}
         & $addMsg 'System' 'Neuer Chat gestartet - Verlauf ist leer.' '#9CCC65'
         & $refreshChatList
@@ -8896,9 +8919,9 @@ function Show-SysPilotHerbertAssistant {
         # Chat-Liste: Klick laedt, Entf loescht
         $fc.LstChats.Add_SelectionChanged({
             $sel = $fc.LstChats.SelectedItem
-            if ($loadingChat -or $busy -or -not $sel) { return }
+            if ($st.loadingChat -or $st.busy -or -not $sel) { return }
             $id = [string]$sel.Tag
-            if ($id -and $id -ne $chatId) { & $loadChat $id }
+            if ($id -and $id -ne $st.chatId) { & $loadChat $id }
         })
         $fc.LstChats.Add_KeyDown({ param($s,$e)
             if ($e.Key -ne 'Delete') { return }
@@ -8909,7 +8932,7 @@ function Show-SysPilotHerbertAssistant {
             $wr = [Windows.MessageBox]::Show("Chat loeschen?`n`n$title",'Pilot Herbert','YesNo','Question')
             if ($wr -eq 'Yes') {
                 Remove-SysPilotHerbertChat -Id $id | Out-Null
-                if ($id -eq $chatId) { & $newChat } else { & $refreshChatList }
+                if ($id -eq $st.chatId) { & $newChat } else { & $refreshChatList }
             }
             $e.Handled = $true
         })
@@ -8933,11 +8956,11 @@ function Show-SysPilotHerbertAssistant {
         } catch {}
     })
 
-    $history = @()
-    $pendingImages = @()
-    $busy = $false
-    $tryQ = $null
-    $rs=$null; $ps=$null; $async=$null
+    $st.history = @()
+    $st.pendingImages = @()
+    $st.busy = $false
+    $st.tryQ = $null
+    $st.rs=$null; $st.ps=$null; $st.async=$null
 
     $addImageMsg = {
         <# Clipboard-Bild -> PNG (Base64 fuer API) + Thumbnail im Chat. #>
@@ -8949,7 +8972,7 @@ function Show-SysPilotHerbertAssistant {
             $enc.Save($ms)
             $bytes = $ms.ToArray()
             $b64 = [Convert]::ToBase64String($bytes)
-            $pendingImages += @{ B64=$b64; Mime='image/png' }
+            $st.pendingImages += @{ B64=$b64; Mime='image/png' }
             $bi = New-Object Windows.Media.Imaging.BitmapImage
             $bi.BeginInit(); $bi.StreamSource = (New-Object IO.MemoryStream(,$bytes)); $bi.EndInit(); $bi.Freeze()
             $img = New-Object Windows.Controls.Image
@@ -8996,8 +9019,8 @@ function Show-SysPilotHerbertAssistant {
 
     # Nur die Pipeline stoppen - der Runspace bleibt offen, damit das
     # "Herbert-Gehirn" (Modul-State, Caches) ueber Nachrichten hinweg
-    # erhalten bleibt. $rs wird beim Fenster-Close disposed.
-    $stopJob = { if($async -and $ps){try{$ps.Stop()}catch{};try{$ps.Dispose()}catch{}};$ps=$null;$async=$null }
+    # erhalten bleibt. $st.rs wird beim Fenster-Close disposed.
+    $stopJob = { if($st.async -and $st.ps){try{$st.ps.Stop()}catch{};try{$st.ps.Dispose()}catch{}};$st.ps=$null;$st.async=$null }
 
     $sysPrompt = {
         $admin = if (Get-Command Test-SysPilotAdmin -ErrorAction SilentlyContinue) { if(Test-SysPilotAdmin){'mit Administratorrechten'}else{'ohne Administratorrechte'} } else { '' }
@@ -9013,12 +9036,12 @@ function Show-SysPilotHerbertAssistant {
     $poll = New-Object System.Windows.Threading.DispatcherTimer
     $poll.Interval=[timespan]::FromMilliseconds(400)
     $poll.Add_Tick({
-        if(-not $async){return}
-        if(-not $async.IsCompleted){
+        if(-not $st.async){return}
+        if(-not $st.async.IsCompleted){
             try {
-                if ($tryQ) {
+                if ($st.tryQ) {
                     $newItems=@();$tmpTry=$null
-                    while($tryQ.TryDequeue([ref]$tmpTry)){$newItems+=$tmpTry}
+                    while($st.tryQ.TryDequeue([ref]$tmpTry)){$newItems+=$tmpTry}
                     if($newItems.Count){
                         $script:_tryTrail = @(@($script:_tryTrail) + $newItems)
                         if($script:_tryTrail.Count -gt 4){ $script:_tryTrail = @($script:_tryTrail | Select-Object -Last 4) }
@@ -9031,12 +9054,12 @@ function Show-SysPilotHerbertAssistant {
             } catch {}
             return
         }
-        if($async.IsCompleted){
+        if($st.async.IsCompleted){
             $poll.Stop()
             $res=@()
-            try{$res=@($ps.EndInvoke($async))}catch{}
+            try{$res=@($st.ps.EndInvoke($st.async))}catch{}
             & $stopJob
-            $busy=$false;$fc.BtnSend.IsEnabled=$true;$fc.TxtInput.IsEnabled=$true
+            $st.busy=$false;$fc.BtnSend.IsEnabled=$true;$fc.TxtInput.IsEnabled=$true
             try { $fc.TxtStatus.Text = 'bereit' } catch {}
             $r = $res | Where-Object {$_ -is [hashtable]} | Select-Object -First 1
             if($r -and $r.Ok){
@@ -9048,7 +9071,7 @@ function Show-SysPilotHerbertAssistant {
                 try {
                     if ((Get-SysPilotAiVoiceMode) -eq 'speak' -and $clean) {
                         $sj = Start-SysPilotVoiceSpeakJob -Text $clean
-                        $speakJobs = @(@($speakJobs) + $sj)
+                        $st.speakJobs = @(@($st.speakJobs) + $sj)
                     }
                 } catch {}
                 # Effektive Route anzeigen: welcher Provider/Modell hat
@@ -9128,9 +9151,9 @@ function Show-SysPilotHerbertAssistant {
                 # Aktions-Marker -> Uebernehmen-Buttons
                 $acts = @([regex]::Matches($fullText, '<<<AKTION:([a-zA-Z0-9_-]+)>>>') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
                 if($acts.Count -gt 0){ & $renderActions $acts }
-                $history += @{ role='user'; content=$script:_lastQ }
-                $history += @{ role='assistant'; content=$clean }
-                if($history.Count -gt 20){ $history=@($history | Select-Object -Last 20) }
+                $st.history += @{ role='user'; content=$script:_lastQ }
+                $st.history += @{ role='assistant'; content=$clean }
+                if($st.history.Count -gt 20){ $st.history=@($st.history | Select-Object -Last 20) }
                 & $saveCurrentChat
             } else {
                 $err = $(if($r){$r.Error}else{'Keine Antwort'})
@@ -9179,48 +9202,48 @@ function Show-SysPilotHerbertAssistant {
 
     $send = {
         $q = $fc.TxtInput.Text.Trim()
-        if(-not $q -and $pendingImages.Count -eq 0){return}
-        if($busy){return}
+        if(-not $q -and $st.pendingImages.Count -eq 0){return}
+        if($st.busy){return}
         if(-not $q){$q='(siehe Bild)'}
         $fc.TxtInput.Text=''
-        $imgsToSend = @($pendingImages)
-        $pendingImages = @()
+        $imgsToSend = @($st.pendingImages)
+        $st.pendingImages = @()
         & $addMsg 'Du' $q '#FFB0B0C0'
         if ($imgsToSend.Count -gt 0) { & $addMsg 'System' "$($imgsToSend.Count) Bild(er) werden mitgesendet." '#FF9CCC65' }
         $script:_lastQ = $q
-        $busy=$true;$fc.BtnSend.IsEnabled=$false;$fc.TxtInput.IsEnabled=$false
+        $st.busy=$true;$fc.BtnSend.IsEnabled=$false;$fc.TxtInput.IsEnabled=$false
         $script:_busySince = Get-Date
-        $provLbl = if($provName){$provName}else{'Auto-Fallback'}
+        $provLbl = if($st.provName){$st.provName}else{'Auto-Fallback'}
         & $addMsg 'System' "Denke nach ... ($provLbl)" '#FF9E9E9E'
         try { $fc.TxtStatus.Text = "Herbert arbeitet ($provLbl) ..." } catch {}
         try {
             # Persistenter Runspace: bleibt nach der Antwort offen -
             # naechste Nachricht laeuft im selben Herbert-Gehirn.
-            if(-not $rs){
-                $rs=[runspacefactory]::CreateRunspace();$rs.ApartmentState='STA';$rs.ThreadOptions='ReuseThread';$rs.Open()
-                $rs.SessionStateProxy.SetVariable('modCommon',(Join-Path $modDir 'Common.psm1'))
-                $rs.SessionStateProxy.SetVariable('modAi',(Join-Path $modDir 'AiAssist.psm1'))
-                $rs.SessionStateProxy.SetVariable('modMcp',(Join-Path $modDir 'McpClient.psm1'))
-                $rs.SessionStateProxy.SetVariable('modUia',(Join-Path $modDir 'UiAutomation.psm1'))
+            if(-not $st.rs){
+                $st.rs=[runspacefactory]::CreateRunspace();$st.rs.ApartmentState='STA';$st.rs.ThreadOptions='ReuseThread';$st.rs.Open()
+                $st.rs.SessionStateProxy.SetVariable('modCommon',(Join-Path $modDir 'Common.psm1'))
+                $st.rs.SessionStateProxy.SetVariable('modAi',(Join-Path $modDir 'AiAssist.psm1'))
+                $st.rs.SessionStateProxy.SetVariable('modMcp',(Join-Path $modDir 'McpClient.psm1'))
+                $st.rs.SessionStateProxy.SetVariable('modUia',(Join-Path $modDir 'UiAutomation.psm1'))
             }
-            if($ps){try{$ps.Dispose()}catch{}}
-            $rs.SessionStateProxy.SetVariable('prompt',$q)
-            $rs.SessionStateProxy.SetVariable('sysPrompt',(& $sysPrompt))
-            $rs.SessionStateProxy.SetVariable('hist',$history)
-            $rs.SessionStateProxy.SetVariable('chatImgs',$imgsToSend)
-            $tryQ = New-Object System.Collections.Concurrent.ConcurrentQueue[string]
+            if($st.ps){try{$st.ps.Dispose()}catch{}}
+            $st.rs.SessionStateProxy.SetVariable('prompt',$q)
+            $st.rs.SessionStateProxy.SetVariable('sysPrompt',(& $sysPrompt))
+            $st.rs.SessionStateProxy.SetVariable('hist',$st.history)
+            $st.rs.SessionStateProxy.SetVariable('chatImgs',$imgsToSend)
+            $st.tryQ = New-Object System.Collections.Concurrent.ConcurrentQueue[string]
             $script:_tryTrail = @()
-            $rs.SessionStateProxy.SetVariable('tryQ',$tryQ)
+            $st.rs.SessionStateProxy.SetVariable('tryQ',$st.tryQ)
             $selProv = $fc.CmbProvider.SelectedItem
-            $provName = ''
-            if ($selProv -and $selProv.Name) { $provName = $selProv.Name }
-            $modelSel = ''
-            if ($provName) { $modelSel = "$($fc.CmbModel.Text)".Trim() }
-            try { Set-SysPilotAiLastSelection -Provider $provName -Model $modelSel } catch {}
-            $rs.SessionStateProxy.SetVariable('provName',$provName)
-            $rs.SessionStateProxy.SetVariable('modelSel',$modelSel)
-            $ps=[powershell]::Create();$ps.Runspace=$rs
-            [void]$ps.AddScript({
+            $st.provName = ''
+            if ($selProv -and $selProv.Name) { $st.provName = $selProv.Name }
+            $st.modelSel = ''
+            if ($st.provName) { $st.modelSel = "$($fc.CmbModel.Text)".Trim() }
+            try { Set-SysPilotAiLastSelection -Provider $st.provName -Model $st.modelSel } catch {}
+            $st.rs.SessionStateProxy.SetVariable('provName',$st.provName)
+            $st.rs.SessionStateProxy.SetVariable('modelSel',$st.modelSel)
+            $st.ps=[powershell]::Create();$st.ps.Runspace=$st.rs
+            [void]$st.ps.AddScript({
                 param()
                 # Nur fehlende Module laden - geladenes Modul behaelt
                 # seinen State (Caches, Cooldowns, Learnings).
@@ -9244,10 +9267,10 @@ function Show-SysPilotHerbertAssistant {
                 }
                 Invoke-SysPilotAiChat -Prompt $prompt -System $sysPrompt -History $hist -McpToolDefs $defs -Images $chatImgs -ProviderName $provName -Model $modelSel -TimeoutSec 100 -OnTry $onTry -OnStatus $onStatus
             })
-            $async=$ps.BeginInvoke()
+            $st.async=$st.ps.BeginInvoke()
             $poll.Start()
         } catch {
-            $busy=$false;$fc.BtnSend.IsEnabled=$true;$fc.TxtInput.IsEnabled=$true
+            $st.busy=$false;$fc.BtnSend.IsEnabled=$true;$fc.TxtInput.IsEnabled=$true
             try { $fc.TxtStatus.Text = 'bereit' } catch {}
             & $addMsg 'System' "Fehler: $($_.Exception.Message)" '#FFFF8A80'
         }
@@ -9293,86 +9316,86 @@ function Show-SysPilotHerbertAssistant {
         }
     })
     # --- Voice: Mic (Diktat), Lausch (Voice-Chat), Spricht (TTS) ---
-    $micActive = $false
-    $listenOn = $false
-    $listenState = 'idle'    # idle | rec | tr | wait
-    $trJob = $null; $trAction = ''
-    $speakJobs = @()
+    $st.micActive = $false
+    $st.listenOn = $false
+    $st.listenState = 'idle'    # idle | rec | tr | wait
+    $st.trJob = $null; $st.trAction = ''
+    $st.speakJobs = @()
     $voiceTimer = New-Object System.Windows.Threading.DispatcherTimer
     $voiceTimer.Interval = [timespan]::FromMilliseconds(500)
     $voiceTimer.Add_Tick({
         # Transkriptions-Ergebnis einsammeln
-        if ($trJob -and $trJob.State -ne 'Running') {
-            $res = @(); try { $res = @(Receive-Job $trJob -ErrorAction Stop) } catch {}
-            Remove-Job $trJob -Force -ErrorAction SilentlyContinue
-            $trJob = $null
+        if ($st.trJob -and $st.trJob.State -ne 'Running') {
+            $res = @(); try { $res = @(Receive-Job $st.trJob -ErrorAction Stop) } catch {}
+            Remove-Job $st.trJob -Force -ErrorAction SilentlyContinue
+            $st.trJob = $null
             $tr = @($res | Where-Object { $_ -and $_.PSObject.Properties['Ok'] } | Select-Object -Last 1)
             if ($tr.Count -gt 0 -and $tr[0].Ok -and "$($tr[0].Text)".Trim()) {
                 $txt = "$($tr[0].Text)".Trim()
-                if ($trAction -eq 'listen') {
+                if ($st.trAction -eq 'listen') {
                     $fc.TxtInput.Text = $txt
                     & $send
-                    $listenState = 'wait'
+                    $st.listenState = 'wait'
                 } else {
                     $cur = "$($fc.TxtInput.Text)".Trim()
                     $fc.TxtInput.Text = $(if ($cur) { "$cur $txt" } else { $txt })
                     try { $fc.TxtInput.Focus() | Out-Null } catch {}
                     & $addMsg 'System' "Diktat: '$txt'" '#FF9CCC65'
                 }
-            } elseif ($trAction -eq 'listen') {
+            } elseif ($st.trAction -eq 'listen') {
                 $err = if ($tr.Count -gt 0) { "$($tr[0].Error)" } else { 'keine Antwort' }
                 if ($err -notmatch '(?i)kein|leere|stt') { & $addMsg 'System' "Lausch: Transkription: $err" '#FFFFB74D' }
-                $listenState = 'idle'
+                $st.listenState = 'idle'
             }
-            $trAction = ''
+            $st.trAction = ''
         }
         # Lausch-State-Machine: idle -> rec(6s) -> tr -> wait(fertig) -> idle
-        if ($listenOn) {
-            switch ($listenState) {
+        if ($st.listenOn) {
+            switch ($st.listenState) {
                 'idle' {
                     $recBusy = ($script:_voiceRecProc -and -not $script:_voiceRecProc.HasExited)
-                    if (-not $busy -and -not $recBusy) {
-                        if (Start-SysPilotVoiceRec -MaxSec 6) { $listenState = 'rec' }
-                        else { $listenOn = $false; $fc.BtnListen.Content = 'Lausch: aus'; & $addMsg 'System' 'Lausch-Modus beendet (kein Mikrofon/ffmpeg).' '#FFFFB74D' }
+                    if (-not $st.busy -and -not $recBusy) {
+                        if (Start-SysPilotVoiceRec -MaxSec 6) { $st.listenState = 'rec' }
+                        else { $st.listenOn = $false; $fc.BtnListen.Content = 'Lausch: aus'; & $addMsg 'System' 'Lausch-Modus beendet (kein Mikrofon/ffmpeg).' '#FFFFB74D' }
                     }
                 }
                 'rec' {
                     if ($script:_voiceRecProc -and $script:_voiceRecProc.HasExited) {
-                        $listenState = 'tr'
+                        $st.listenState = 'tr'
                         $f = Stop-SysPilotVoiceRec
-                        if ($f) { $trAction = 'listen'; $trJob = Start-SysPilotVoiceTranscribeJob -File $f }
-                        else { $listenState = 'idle' }
-                    } elseif (-not $script:_voiceRecProc) { $listenState = 'idle' }
+                        if ($f) { $st.trAction = 'listen'; $st.trJob = Start-SysPilotVoiceTranscribeJob -File $f }
+                        else { $st.listenState = 'idle' }
+                    } elseif (-not $script:_voiceRecProc) { $st.listenState = 'idle' }
                 }
                 'tr' { }   # Tick oben erledigt den Uebergang
-                'wait' { if (-not $busy) { $listenState = 'idle' } }
+                'wait' { if (-not $st.busy) { $st.listenState = 'idle' } }
             }
         }
         # Speak-Jobs aufraeumen
-        if ($speakJobs.Count -gt 0) {
+        if ($st.speakJobs.Count -gt 0) {
             $keep = @()
-            foreach ($j in $speakJobs) {
+            foreach ($j in $st.speakJobs) {
                 if ($j.State -ne 'Running') { try { Receive-Job $j -ErrorAction Stop | Out-Null; Remove-Job $j -Force -ErrorAction SilentlyContinue } catch {} }
                 else { $keep += ,$j }
             }
-            $speakJobs = $keep
+            $st.speakJobs = $keep
         }
     })
     $voiceTimer.Start()
 
     $fc.BtnMic.Add_Click({
-        if ($listenOn) { & $addMsg 'System' 'Lausch-Modus laeuft - Diktat pausiert. Erst Lausch ausschalten.' '#FFFFB74D'; return }
-        if ($micActive) {
-            $micActive = $false
+        if ($st.listenOn) { & $addMsg 'System' 'Lausch-Modus laeuft - Diktat pausiert. Erst Lausch ausschalten.' '#FFFFB74D'; return }
+        if ($st.micActive) {
+            $st.micActive = $false
             $fc.BtnMic.Content = 'Mic'; $fc.BtnMic.Background = $null
             $f = Stop-SysPilotVoiceRec
             if ($f) {
-                $trAction = 'dictate'; $trJob = Start-SysPilotVoiceTranscribeJob -File $f
+                $st.trAction = 'dictate'; $st.trJob = Start-SysPilotVoiceTranscribeJob -File $f
                 & $addMsg 'System' 'Transkribiere ...' '#FF9E9E9E'
             } else { & $addMsg 'System' 'Aufnahme zu kurz/leer.' '#FFFF8A80' }
         } else {
             if (Start-SysPilotVoiceRec -MaxSec 300) {
-                $micActive = $true
+                $st.micActive = $true
                 $fc.BtnMic.Content = '■ Stopp'; $fc.BtnMic.Background = '#FF8B1A1A'
                 & $addMsg 'System' 'Aufnahme laeuft - nochmal Mic-Klick = Stopp + Transkription.' '#FF9E9E9E'
             } else {
@@ -9394,14 +9417,14 @@ function Show-SysPilotHerbertAssistant {
         if ($vm0 -eq 'speak') { $fc.BtnSpeak.Foreground = '#FF9CCC65' }
     } catch {}
     $fc.BtnListen.Add_Click({
-        $listenOn = -not $listenOn
-        $fc.BtnListen.Content = "Lausch: $(if($listenOn){'an'}else{'aus'})"
-        $fc.BtnListen.Foreground = $(if ($listenOn) { '#FFFFB74D' } else { '#FFE0E0E0' })
-        if ($listenOn) {
-            $listenState = 'idle'
+        $st.listenOn = -not $st.listenOn
+        $fc.BtnListen.Content = "Lausch: $(if($st.listenOn){'an'}else{'aus'})"
+        $fc.BtnListen.Foreground = $(if ($st.listenOn) { '#FFFFB74D' } else { '#FFE0E0E0' })
+        if ($st.listenOn) {
+            $st.listenState = 'idle'
             & $addMsg 'System' 'Lausch-Modus AN: 6s-Fenster, Sprache wird transkribiert + automatisch gesendet. Spricht-Modus fuer Antworten empfohlen.' '#9CCC65'
         } else {
-            $listenState = 'idle'
+            $st.listenState = 'idle'
             if ($script:_voiceRecProc -and -not $script:_voiceRecProc.HasExited) { [void](Stop-SysPilotVoiceRec) }
             & $addMsg 'System' 'Lausch-Modus AUS.' '#9CCC65'
         }
@@ -9409,9 +9432,9 @@ function Show-SysPilotHerbertAssistant {
 
     $win.Add_Closing({
         & $stopJob; $poll.Stop(); $voiceTimer.Stop()
-        if($rs){try{$rs.Close();$rs.Dispose()}catch{}};$rs=$null
-        if ($trJob -and $trJob.State -eq 'Running') { try { Stop-Job $trJob -ErrorAction Stop; Remove-Job $trJob -Force -ErrorAction SilentlyContinue } catch {} }
-        foreach ($j in @($speakJobs)) { try { if ($j.State -eq 'Running') { Stop-Job $j -ErrorAction Stop }; Remove-Job $j -Force -ErrorAction SilentlyContinue } catch {} }
+        if($st.rs){try{$st.rs.Close();$st.rs.Dispose()}catch{}};$st.rs=$null
+        if ($st.trJob -and $st.trJob.State -eq 'Running') { try { Stop-Job $st.trJob -ErrorAction Stop; Remove-Job $st.trJob -Force -ErrorAction SilentlyContinue } catch {} }
+        foreach ($j in @($st.speakJobs)) { try { if ($j.State -eq 'Running') { Stop-Job $j -ErrorAction Stop }; Remove-Job $j -Force -ErrorAction SilentlyContinue } catch {} }
         if ($script:_voiceRecProc -and -not $script:_voiceRecProc.HasExited) { [void](Stop-SysPilotVoiceRec) }
         & $saveCurrentChat
     })
@@ -9420,7 +9443,7 @@ function Show-SysPilotHerbertAssistant {
     # Nicht-modal nur wenn ein sichtbares Owner-Fenster den Dispatcher
     # weiter pumped; sonst modal, damit der Prozess nicht exited.
     # WICHTIG: Bei Show() muss die Funktion weiterlaufen (PushFrame),
-    # sonst sterben die lokalen Variablen ($send, $fc, $busy, $history)
+    # sonst sterben die lokalen Variablen ($send, $fc, $st.busy, $st.history)
     # und alle Event-Handler ins Leere.
     $hasLiveOwner = $false
     if ($null -ne $Owner) {
