@@ -934,7 +934,9 @@ foreach ($e in @(
         param($s,$ev)
         $k = [string]$s.Tag
         if ($k -eq 'providers') { Show-SysPilotAiProvidersWindow -Owner $win }
-        elseif ($k -eq 'herbertfull') { Start-SysPilotToolFromGui -Tool $k -FromGui -HiddenConsole }
+        # Vollbild laeuft IM GUI-Prozess (kein separater Herbert-Prozess):
+        # gleiches Modul, gleicher State, eine Herbert-Identitaet.
+        elseif ($k -eq 'herbertfull') { try { Show-SysPilotHerbertAssistant -Owner $win -Fullscreen -Context 'SysPilot Hauptmenue' | Out-Null } catch {} }
         elseif ($k -eq 'kimgr') { Start-SysPilotToolFromGui -Tool $k -FromGui -HiddenConsole }
         else { Start-SysPilotToolFromGui -Tool $k -FromGui }
     })
