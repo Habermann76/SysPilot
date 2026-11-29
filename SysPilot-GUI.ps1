@@ -1037,7 +1037,7 @@ $kiPoll.Add_Tick({
     if ($r -and $r.Ok) {
         # Effektive Route anzeigen: bei Auto-Modus sieht man so,
         # welcher Provider/Modell (Smart Budget/Fallback) geantwortet hat
-        try { if ($r.Provider) { [void](Add-SysPilotKiMsg 'sys' "Antwort via $($r.Provider) / $($r.Model)") } } catch {}
+        try { if ($r.Provider) { $secTxt = $(if ($r.ElapsedMs) { " ({0:N1}s)" -f ($r.ElapsedMs/1000) } else { '' }); [void](Add-SysPilotKiMsg 'sys' "Antwort via $($r.Provider) / $($r.Model)$secTxt") } } catch {}
         # MCP-Tool-Calls haben Prioritaet (content ist dann meist leer)
         $calls = @($r.ToolCalls)
         if ($calls.Count -gt 0) {

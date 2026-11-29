@@ -413,6 +413,24 @@ function Show-SysPilotAiProviderOverview {
         $gem = @($rows | Where-Object { $_.Content -eq 'gemischt' }).Count
         Write-Host "  + $gem Anbieter 'gemischt' (teils unzensierte Modelle im Katalog)`n" -ForegroundColor DarkYellow
     }
+    # --- Gemessene Antwortzeiten (Latenz-Auto) ---
+    try {
+        $lat = Get-SysPilotAiLatencies
+        $fresh = @($lat.GetEnumerator() | Where-Object { ((Get-Date) - [datetime]$_.Value.At).TotalDays -lt 14 } | Sort-Object { [double]$_.Value.Ms })
+        if ($fresh.Count -gt 0) {
+            Write-Host '  === GEMESSENE ANTWORTZEITEN (letzte 14 Tage) ===' -ForegroundColor Cyan
+            Write-Host '  (schnelle Provider werden in der Auto-Kette bevorzugt, gewichtet nach Kostenklasse)' -ForegroundColor DarkGray
+            $provNames = @{}
+            foreach ($p in (Get-SysPilotAiProviders)) { $provNames[$p.BaseUrl.ToLower().TrimEnd('/')] = $p.Name }
+            foreach ($e in ($fresh | Select-Object -First 12)) {
+                $nm = $(if ($provNames.ContainsKey($e.Key)) { $provNames[$e.Key] } else { $e.Key })
+                $ms = [double]$e.Value.Ms
+                $col = if ($ms -lt 3000) {'Green'} elseif ($ms -lt 10000) {'DarkGreen'} elseif ($ms -lt 30000) {'Yellow'} else {'Red'}
+                Write-Host ("    {0,-32} {1,7:N0} ms" -f $nm, $ms) -ForegroundColor $col
+            }
+            Write-Host ''
+        }
+    } catch {}
     # Interaktive Auswahl: Provider anlegen
     $items = @()
     $ordIdx = @{}; for ($i = 0; $i -lt $order.Count; $i++) { $ordIdx[$order[$i]] = $i }
@@ -2552,6 +2570,7 @@ SYS-PILOT-ENTWICKLUNGSMETHODEN (bewaehrte Patterns, ab 0.9.5.3):
 - Lokale Modelle: nur wenn gewuenscht (ProviderMode 'local'), sonst Cloud zuerst. llama.cpp-Server waehlt Vulkan/CUDA/ROCm passend zur Hardware; uncensored/abliterated/Vision-Modelle werden empfohlen.
 - Free Web-APIs ohne Key: Wetter, Wikipedia, Wechselkurse, Geocoding, IP-Info, Buecher, Rezepte, Zitate - im Endpunkte-Menue unter [F].
 - DESIGN-PRINZIP: SysPilot setzt auf selbsttaetige intelligente Automatik - vorhersehbare risikoarme Schritte laufen von selbst (Update-Manager aktualisiert Programme + SysPilot mit einem Klick und startet neu, Auto-Fixes, Cache statt Wiederholung). Nur riskante Aktionen (Loeschen, Registry, Dienste) fragen nach. Wer fragt 'muss ich das selbst machen?', bekommt die automatisierte Variante gezeigt.
+- KI-CHAT-TEMPO (Latenz-Auto): Herbert lernt Antwortzeiten pro Provider (ai-latency.json) - schnelle Provider werden in der Auto-Kette bevorzugt (kosten-gewichtet), bekannte langsame (>15s/>30s) bekommen kuerzere Timeouts (60s/40s), '/models'-Fehler werden 3min gecacht. Live sichtbar: 'Denke nach ... (Versuche: X)' + 'Antwort via Provider/Modell (x,xs)'. Provider-Ueberblick zeigt 'Gemessene Antwortzeiten'.
 '@
         @'
 ALLGEMEIN (ADHS-gerechte Erklaerart):
@@ -2655,6 +2674,12 @@ function Invoke-SysPilotAiChat {
         try { $openAiTools = @(ConvertTo-SysPilotMcpOpenAiTools -Defs $McpToolDefs) } catch { $openAiTools = @() }
     }
     $lastErr = ''
+    # Latenz-Karte einmal laden: adaptives Timeout - wer historisch
+    # langsam antwortet, bekommt kuerzere Leine (kein 90s-Warten
+    # auf einen bekannten Schlaefer), wer schnell ist volle Zeit.
+    $latMap = @{}
+    try { $latMap = Get-SysPilotAiLatencies } catch {}
+    $swTotal = [Diagnostics.Stopwatch]::StartNew()
     foreach ($p in $providers) {
         # Auto-Modus: kuerzlich fehlgeschlagene Provider ueberspringen
         # (15 min TTL) - verhindert, dass die Kette bei jedem Versand
@@ -2669,6 +2694,18 @@ function Invoke-SysPilotAiChat {
         # probiert wird (behebt "dauert ewig ohne Info").
         if ($OnTry) { try { & $OnTry ([string]$p.Name) } catch {} }
         $swP = [Diagnostics.Stopwatch]::StartNew()
+        # Adaptives Timeout: bekannte langsame Provider (>15s) bekommen
+        # 60s, sehr langsame (>30s) nur 40s - spart Wartezeit in der
+        # Fallback-Kette. Unbekannte/ schnelle: voller Timeout.
+        $effTimeout = $TimeoutSec
+        try {
+            $lk = $p.BaseUrl.ToLower().TrimEnd('/')
+            if ($latMap.ContainsKey($lk) -and ((Get-Date) - [datetime]$latMap[$lk].At).TotalDays -lt 14) {
+                $lm = [double]$latMap[$lk].Ms
+                if ($lm -gt 30000) { $effTimeout = [Math]::Min($TimeoutSec, 40) }
+                elseif ($lm -gt 15000) { $effTimeout = [Math]::Min($TimeoutSec, 60) }
+            }
+        } catch {}
         # Plan-Rolle: PlanModel nur bei "seinem" Provider nutzen -
         # ein Fallback auf einen anderen Provider loest normal.
         $model = if ($Model) { $Model }
@@ -2716,7 +2753,7 @@ function Invoke-SysPilotAiChat {
             if ($p.ApiKey) { $headers['Authorization'] = "Bearer $($p.ApiKey)" }
             try {
                 $resp = Invoke-RestMethod -Uri ($p.BaseUrl.TrimEnd('/') + '/chat/completions') `
-                        -Method Post -Headers $headers -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec $TimeoutSec -ErrorAction Stop
+                        -Method Post -Headers $headers -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec $effTimeout -ErrorAction Stop
                 $msg = $resp.choices[0].message
                 if ($msg.tool_calls -and @($msg.tool_calls).Count -gt 0) {
                     $calls = @()
@@ -2729,7 +2766,7 @@ function Invoke-SysPilotAiChat {
                     }
                     try { Add-SysPilotAiUsageRecord -Provider $p -Model $model -Tokens ([int64]$(if ($resp.usage.total_tokens) { $resp.usage.total_tokens } else { 0 })) } catch {}
                     try { Add-SysPilotAiLatency -Provider $p -ElapsedMs $swP.ElapsedMilliseconds } catch {}
-                    return @{ Ok=$true; Text=''; Provider=$p.Name; Model=$model; Error=''; ToolCalls=$calls }
+                    return @{ Ok=$true; Text=''; Provider=$p.Name; Model=$model; Error=''; ToolCalls=$calls; ElapsedMs=$swTotal.ElapsedMilliseconds }
                 }
                 $txt = $msg.content
                 if (-not $txt) { $txt = [string]$resp.choices[0].text }
@@ -2738,7 +2775,7 @@ function Invoke-SysPilotAiChat {
                     if (-not $Model) { try { Clear-SysPilotAiModelCooldown -Provider $p -Model $model } catch {} }
                     try { Add-SysPilotAiUsageRecord -Provider $p -Model $model -Tokens ([int64]$(if ($resp.usage.total_tokens) { $resp.usage.total_tokens } else { 0 })) } catch {}
                     try { Add-SysPilotAiLatency -Provider $p -ElapsedMs $swP.ElapsedMilliseconds } catch {}
-                    return @{ Ok=$true; Text=($txt -join "`n").Trim(); Provider=$p.Name; Model=$model; Error=''; ToolCalls=@() }
+                    return @{ Ok=$true; Text=($txt -join "`n").Trim(); Provider=$p.Name; Model=$model; Error=''; ToolCalls=@(); ElapsedMs=$swTotal.ElapsedMilliseconds }
                 }
                 $providerErr = 'leere Antwort'
                 break
@@ -2771,7 +2808,7 @@ function Invoke-SysPilotAiChat {
         }
         if ($providerErr) { $lastErr = $providerErr }
     }
-    return @{ Ok=$false; Text=''; Provider=''; Model=''; Error=$lastErr; ToolCalls=@() }
+    return @{ Ok=$false; Text=''; Provider=''; Model=''; Error=$lastErr; ToolCalls=@(); ElapsedMs=$swTotal.ElapsedMilliseconds }
 }
 
 function Show-SysPilotAiProviderMenu {
@@ -3182,7 +3219,8 @@ function Show-SysPilotAiChat {
             Write-Host '  Tipp: SysPilot -> KI-Assistenz -> Provider einrichten' -ForegroundColor DarkYellow
             continue
         }
-        Write-Host "`n  [$($r.Provider) / $($r.Model)]`n" -ForegroundColor DarkCyan -NoNewline
+        $secTxt = $(if ($r.ElapsedMs) { "  ({0:N1}s)" -f ($r.ElapsedMs/1000) } else { '' })
+        Write-Host "`n  [$($r.Provider) / $($r.Model)]$secTxt`n" -ForegroundColor DarkCyan -NoNewline
         $clean = [regex]::Replace($r.Text, '\s*<<<AKTION:[a-zA-Z0-9_-]+>>>\s*', "`n").Trim()
         $hadAct = ($clean -ne $r.Text.Trim())
         Write-Host $clean -ForegroundColor White
@@ -7754,7 +7792,8 @@ function Show-SysPilotHerbertAssistant {
                     $rp = [string]$r.Provider; $rm = [string]$r.Model
                     if ($rp) {
                         $script:_herbLastRoute = "$rp / $rm"
-                        & $addMsg 'System' "Antwort via $rp / $rm" '#FF7A7A8C'
+                        $secTxt = $(if ($r.ElapsedMs) { " ({0:N1}s)" -f ($r.ElapsedMs/1000) } else { '' })
+                        & $addMsg 'System' "Antwort via $rp / $rm$secTxt" '#FF7A7A8C'
                         & $updateRoute
                     }
                 } catch {}
