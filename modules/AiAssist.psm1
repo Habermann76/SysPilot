@@ -8968,7 +8968,10 @@ function Show-SysPilotHerbertAssistant {
         try { $fc.ChatScroll.ScrollToEnd() } catch {}
     }
 
-    $stopJob = { if($async){try{$ps.Stop();$ps.Dispose()}catch{};try{$rs.Close();$rs.Dispose()}catch{}};$ps=$null;$rs=$null;$async=$null }
+    # Nur die Pipeline stoppen - der Runspace bleibt offen, damit das
+    # "Herbert-Gehirn" (Modul-State, Caches) ueber Nachrichten hinweg
+    # erhalten bleibt. $rs wird beim Fenster-Close disposed.
+    $stopJob = { if($async -and $ps){try{$ps.Stop()}catch{};try{$ps.Dispose()}catch{}};$ps=$null;$async=$null }
 
     $sysPrompt = {
         $admin = if (Get-Command Test-SysPilotAdmin -ErrorAction SilentlyContinue) { if(Test-SysPilotAdmin){'mit Administratorrechten'}else{'ohne Administratorrechte'} } else { '' }
@@ -9165,12 +9168,16 @@ function Show-SysPilotHerbertAssistant {
         & $addMsg 'System' "Denke nach ... ($provLbl)" '#FF9E9E9E'
         try { $fc.TxtStatus.Text = "Herbert arbeitet ($provLbl) ..." } catch {}
         try {
-            if($rs){try{$ps.Stop();$ps.Dispose()}catch{};try{$rs.Close();$rs.Dispose()}catch{}}
-            $rs=[runspacefactory]::CreateRunspace();$rs.ApartmentState='STA';$rs.ThreadOptions='ReuseThread';$rs.Open()
-            $rs.SessionStateProxy.SetVariable('modCommon',(Join-Path $modDir 'Common.psm1'))
-            $rs.SessionStateProxy.SetVariable('modAi',(Join-Path $modDir 'AiAssist.psm1'))
-            $rs.SessionStateProxy.SetVariable('modMcp',(Join-Path $modDir 'McpClient.psm1'))
-            $rs.SessionStateProxy.SetVariable('modUia',(Join-Path $modDir 'UiAutomation.psm1'))
+            # Persistenter Runspace: bleibt nach der Antwort offen -
+            # naechste Nachricht laeuft im selben Herbert-Gehirn.
+            if(-not $rs){
+                $rs=[runspacefactory]::CreateRunspace();$rs.ApartmentState='STA';$rs.ThreadOptions='ReuseThread';$rs.Open()
+                $rs.SessionStateProxy.SetVariable('modCommon',(Join-Path $modDir 'Common.psm1'))
+                $rs.SessionStateProxy.SetVariable('modAi',(Join-Path $modDir 'AiAssist.psm1'))
+                $rs.SessionStateProxy.SetVariable('modMcp',(Join-Path $modDir 'McpClient.psm1'))
+                $rs.SessionStateProxy.SetVariable('modUia',(Join-Path $modDir 'UiAutomation.psm1'))
+            }
+            if($ps){try{$ps.Dispose()}catch{}}
             $rs.SessionStateProxy.SetVariable('prompt',$q)
             $rs.SessionStateProxy.SetVariable('sysPrompt',(& $sysPrompt))
             $rs.SessionStateProxy.SetVariable('hist',$history)
@@ -9189,10 +9196,12 @@ function Show-SysPilotHerbertAssistant {
             $ps=[powershell]::Create();$ps.Runspace=$rs
             [void]$ps.AddScript({
                 param()
-                Import-Module $modCommon -Force -Global -WarningAction SilentlyContinue
-                Import-Module $modAi -Force -Global -WarningAction SilentlyContinue
-                if(Test-Path $modMcp){ Import-Module $modMcp -Force -Global -WarningAction SilentlyContinue }
-                if(Test-Path $modUia){ Import-Module $modUia -Force -Global -WarningAction SilentlyContinue }
+                # Nur fehlende Module laden - geladenes Modul behaelt
+                # seinen State (Caches, Cooldowns, Learnings).
+                if(-not (Get-Module Common)){ Import-Module $modCommon -Force -Global -WarningAction SilentlyContinue }
+                if(-not (Get-Module AiAssist)){ Import-Module $modAi -Force -Global -WarningAction SilentlyContinue }
+                if((Test-Path $modMcp) -and -not (Get-Module McpClient)){ Import-Module $modMcp -Force -Global -WarningAction SilentlyContinue }
+                if((Test-Path $modUia) -and -not (Get-Module UiAutomation)){ Import-Module $modUia -Force -Global -WarningAction SilentlyContinue }
                 $defs=@()
                 if(Get-Command Get-SysPilotMcpChatToolDefs -ErrorAction SilentlyContinue){ try{$defs=@(Get-SysPilotMcpChatToolDefs)}catch{$defs=@()} }
                 $onTry = { param($n) try { $tryQ.Enqueue("Versuche: $n") } catch {} }
@@ -9374,6 +9383,7 @@ function Show-SysPilotHerbertAssistant {
 
     $win.Add_Closing({
         & $stopJob; $poll.Stop(); $voiceTimer.Stop()
+        if($rs){try{$rs.Close();$rs.Dispose()}catch{}};$rs=$null
         if ($trJob -and $trJob.State -eq 'Running') { try { Stop-Job $trJob -ErrorAction Stop; Remove-Job $trJob -Force -ErrorAction SilentlyContinue } catch {} }
         foreach ($j in @($speakJobs)) { try { if ($j.State -eq 'Running') { Stop-Job $j -ErrorAction Stop }; Remove-Job $j -Force -ErrorAction SilentlyContinue } catch {} }
         if ($script:_voiceRecProc -and -not $script:_voiceRecProc.HasExited) { [void](Stop-SysPilotVoiceRec) }

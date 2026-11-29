@@ -459,6 +459,7 @@ $script:kiWatchTick = 0
 $script:kiPendingErrors = 0
 $script:kiThinkMsg = $null
 $script:kiTryQ = $null
+$script:kiRsOpen = $false
 $script:kiImages = @()
 $script:kiMdlJob = $null
 $script:kiPendingModel = $null
@@ -606,10 +607,15 @@ function Send-SysPilotKiMessage {
     $hist = @($script:kiHistory | Select-Object -SkipLast 1)
     $sys = Get-SysPilotKiSystemPrompt
     try {
-        if ($script:kiPs) { try { $script:kiPs.Dispose(); $script:kiRs.Close(); $script:kiRs.Dispose() } catch {} }
-        $script:kiRs = [runspacefactory]::CreateRunspace()
-        $script:kiRs.ApartmentState = 'STA'
-        $script:kiRs.Open()
+        # Persistenter Runspace: bleibt nach der Antwort offen, damit
+        # Modul-State (Caches, Cooldowns, Learnings) ueber Nachrichten
+        # hinweg erhalten bleibt - ein "Herbert-Gehirn" pro Oberflaeche.
+        if (-not $script:kiRsOpen) {
+            $script:kiRs = [runspacefactory]::CreateRunspace()
+            $script:kiRs.ApartmentState = 'STA'
+            $script:kiRs.Open()
+            $script:kiRsOpen = $true
+        }
         $script:kiPs = [powershell]::Create()
         $script:kiPs.Runspace = $script:kiRs
         $modCommon = Join-Path $script:Root 'modules\Common.psm1'
@@ -621,9 +627,10 @@ function Send-SysPilotKiMessage {
         $script:kiTryTrail = @()
         [void]$script:kiPs.AddScript({
             param($mc,$ma,$mm,$prompt,$sys,$hist,$useMcp,$provName,$modelSel,$imgs,$progQ)
-            Import-Module $mc -Force -Global -WarningAction SilentlyContinue
-            Import-Module $ma -Force -Global -WarningAction SilentlyContinue
-            if ($mm) { Import-Module $mm -Force -Global -WarningAction SilentlyContinue }
+            # Nur fehlende Module laden - geladene behalten ihren State
+            if (-not (Get-Module Common))     { Import-Module $mc -Force -Global -WarningAction SilentlyContinue }
+            if (-not (Get-Module AiAssist))   { Import-Module $ma -Force -Global -WarningAction SilentlyContinue }
+            if ($mm -and -not (Get-Module McpClient)) { Import-Module $mm -Force -Global -WarningAction SilentlyContinue }
             $defs = @()
             if ($useMcp -and (Get-Command Get-SysPilotMcpChatToolDefs -ErrorAction SilentlyContinue)) {
                 try { $defs = @(Get-SysPilotMcpChatToolDefs) } catch { $defs = @() }
@@ -748,16 +755,19 @@ function Start-SysPilotKiAction {
     $ctrl.KiChatInput.IsEnabled = $false
     [void](Add-SysPilotKiMsg 'sys' "Fuehre Aktion '$($act.Label)' aus - bitte warten ...")
     try {
-        if ($script:kiPs) { try { $script:kiPs.Dispose(); $script:kiRs.Close(); $script:kiRs.Dispose() } catch {} }
-        $script:kiRs = [runspacefactory]::CreateRunspace()
-        $script:kiRs.ApartmentState = 'STA'
-        $script:kiRs.Open()
+        if (-not $script:kiRsOpen) {
+            $script:kiRs = [runspacefactory]::CreateRunspace()
+            $script:kiRs.ApartmentState = 'STA'
+            $script:kiRs.Open()
+            $script:kiRsOpen = $true
+        }
         $script:kiPs = [powershell]::Create()
         $script:kiPs.Runspace = $script:kiRs
         $modDir = Join-Path $script:Root 'modules'
         [void]$script:kiPs.AddScript({
             param($md,$aid)
-            Get-ChildItem $md -Filter '*.psm1' | ForEach-Object { Import-Module $_.FullName -Force -Global -WarningAction SilentlyContinue }
+            # Nur fehlende Module laden - State bleibt erhalten
+            Get-ChildItem $md -Filter '*.psm1' | ForEach-Object { if (-not (Get-Module $_.BaseName)) { Import-Module $_.FullName -Force -Global -WarningAction SilentlyContinue } }
             Invoke-SysPilotKiAction -Id $aid
         }).AddArgument($modDir).AddArgument($Id)
         $script:kiAsync = $script:kiPs.BeginInvoke()
@@ -822,16 +832,18 @@ function Start-SysPilotKiMcpTool {
     $ctrl.KiChatInput.IsEnabled = $false
     [void](Add-SysPilotKiMsg 'sys' "Fuehre MCP-Werkzeug '$($Info.Server)/$($Info.Tool)' aus - bitte warten ...")
     try {
-        if ($script:kiPs) { try { $script:kiPs.Dispose(); $script:kiRs.Close(); $script:kiRs.Dispose() } catch {} }
-        $script:kiRs = [runspacefactory]::CreateRunspace()
-        $script:kiRs.ApartmentState = 'STA'
-        $script:kiRs.Open()
+        if (-not $script:kiRsOpen) {
+            $script:kiRs = [runspacefactory]::CreateRunspace()
+            $script:kiRs.ApartmentState = 'STA'
+            $script:kiRs.Open()
+            $script:kiRsOpen = $true
+        }
         $script:kiPs = [powershell]::Create()
         $script:kiPs.Runspace = $script:kiRs
         $modDir = Join-Path $script:Root 'modules'
         [void]$script:kiPs.AddScript({
             param($md,$srv,$tool,$argsJson)
-            Get-ChildItem $md -Filter '*.psm1' | ForEach-Object { Import-Module $_.FullName -Force -Global -WarningAction SilentlyContinue }
+            Get-ChildItem $md -Filter '*.psm1' | ForEach-Object { if (-not (Get-Module $_.BaseName)) { Import-Module $_.FullName -Force -Global -WarningAction SilentlyContinue } }
             Invoke-SysPilotMcpTool -Server $srv -Tool $tool -Arguments $argsJson -TimeoutSec 90
         }).AddArgument($modDir).AddArgument($Info.Server).AddArgument($Info.Tool).AddArgument([string]$Info.Arguments)
         $script:kiAsync = $script:kiPs.BeginInvoke()
@@ -1356,8 +1368,10 @@ $kiPoll.Add_Tick({
     $r = $null
     try { $r = $script:kiPs.EndInvoke($script:kiAsync) | Select-Object -Last 1 }
     catch { $r = @{ Ok=$false; Error=$_.Exception.Message } }
-    try { $script:kiPs.Dispose(); $script:kiRs.Close(); $script:kiRs.Dispose() } catch {}
-    $script:kiPs = $null; $script:kiRs = $null; $script:kiAsync = $null
+    try { $script:kiPs.Dispose() } catch {}
+    # Runspace bleibt offen - naechste Anfrage laeuft im selben
+    # "Herbert-Gehirn" (Modul-State, Caches bleiben erhalten).
+    $script:kiPs = $null; $script:kiAsync = $null
     $script:kiBusy = $false
     $ctrl.BtnKiSend.IsEnabled = $true
     $ctrl.KiChatInput.IsEnabled = $true
@@ -3001,6 +3015,15 @@ try {
         $healthTimer.Start()
     }
 } catch {}
+# Herbert-API Auto-Start (ai-assist.json: ApiAutoStart): persistenter
+# Herbert-Prozess (OpenAI/Anthropic-kompatibel, localhost:8377) -
+# geteilter "Herbert-Gehirn"-Prozess fuer externe Tools.
+try {
+    if ((Read-SysPilotAiAssistConfig).ApiAutoStart -and (Get-Command Start-SysPilotHerbertApi -ErrorAction SilentlyContinue)) {
+        $hst = Get-SysPilotHerbertApiStatus
+        if (-not $hst.Running) { [void](Start-SysPilotHerbertApi) }
+    }
+} catch {}
 # ShowDialog zeigt das Fenster selbst an (bzw. laesst es versteckt bei Tray);
 # Show() vorher wirft "ShowDialog kann nur fuer ausgeblendete Fenster".
 $win.ShowDialog() | Out-Null
@@ -3010,7 +3033,11 @@ if ($healthTimer) { $healthTimer.Stop() }
 $updStart.Stop(); $updPoll.Stop()
 $kiWatch.Stop(); $kiPoll.Stop()
 if ($script:kiPs) {
-    try { $script:kiPs.Dispose(); $script:kiRs.Close(); $script:kiRs.Dispose() } catch {}
+    try { $script:kiPs.Dispose() } catch {}
+}
+if ($script:kiRs) {
+    try { $script:kiRs.Close(); $script:kiRs.Dispose() } catch {}
+    $script:kiRsOpen = $false
 }
 if ($script:updPs) {
     try { $script:updPs.Dispose(); $script:updRs.Close(); $script:updRs.Dispose() } catch { }
