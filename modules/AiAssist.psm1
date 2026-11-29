@@ -1401,14 +1401,42 @@ function Add-SysPilotAiProviderHealth {
         ($keep | ConvertTo-Json -Depth 4) | Set-Content $f -Encoding UTF8
     } catch {}
 }
+function Test-SysPilotInternetConnectivity {
+    <# Basis-Check: ist das Internet ueberhaupt da? 2-3 neutrale
+       Endpunkte, kurzer Timeout. Verhindert, dass ein Wlan-/Netz-
+       Aussetzer im Sweep alle Provider faelschlich als 'tot'
+       markiert. #>
+    foreach ($u in @('https://www.msftconnecttest.com/connecttest.txt',
+                     'https://api.ipify.org?format=text',
+                     'https://www.google.com/generate_204')) {
+        try { Invoke-WebRequest -Uri $u -TimeoutSec 4 -UseBasicParsing -ErrorAction Stop | Out-Null; return $true } catch {}
+    }
+    return $false
+}
 function Invoke-SysPilotAiProviderHealthSweep {
     <# Testet alle aktivierten Provider (Test-SysPilotAiProvider,
        /models mit kurzem Timeout) und schreibt ai-health.json.
-       Liefert @{Tested;Ok;Failed;Ms}. #>
+       Connectivity-Gate: bei OFFLINE wird NICHTS geschrieben -
+       sonst markiert ein Wlan-Aussetzer alle Provider als tot.
+       Mid-Sweep-Recheck alle 10 Provider aus demselben Grund. #>
     param([int]$TimeoutSec = 5, [object[]]$Providers = @())
     if ($Providers.Count -eq 0) { $Providers = @(Get-SysPilotAiProviders | Where-Object { $_.Enabled }) }
-    $ok = 0; $fail = 0
+    # Vorab: Internet da? Ein kurzer Retry deckt Wlan-Hänger ab.
+    $online = Test-SysPilotInternetConnectivity
+    if (-not $online) { Start-Sleep -Seconds 8; $online = Test-SysPilotInternetConnectivity }
+    if (-not $online) {
+        try { Write-SysPilotLog 'KI-Health-Sweep: OFFLINE - kein Update geschrieben (vermeidet Fehleinordnung)' } catch {}
+        return @{ Tested=0; Ok=0; Failed=0; Offline=$true }
+    }
+    $ok = 0; $fail = 0; $i = 0
     foreach ($p in $Providers) {
+        $i++
+        # Alle 10 Provider Connectivity erneut pruefen - fällt das
+        # Netz mitten im Sweep aus, nicht den Rest als FAIL werten.
+        if ($i % 10 -eq 0 -and -not (Test-SysPilotInternetConnectivity)) {
+            try { Write-SysPilotLog "KI-Health-Sweep: OFFLINE nach $($i-1) Tests - Sweep abgebrochen, Rest bleibt unveraendert" } catch {}
+            break
+        }
         $sw = [Diagnostics.Stopwatch]::StartNew()
         $t = $null
         try { $t = Test-SysPilotAiProvider -Provider $p -TimeoutSec $TimeoutSec } catch { $t = @{ Ok=$false; Error="$($_.Exception.Message)" } }
@@ -1418,7 +1446,7 @@ function Invoke-SysPilotAiProviderHealthSweep {
         try { Add-SysPilotAiProviderHealth -Provider $p -Ok ([bool]$isOk) -ElapsedMs $sw.ElapsedMilliseconds } catch {}
         try { Write-SysPilotLog "KI-Health: $($p.Name) $(if($isOk){'OK'}else{'FAIL'}) ($([int]$sw.ElapsedMilliseconds)ms)" } catch {}
     }
-    return @{ Tested=$Providers.Count; Ok=$ok; Failed=$fail }
+    return @{ Tested=$i; Ok=$ok; Failed=$fail; Offline=$false }
 }
 function Start-SysPilotAiHealthSweep {
     <# Startet den Health-Sweep im Hintergrund (Start-Job, eigener
@@ -1448,8 +1476,22 @@ function Invoke-SysPilotAiProviderPingSweep {
     if ($Providers.Count -eq 0) {
         $Providers = @(Get-SysPilotAiProviders | Where-Object { $_.Enabled -and $_.Cost -notin @('teuer','abo') })
     }
-    $ok = 0; $fail = 0; $skip = 0
+    # Connectivity-Gate wie beim Health-Sweep: offline = kein Ping,
+    # sonst landen Timeout-Latenzen in ai-latency.json und sortieren
+    # funktionierende Provider faelschlich nach hinten.
+    $online = Test-SysPilotInternetConnectivity
+    if (-not $online) { Start-Sleep -Seconds 8; $online = Test-SysPilotInternetConnectivity }
+    if (-not $online) {
+        try { Write-SysPilotLog 'KI-Ping-Sweep: OFFLINE - uebersprungen (schuetzt Latenz-Daten vor Wlan-Aussetzern)' } catch {}
+        return @{ Tested=0; Ok=0; Failed=0; Skipped=0; Offline=$true }
+    }
+    $ok = 0; $fail = 0; $skip = 0; $i = 0
     foreach ($p in $Providers) {
+        $i++
+        if ($i % 8 -eq 0 -and -not (Test-SysPilotInternetConnectivity)) {
+            try { Write-SysPilotLog "KI-Ping-Sweep: OFFLINE nach $($i-1) Tests - abgebrochen" } catch {}
+            break
+        }
         # Modell: Cache zuerst, sonst kurz live aufloesen
         $model = ''
         try {
@@ -1461,7 +1503,7 @@ function Invoke-SysPilotAiProviderPingSweep {
                 $model = [string](@($ml.Models | Select-Object -First 1))[0].Id
             } elseif ($p.Model) { $model = [string]$p.Model }
         } catch {}
-        if (-not $model) { $skip++; try { Add-SysPilotAiProviderHealth -Provider $p -Ok $false -ElapsedMs 0 } catch {}; continue }
+        if (-not $model) { $skip++; continue }   # kein Modell loesbar = nicht unbedingt tot - kein Health-Eintrag
         $sw = [Diagnostics.Stopwatch]::StartNew()
         $isOk = $false
         try {
@@ -1474,11 +1516,13 @@ function Invoke-SysPilotAiProviderPingSweep {
         } catch {}
         $sw.Stop()
         if ($isOk) { $ok++ } else { $fail++ }
-        try { Add-SysPilotAiLatency -Provider $p -ElapsedMs $sw.ElapsedMilliseconds } catch {}
+        # Latenz nur bei Erfolg melden - ein Timeout ist keine
+        # "Antwortzeit" und wuerde den Schnitt nach oben verziehen.
+        if ($isOk) { try { Add-SysPilotAiLatency -Provider $p -ElapsedMs $sw.ElapsedMilliseconds } catch {} }
         try { Add-SysPilotAiProviderHealth -Provider $p -Ok $isOk -ElapsedMs $sw.ElapsedMilliseconds } catch {}
         try { Write-SysPilotLog "KI-Ping: $($p.Name)/$model $(if($isOk){'OK'}else{'FAIL'}) ($([int]$sw.ElapsedMilliseconds)ms)" } catch {}
     }
-    return @{ Tested=$Providers.Count; Ok=$ok; Failed=$fail; Skipped=$skip }
+    return @{ Tested=$i; Ok=$ok; Failed=$fail; Skipped=$skip; Offline=$false }
 }
 function Start-SysPilotAiPingSweep {
     <# Simulierter Chat-Test im Hintergrund (Start-Job). Prozess-Guard
@@ -13643,6 +13687,7 @@ Export-ModuleMember -Function `
     Get-SysPilotAiProviderHealth, Add-SysPilotAiProviderHealth, `
     Invoke-SysPilotAiProviderHealthSweep, Start-SysPilotAiHealthSweep, `
     Invoke-SysPilotAiProviderPingSweep, Start-SysPilotAiPingSweep, `
+    Test-SysPilotInternetConnectivity, `
     Show-SysPilotAiNewsItem, Show-SysPilotAiNewsDigest, Invoke-SysPilotAiIntelCurate, `
     Show-SysPilotAiNewsIntelMenu, Get-SysPilotAiIntelExtra, Save-SysPilotAiIntelExtra, `
     Get-SysPilotRssMobileClients, Show-SysPilotQrCode, Show-SysPilotRssClientSetup, `
