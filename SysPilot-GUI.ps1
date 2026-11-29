@@ -340,6 +340,8 @@ $xaml = @"
                       Background="#FF252538" Foreground="#FFEAEAF2" ToolTip="Modell des Providers (leer = automatisch)"/>
             <Button x:Name="BtnKiNew" Content="+ Neu" FontSize="10" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center"
                     ToolTip="Neuen Chat starten (Verlauf wird geleert)"/>
+            <Button x:Name="BtnKiPicker" Content="Route..." FontSize="10" Padding="8,2" Margin="6,0,0,0" VerticalAlignment="Center"
+                    ToolTip="Provider & Modell konfigurieren: Auto / Nur lokal / Exakt, Smart Budget, Suche + Content-Filter, lokale Einrichtung"/>
             <TextBlock x:Name="TxtKiRoute" FontSize="10" Foreground="#FF9CCC65" VerticalAlignment="Center" Margin="12,0,0,0"
                        ToolTip="Aktive Route: Auto = Cloud zuerst, lokal als Fallback. Kind = Cloud/Lokal/Free"/>
           </StackPanel>
@@ -424,7 +426,7 @@ $script:hogSort = 'RAM_MB'
 $script:hogTips = $null
 
 # === Schwebender KI-Assistent (Overlay) ===
-foreach ($n in 'KiOverlay','KiChatPanel','KiChatHeader','KiChatLog','KiChatScroll','KiChatInput','BtnKiSend','BtnKiClose','BtnKiFloat','ChkKiHints','ChkKiAnn','BtnKiProviders','BtnKiPerm','BtnKiExt','BtnKiMenu','CmbKiProvider','CmbKiModel','BtnKiNew','TxtKiRoute','BtnKiMic','BtnKiSpeak','BtnKiListen','ChkKiPlanSep','CmbKiPlanProvider','CmbKiPlanModel') {
+foreach ($n in 'KiOverlay','KiChatPanel','KiChatHeader','KiChatLog','KiChatScroll','KiChatInput','BtnKiSend','BtnKiClose','BtnKiFloat','ChkKiHints','ChkKiAnn','BtnKiProviders','BtnKiPerm','BtnKiExt','BtnKiMenu','CmbKiProvider','CmbKiModel','BtnKiNew','TxtKiRoute','BtnKiMic','BtnKiSpeak','BtnKiListen','ChkKiPlanSep','CmbKiPlanProvider','CmbKiPlanModel','BtnKiPicker') {
     $ctrl[$n] = $win.FindName($n)
 }
 $script:kiHistory = @()
@@ -875,6 +877,10 @@ $ctrl.SortRam.Add_MouseLeftButtonUp({ $script:hogSort='RAM_MB'; & $script:hogSor
 $ctrl.SortCpu.Add_MouseLeftButtonUp({ $script:hogSort='CPU_Pct'; & $script:hogSortPaint; $script:hogCpuPrev=@{} })
 $ctrl.SortName.Add_MouseLeftButtonUp({ $script:hogSort='Programm'; & $script:hogSortPaint; $script:hogCpuPrev=@{} })
 $ctrl.BtnKiProviders.Add_Click({ Show-SysPilotAiProvidersWindow -Owner $win })
+$ctrl.BtnKiPicker.Add_Click({
+    try { Show-SysPilotAiModelPicker -Owner $win } catch {}
+    try { Update-SysPilotKiProviderList } catch {}
+})
 $ctrl.BtnKiPerm.Add_Click({ try { Show-SysPilotHerbertPermissions -Owner $win | Out-Null } catch {} })
 $ctrl.BtnKiExt.Add_Click({ try { Show-SysPilotHerbertExtensions -Owner $win | Out-Null } catch {} })
 # Menue-Button im Chat-Panel: alle KI-Assistent-Funktionen als Popup.

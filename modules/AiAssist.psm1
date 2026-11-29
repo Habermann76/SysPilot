@@ -2950,6 +2950,7 @@ SYS-PILOT-ENTWICKLUNGSMETHODEN (bewaehrte Patterns, ab 0.9.5.3):
 - Lokale Modelle: nur wenn gewuenscht (ProviderMode 'local'), sonst Cloud zuerst. llama.cpp-Server waehlt Vulkan/CUDA/ROCm passend zur Hardware; uncensored/abliterated/Vision-Modelle werden empfohlen.
 - Free Web-APIs ohne Key: Wetter, Wikipedia, Wechselkurse, Geocoding, IP-Info, Buecher, Rezepte, Zitate - im Endpunkte-Menue unter [F].
 - RESSOURCEN-FRESSER-LERNEN: Die Fresser-Liste (Top Ressourcen-Fresser in der GUI, Menü 'hogs' in der Konsole) kennt Einträge aus config.json (Hogs.KnownHogs) plus Herbert-gelernte Einträge in %LOCALAPPDATA%\SysPilot\hogs-learned.json. Fehlt fuer einen laufenden Prozess eine Massnahme, kann Herbert per Invoke-SysPilotHogLearn einen Eintrag erstellen (KI-Vorschlag, gegen Action-Whitelist + Schema validiert, Fallback heuristisch). Wer fragt 'warum steht bei X keine Massnahme?', bietet das Herbert-Lernen an (GUI: Doppelklick auf Eintrag ohne Massnahme; Konsole: Fresser-Menü > 'Herbert: Massnahme lernen'). Läuft auch AUTOMATISCH im Hintergrund: GUI-Timer alle 30 Min + beim Öffnen des Konsolen-Fresser-Menüs (Start-SysPilotHogLearnSweep, Start-Job, max 3 unbekannte Fresser pro Lauf) - gelernte Einträge erscheinen von selbst in der Liste.
+- ROUTE & MODELL-PICKER (Show-SysPilotAiModelPicker): ADHS-gerechte 5-Bloecke-Wahl - 1) Route: Auto (Smart-Kette Cloud->lokal) / Nur lokal (ProviderMode 'local') / Festlegen (exakt); 2) Smart Budget (smart/sparsam/qualitaet/aus); 3) Exakt: Provider + Modell mit Suche + Content-Filter (brav/unzensiert/abliterated/heretic), Pin = PreferredProvider + ProviderModel + LastSelection, optional STRIKT (StrictProvider = nur dieser Provider, kein Fallback - Invoke-SysPilotAiChat filtert die Kette); 4) Lokal: Hardware-Profil (RAM/VRAM/GPU), empfohlene GGUFs (Get-SysPilotLlamaModelSuggestions), llama.cpp-Server-Start (Port 8390), Ollama-Pull, HF-Suche; 5) Cloud: Key-Setup, Provider-Katalog, Health. Aufruf: Provider-Menue > [R], Provider-Fenster > 'Route/Modell', Chat-Panel > 'Route...'. Wer fragt 'welcher Provider/modell ist richtig?', erklaert die 5 Bloecke und verweist auf den Picker.
 - DESIGN-PRINZIP: SysPilot setzt auf selbsttaetige intelligente Automatik - vorhersehbare risikoarme Schritte laufen von selbst (Update-Manager aktualisiert Programme + SysPilot mit einem Klick und startet neu, Auto-Fixes, Cache statt Wiederholung). Nur riskante Aktionen (Loeschen, Registry, Dienste) fragen nach. Wer fragt 'muss ich das selbst machen?', bekommt die automatisierte Variante gezeigt.
 - KI-CHAT-TEMPO (Latenz-Auto + Health-Sweep): Herbert lernt Antwortzeiten pro Provider (ai-latency.json) - schnelle Provider werden in der Auto-Kette bevorzugt (kosten-gewichtet), bekannte langsame (>15s/>30s) bekommen kuerzere Timeouts (60s/40s), '/models'-Fehler werden 3min gecacht. Zusaetzlich testet ein Hintergrund-Sweep (beim GUI-Start + alle 30 Min, Konsolen-Chat Start + 30 Min, Provider-Menue > [H]) ALLE aktiven Provider per /models und schreibt ai-health.json - im letzten 6h-Test kranke Provider wandern ans Ende der Auto-Kette. Der PING-SWEEP (GUI alle 60 Min, Chat zufaellig) schickt zusaetzlich eine Mini-Chat-Anfrage ('ping', 5 Token) pro Free/Guenstig-Provider und misst ECHTE Chat-Latenz - ai-latency.json lernt so auch ohne User-Chats. Live sichtbar: 'Denke nach ...' zeigt den letzten 4 Ereignissen-Trail (Provider/Modell, Timeout, Rate-Limit-Modellwechsel, FAIL mit Dauer+Grund, uebersprungene) + 'Antwort via Provider/Modell (x,xs)'. Provider-Ueberblick zeigt 'Gemessene Antwortzeiten'.
 '@
@@ -2988,6 +2989,18 @@ function Invoke-SysPilotAiChat {
         # Brauchbare-Liste: Provider-Modus (auto=cloud->lokal->free,
         # local=strict, cloud=strict) + Preferred-Pin an erster Stelle.
         $providers = @(Get-SysPilotAiUsableProviders)
+        # Exakt-Route: StrictProvider = NUR dieser Provider, kein Fallback
+        $strict = Get-SysPilotAiStrictProvider
+        if ($strict) {
+            $sp = @($providers | Where-Object { $_.Name -eq $strict })
+            if ($sp.Count -eq 0) {
+                # Strikter Provider gerade nicht in der Brauchbar-Liste
+                # (tot/down) - trotzdem nur er erlauben, damit der Fehler
+                # sichtbar wird statt still auf einen anderen zu springen.
+                $sp = @((Get-SysPilotAiProviders | Where-Object { $_.Enabled -and $_.Name -eq $strict }))
+            }
+            if ($sp.Count -gt 0) { $providers = $sp }
+        }
     }
     # Plan-Rolle: konfigurierte Plan-Auswahl (guenstiges/schnelles
     # Modell fuer Routine-Aufgaben) an erste Stelle pinnen - Fallback
@@ -3226,6 +3239,7 @@ function Show-SysPilotAiProviderMenu {
         if ($items.Count -eq 0) { $items += @{ Label='(keine Provider erreichbar/konfiguriert)'; Color='DarkGray'; Tag=$null } }
         $items += @{ Label='[+] Provider hinzufuegen (eigener Endpoint + Key)'; Color='Cyan'; Tag='add' }
         $items += @{ Label='[?] Kostenlose Anbieter-Vorschlaege'; Color='Yellow'; Tag='suggest' }
+        $items += @{ Label='[R] Route & Modell (Auto / Nur lokal / Exakt + Budget + Filter)'; Color='Cyan'; Tag='picker' }
         $items += @{ Label='[S] Anbieter-Ueberblick (Kosten + unzensierte Modelle sortiert)'; Color='Green'; Tag='overview' }
         $newsHint = if (Test-SysPilotAutoFixDue -Name 'ainews' -Hours 120) { ' *' } else { '' }
         $items += @{ Label="[N] KI-News & Intel-Kurare (Herbert aktualisiert Anbieter-Daten)$newsHint"; Color='Magenta'; Tag='newsintel' }
@@ -3258,6 +3272,7 @@ function Show-SysPilotAiProviderMenu {
             Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
             continue
         }
+        if ($sel -eq 'picker') { Show-SysPilotAiModelPicker; continue }
         if ($sel -eq 'usable') { Show-SysPilotAiUsableProvidersReport; continue }
         if ($sel -eq 'health') {
             $health = Get-SysPilotAiProviderHealth
@@ -3764,6 +3779,20 @@ function Set-SysPilotAiPreferredProvider {
     param([string]$Name = '')
     $cfg = Read-SysPilotAiAssistConfig
     $cfg | Add-Member -NotePropertyName PreferredProvider -NotePropertyValue $Name -Force
+    Write-SysPilotAiAssistConfig $cfg
+}
+
+function Get-SysPilotAiStrictProvider {
+    <# 'Exakt'-Route: wenn gesetzt, wird NUR dieser Provider benutzt
+       (kein Fallback). '' = normale Auto-Kette. #>
+    $cfg = Read-SysPilotAiAssistConfig
+    if ($cfg.PSObject.Properties['StrictProvider']) { return [string]$cfg.StrictProvider }
+    return ''
+}
+function Set-SysPilotAiStrictProvider {
+    param([string]$Name = '')
+    $cfg = Read-SysPilotAiAssistConfig
+    $cfg | Add-Member -NotePropertyName StrictProvider -NotePropertyValue $Name -Force
     Write-SysPilotAiAssistConfig $cfg
 }
 
@@ -7416,6 +7445,361 @@ function Show-SysPilotAiSuggestionsWindow {
     $swin.ShowDialog() | Out-Null
 }
 
+function Show-SysPilotAiModelPicker {
+    param($Owner)
+    Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase -ErrorAction SilentlyContinue
+    <# ADHS-gerechter Provider/Modell-Picker: eine Entscheidung pro
+       Block, von oben nach unten. Route (Auto/Lokal/exakt) -> Smart
+       Budget -> exakte Modellwahl mit Suche + Content-Filter ->
+       lokale Einrichtung (Hardware-Empfehlung, Server-Start) ->
+       Cloud-Einrichtung (Key, Katalog). Alles wird sofort persistiert. #>
+    $pxaml = @"
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="SysPilot - Herbert: Provider & Modell" Width="760" Height="700"
+        WindowStartupLocation="CenterOwner" ResizeMode="CanResizeWithGrip"
+        Background="#FF1E1E2E" Foreground="#FFE0E0E0">
+  <Window.Resources>
+    <Style TargetType="Button"><Setter Property="Background" Value="#FF2D2D44"/><Setter Property="Foreground" Value="#FFE0E0E0"/><Setter Property="BorderBrush" Value="#FF4A4A6A"/><Setter Property="Padding" Value="12,6"/><Setter Property="Margin" Value="3"/><Setter Property="Cursor" Value="Hand"/></Style>
+    <Style TargetType="RadioButton"><Setter Property="Foreground" Value="#FFE0E0E0"/><Setter Property="FontSize" Value="14"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="Margin" Value="0,4"/><Setter Property="Cursor" Value="Hand"/></Style>
+    <Style TargetType="ListBoxItem"><Setter Property="Padding" Value="6,3"/><Setter Property="Foreground" Value="#FFEAEAF2"/><Setter Property="FontSize" Value="12"/><Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#FF34344E"/></Trigger><Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#CCE4EAF2"/><Setter Property="Foreground" Value="#FF1E1E2E"/></Trigger></Style.Triggers></Style>
+    <Style TargetType="TextBlock"><Setter Property="Foreground" Value="#FFE0E0E0"/></Style>
+    <Style TargetType="TextBox"><Setter Property="Background" Value="#FF252538"/><Setter Property="Foreground" Value="#FFE0E0E0"/><Setter Property="BorderBrush" Value="#FF4A4A6A"/><Setter Property="Padding" Value="6,4"/></Style>
+    <Style TargetType="ComboBox"><Setter Property="Background" Value="#FF252538"/><Setter Property="Foreground" Value="#FFE0E0E0"/><Setter Property="Padding" Value="6,4"/></Style>
+  </Window.Resources>
+  <DockPanel Margin="14">
+    <TextBlock DockPanel.Dock="Top" Text="Herbert: Provider &amp; Modell" FontSize="18" FontWeight="Bold" Foreground="#FF4FC3F7" Margin="0,0,0,10"/>
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,10,0,0">
+      <Button x:Name="BtnClose" Content="Fertig" HorizontalAlignment="Right"/>
+    </StackPanel>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel>
+
+        <!-- 1 ROUTE -->
+        <Border Background="#FF252538" CornerRadius="6" Padding="12" Margin="0,0,0,10">
+          <StackPanel>
+            <TextBlock Text="1 · ROUTE - wer antwortet?" FontSize="13" FontWeight="Bold" Foreground="#FF81C784" Margin="0,0,0,4"/>
+            <RadioButton x:Name="RbAuto" GroupName="Route" Content="Auto (empfohlen) - Smart-Kette: Cloud zuerst, lokal als Fallback"/>
+            <RadioButton x:Name="RbLokal" GroupName="Route" Content="Nur lokal - keine Cloud, alles auf diesem PC"/>
+            <RadioButton x:Name="RbFest" GroupName="Route" Content="Festlegen - genau dieser Provider + Modell (siehe Block 3)"/>
+          </StackPanel>
+        </Border>
+
+        <!-- 2 BUDGET -->
+        <Border Background="#FF252538" CornerRadius="6" Padding="12" Margin="0,0,0,10">
+          <StackPanel>
+            <TextBlock Text="2 · SMART BUDGET - wie viel darf es kosten?" FontSize="13" FontWeight="Bold" Foreground="#FF81C784" Margin="0,0,0,4"/>
+            <ComboBox x:Name="CmbBudget" Width="420" HorizontalAlignment="Left"/>
+            <TextBlock x:Name="TxtBudgetInfo" FontSize="11" Foreground="#FF9E9E9E" TextWrapping="Wrap" Margin="0,6,0,0"/>
+          </StackPanel>
+        </Border>
+
+        <!-- 3 EXAKT -->
+        <Border x:Name="PnlExact" Background="#FF252538" CornerRadius="6" Padding="12" Margin="0,0,0,10" IsEnabled="False" Opacity="0.55">
+          <StackPanel>
+            <TextBlock Text="3 · EXAKT - Provider &amp; Modell festlegen" FontSize="13" FontWeight="Bold" Foreground="#FF81C784" Margin="0,0,0,4"/>
+            <TextBlock Text="Provider:" FontSize="11" Foreground="#FF9E9E9E"/>
+            <ListBox x:Name="LstProviders" Height="100" Margin="0,2,0,8"/>
+            <TextBlock Text="Modell (Suche + Filter):" FontSize="11" Foreground="#FF9E9E9E"/>
+            <StackPanel Orientation="Horizontal" Margin="0,2,0,4">
+              <TextBox x:Name="TxtSearch" Width="200" ToolTip="Suchbegriff im Modellnamen"/>
+              <ComboBox x:Name="CmbFilter" Width="170" Margin="8,0,0,0" ToolTip="Inhaltsfilter der Modelle"/>
+            </StackPanel>
+            <ListBox x:Name="LstModels" Height="150" Margin="0,0,0,8"/>
+            <StackPanel Orientation="Horizontal">
+              <CheckBox x:Name="ChkStrict" Content="Nur dieser Provider - kein Fallback" Foreground="#FFE0E0E0" VerticalAlignment="Center" Margin="0,0,10,0"/>
+              <Button x:Name="BtnPin" Content="Pin setzen" ToolTip="Provider + Modell als exakte Route speichern"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- 4 LOKAL -->
+        <Border Background="#FF252538" CornerRadius="6" Padding="12" Margin="0,0,0,10">
+          <StackPanel>
+            <TextBlock Text="4 · LOKAL einrichten - Hardware &amp; empfohlene Modelle" FontSize="13" FontWeight="Bold" Foreground="#FF81C784" Margin="0,0,0,4"/>
+            <TextBlock x:Name="TxtHw" FontSize="11" Foreground="#FFB0B0C0" TextWrapping="Wrap" Margin="0,0,0,6"/>
+            <ListBox x:Name="LstLocalModels" Height="110" Margin="0,0,0,6" ToolTip="Empfehlungen passend zur Hardware (uncensored/abliterated/heretic wo moeglich)"/>
+            <StackPanel Orientation="Horizontal">
+              <Button x:Name="BtnHfSearch" Content="HF-Suche oeffnen" ToolTip="Oeffnet die HF-Modellsuche zum Suchbegriff"/>
+              <Button x:Name="BtnLlamaStart" Content="llama.cpp-Server starten" ToolTip="Startet llama-server mit passendem GGUF (Port 8390)"/>
+              <Button x:Name="BtnOllamaPull" Content="Ollama-Modell holen" ToolTip="Fragt nach Tag (z.B. qwen3:8b) und startet ollama pull"/>
+              <Button x:Name="BtnServerStatus" Content="Server-Status"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- 5 CLOUD -->
+        <Border Background="#FF252538" CornerRadius="6" Padding="12" Margin="0,0,0,6">
+          <StackPanel>
+            <TextBlock Text="5 · CLOUD einrichten" FontSize="13" FontWeight="Bold" Foreground="#FF81C784" Margin="0,0,0,4"/>
+            <StackPanel Orientation="Horizontal">
+              <Button x:Name="BtnKeySetup" Content="API-Key eintragen" ToolTip="Gefuehrtes Key-Setup (Groq, Gemini, OpenRouter, ...)"/>
+              <Button x:Name="BtnCatalog" Content="Provider-Katalog" ToolTip="Kostenlose Anbieter + Signup-Links"/>
+              <Button x:Name="BtnHealth" Content="Provider-Health" ToolTip="Status der Provider anzeigen"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <TextBlock x:Name="TxtStatus" FontSize="11" Foreground="#FF9E9E9E" TextWrapping="Wrap" Margin="0,8,0,0"/>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</Window>
+"@
+    $mwin = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader ([xml]$pxaml)))
+    if (Test-SysPilotWindowAlreadyOpen -Key 'syspilot-ai-modelpicker' -Win $mwin) { return }
+    if ($Owner) { $mwin.Owner = $Owner } else { $mwin.WindowStartupLocation = 'CenterScreen' }
+    $mc = @{}
+    foreach ($n in 'RbAuto','RbLokal','RbFest','CmbBudget','TxtBudgetInfo','PnlExact','LstProviders','TxtSearch','CmbFilter','LstModels','ChkStrict','BtnPin','TxtHw','LstLocalModels','BtnHfSearch','BtnLlamaStart','BtnOllamaPull','BtnServerStatus','BtnKeySetup','BtnCatalog','BtnHealth','TxtStatus','BtnClose') {
+        $mc[$n] = $mwin.FindName($n)
+    }
+
+    $setStatus = { param($t,$col) $mc.TxtStatus.Text=$t; $mc.TxtStatus.Foreground=[Windows.Media.BrushConverter]::new().ConvertFrom($col) }
+
+    # ---------- ROUTE ----------
+    $applyRoute = {
+        param([string]$mode)
+        try {
+            if ($mode -eq 'local') { Set-SysPilotAiProviderMode -Mode 'local' }
+            elseif ($mode -eq 'fest') { Set-SysPilotAiProviderMode -Mode 'auto' }  # Pin entscheidet
+            else { Set-SysPilotAiProviderMode -Mode 'auto' }
+            $mc.PnlExact.IsEnabled = ($mode -eq 'fest')
+            $mc.PnlExact.Opacity = $(if ($mode -eq 'fest') { 1.0 } else { 0.55 })
+            & $refreshStatus
+        } catch { & $setStatus "Route-Fehler: $($_.Exception.Message)" '#FFFF8A80' }
+    }
+
+    # ---------- BUDGET ----------
+    $budgetDefs = @(
+        @{ V='smart';     L='Smart (empfohlen) - Free zuerst, Budget-Deckel fuer Bezahltes' }
+        @{ V='sparsam';   L='Sparsam - nur kostenlose/lokale Provider' }
+        @{ V='qualitaet'; L='Qualitaet - Budget-Checks aus, beste Modelle zuerst' }
+        @{ V='aus';       L='Aus - reine Kosten-Sortierung, keine Limits' }
+    )
+    foreach ($b in $budgetDefs) { [void]$mc.CmbBudget.Items.Add([pscustomobject]@{ V=$b.V; L=$b.L }) }
+    $mc.CmbBudget.DisplayMemberPath = 'L'
+    $curBudget = Get-SysPilotAiBudgetMode
+    $mc.CmbBudget.SelectedItem = @($mc.CmbBudget.Items | Where-Object { $_.V -eq $curBudget } | Select-Object -First 1)
+    if (-not $mc.CmbBudget.SelectedItem) { $mc.CmbBudget.SelectedIndex = 0 }
+    $budgetInfo = @{ smart='Smart: Free-Provider zuerst; Bezahltes nur bis zum Monats-Token-Budget (Einstellung unter Provider > Budget).';
+                     sparsam='Sparsam: teuer/abo/mittel Provider sind aus der Auto-Kette - nur per Pin erreichbar.';
+                     qualitaet='Qualitaet: keine Budget-Checks - beste verfuegbare Modelle zuerst.';
+                     aus='Aus: urspruengliche Sortierung, keine Automatik.' }
+    $mc.TxtBudgetInfo.Text = $budgetInfo[$curBudget]
+    $mc.CmbBudget.Add_SelectionChanged({
+        $sel = $mc.CmbBudget.SelectedItem
+        if (-not $sel) { return }
+        try {
+            Set-SysPilotAiBudgetMode -Mode $sel.V
+            $mc.TxtBudgetInfo.Text = $budgetInfo[$sel.V]
+            & $refreshStatus
+        } catch {}
+    })
+
+    # ---------- EXAKT: Provider + Modelle ----------
+    $script:pkProviders = @()
+    $script:pkAllModels = @()
+    $loadProviders = {
+        $items = @(Get-SysPilotAiProviders | Where-Object { $_.Enabled })
+        $script:pkProviders = $items
+        $mc.LstProviders.Items.Clear()
+        foreach ($p in $items) {
+            $kt = switch ([string]$p.Kind) { 'local' { '[lokal]' } 'free' { '[free]' } default { '[cloud]' } }
+            $key = if ($p.ApiKey) { ' · Key' } else { '' }
+            [void]$mc.LstProviders.Items.Add("$kt $($p.Name)$key")
+        }
+        # Aktuelle Auswahl vormerken
+        $last = Get-SysPilotAiLastSelection
+        if ($last.Provider) {
+            $idx = 0
+            foreach ($p in $items) { if ($p.Name -eq $last.Provider) { $mc.LstProviders.SelectedIndex = $idx; break }; $idx++ }
+        } elseif ($mc.LstProviders.Items.Count -gt 0 -and $mc.LstProviders.SelectedIndex -lt 0) { $mc.LstProviders.SelectedIndex = 0 }
+    }
+    $filterDefs = @(
+        @{ V='alle';       L='Alle Modelle' }
+        @{ V='brav';       L='Brav / zensiert' }
+        @{ V='unzensiert'; L='Unzensiert' }
+        @{ V='abliterated';L='Abliterated' }
+        @{ V='heretic';    L='Heretic' }
+    )
+    foreach ($f in $filterDefs) { [void]$mc.CmbFilter.Items.Add([pscustomobject]@{ V=$f.V; L=$f.L }) }
+    $mc.CmbFilter.DisplayMemberPath = 'L'
+    $mc.CmbFilter.SelectedIndex = 0
+
+    $applyModelFilter = {
+        $q = "$($mc.TxtSearch.Text)".Trim().ToLower()
+        $fv = if ($mc.CmbFilter.SelectedItem) { $mc.CmbFilter.SelectedItem.V } else { 'alle' }
+        $out = @([pscustomobject]@{ Id=''; Label='(auto - Herbert waehlt das passende Modell)' })
+        foreach ($m in $script:pkAllModels) {
+            if ($q -and $m.Id.ToLower() -notlike "*$q*") { continue }
+            if ($fv -eq 'brav' -and $m.Content -ne '') { continue }
+            elseif ($fv -ne 'alle' -and $fv -ne 'brav' -and $m.Content -ne $fv) { continue }
+            $ctxTxt = if ($m.Context -gt 0) { " [$([math]::Round($m.Context/1024))k ctx]" } else { '' }
+            $hintTxt = if ($m.Content) { " [$($m.Content)]" } else { '' }
+            $out += [pscustomobject]@{ Id=$m.Id; Content=$m.Content; Context=$m.Context; Label="$($m.Id)$hintTxt$ctxTxt" }
+        }
+        $mc.LstModels.ItemsSource = @($out | Select-Object -First 81)
+        $mc.LstModels.DisplayMemberPath = 'Label'
+    }
+    $mc.TxtSearch.Add_TextChanged({ & $applyModelFilter })
+    $mc.CmbFilter.Add_SelectionChanged({ & $applyModelFilter })
+
+    $script:pkMdlJob = $null
+    $mdlTimer = New-Object System.Windows.Threading.DispatcherTimer
+    $mdlTimer.Interval = [TimeSpan]::FromMilliseconds(400)
+    $mdlTimer.Add_Tick({
+        if (-not $script:pkMdlJob -or $script:pkMdlJob.State -ne 'Completed') { return }
+        $mdlTimer.Stop()
+        try {
+            $script:pkAllModels = @(Receive-Job $script:pkMdlJob -ErrorAction Stop)
+            & $applyModelFilter
+            & $setStatus "$($script:pkAllModels.Count) Modelle geladen (gefiltert: $($mc.CmbFilter.SelectedItem.L))" '#FF7FBF7F'
+        } catch { & $setStatus "Modelle nicht ladbar: $($_.Exception.Message)" '#FFFF8A80' }
+        Remove-Job $script:pkMdlJob -Force -ErrorAction SilentlyContinue
+        $script:pkMdlJob = $null
+    })
+    $loadModelsForProvider = {
+        param($prov)
+        if (-not $prov) { $script:pkAllModels = @(); & $applyModelFilter; return }
+        & $setStatus "Lade Modelle von $($prov.Name) ..." '#FF9E9E9E'
+        if ($script:pkMdlJob -and $script:pkMdlJob.State -eq 'Running') { Stop-Job $script:pkMdlJob -ErrorAction SilentlyContinue; Remove-Job $script:pkMdlJob -Force -ErrorAction SilentlyContinue }
+        $script:pkAllModels = @()
+        & $applyModelFilter
+        $modDir = $PSScriptRoot
+        $script:pkMdlJob = Start-Job -ScriptBlock {
+            param($dir, $provObj)
+            foreach ($m in 'Common.psm1','AiAssist.psm1') {
+                $mp = Join-Path $dir $m
+                if (Test-Path $mp) { try { Import-Module $mp -Force -WarningAction SilentlyContinue } catch {} }
+            }
+            @(Get-SysPilotAiRankedModels -Provider $provObj -Top 200 -TimeoutSec 15)
+        } -ArgumentList $modDir, $prov
+        $mdlTimer.Start()
+    }
+    $mc.LstProviders.Add_SelectionChanged({
+        $i = $mc.LstProviders.SelectedIndex
+        if ($i -lt 0 -or $i -ge $script:pkProviders.Count) { return }
+        & $loadModelsForProvider -prov $script:pkProviders[$i]
+    })
+
+    $mc.BtnPin.Add_Click({
+        $i = $mc.LstProviders.SelectedIndex
+        $mi = $mc.LstModels.SelectedItem
+        if ($i -lt 0 -or $i -ge $script:pkProviders.Count) { & $setStatus 'Kein Provider gewaehlt.' '#FFFFB74D'; return }
+        $prov = $script:pkProviders[$i]
+        $model = if ($mi -and $mi.Id) { $mi.Id } else { '' }   # '(auto)' = leer
+        try {
+            # Modell in die Provider-Config schreiben (wie Select-SysPilotAiProviderModel)
+            $cfg = Read-SysPilotAiAssistConfig
+            $found = $false
+            foreach ($cp in @($cfg.Providers)) {
+                if ($cp.Name -eq $prov.Name) {
+                    $found = $true
+                    if ($model) { $cp | Add-Member -NotePropertyName Model -NotePropertyValue $model -Force }
+                    else { if ($cp.PSObject.Properties['Model']) { $cp.Model='' } else { $cp | Add-Member -NotePropertyName Model -NotePropertyValue '' -Force } }
+                }
+            }
+            if (-not $found) {
+                $cfg.Providers = @($cfg.Providers) + @([pscustomobject]@{ Name=$prov.Name; BaseUrl=$prov.BaseUrl; Model=$model; Kind=$prov.Kind; Enabled=$true; ApiKeyCipher='' })
+            }
+            Write-SysPilotAiAssistConfig $cfg
+            Set-SysPilotAiPreferredProvider -Name $prov.Name
+            Set-SysPilotAiLastSelection -Provider $prov.Name -Model $model
+            if ($mc.ChkStrict.IsChecked) { Set-SysPilotAiStrictProvider -Name $prov.Name } else { Set-SysPilotAiStrictProvider -Name '' }
+            $strictTxt = if ($mc.ChkStrict.IsChecked) { ' (STRENG - kein Fallback)' } else { ' (Auto-Kette bleibt als Fallback)' }
+            & $setStatus "Gepinnt: $($prov.Name) / $(if($model){$model}else{'auto'})$strictTxt" '#FF7FBF7F'
+            & $refreshStatus
+        } catch { & $setStatus "Pin-Fehler: $($_.Exception.Message)" '#FFFF8A80' }
+    })
+
+    # ---------- LOKAL ----------
+    try {
+        $hw = Get-SysPilotLlamaHardwareProfile
+        $fit = Get-SysPilotHardwareModelFit
+        $mc.TxtHw.Text = "Hardware: RAM $($hw.RamGB) GB | VRAM $($hw.VramGB) GB | GPU: $(if($hw.Gpu){$hw.Gpu}else{'keine dedizierte'})`nEmpfehlung: $($fit.Label) ($($fit.Class)) - Quant $($fit.Quant)"
+    } catch { $mc.TxtHw.Text = 'Hardware-Erkennung nicht verfuegbar.' }
+    try {
+        $sugs = @(Get-SysPilotLlamaModelSuggestions)
+        $mc.LstLocalModels.ItemsSource = @($sugs | ForEach-Object { [pscustomobject]@{ Label="$($_.SizeGB) GB · $($_.Note)"; Search=$_.Search } })
+        $mc.LstLocalModels.DisplayMemberPath = 'Label'
+    } catch {}
+    $mc.BtnHfSearch.Add_Click({
+        $sel = $mc.LstLocalModels.SelectedItem
+        $term = if ($sel -and $sel.Search) { $sel.Search } else { 'GGUF abliterated' }
+        Start-Process "https://huggingface.co/models?search=$([uri]::EscapeDataString($term))"
+    })
+    $mc.BtnLlamaStart.Add_Click({
+        & $setStatus 'llama.cpp-Server startet (GGUF wird geladen - kann 1-2 Min dauern) ...' '#FF9E9E9E'
+        $st = Get-SysPilotLlamaServerStatus
+        if ($st.Running) { & $setStatus "Server laeuft bereits (PID $($st.Pid), Port $($st.Port))." '#FF7FBF7F'; return }
+        # Groesstes GGUF waehlen, das in ~80% des effektiven Speichers passt
+        $cands = @(Get-SysPilotLlamaGgufCandidates)
+        $mp = ''
+        if ($cands.Count -gt 0) {
+            $effGB = [math]::Max(8, [math]::Round($fit.EffGB * 0.8))
+            $fit1 = @($cands | Where-Object { $_.Length -le ($effGB * 1GB) } | Select-Object -First 1)
+            if (-not $fit1) { $fit1 = @($cands | Select-Object -Last 1) }
+            if ($fit1) { $mp = $fit1[0].FullName }
+        }
+        if (-not $mp) { & $setStatus 'Keine .gguf-Datei gefunden - zuerst ein Modell laden (HF-Suche/Ollama).' '#FFFFB74D'; return }
+        $ok = Start-SysPilotLlamaServer -ModelPath $mp
+        & $setStatus $(if ($ok) { "Server gestartet: $mp" } else { 'Server-Start fehlgeschlagen.' }) $(if ($ok) { '#FF7FBF7F' } else { '#FFFF8A80' })
+    })
+    $mc.BtnOllamaPull.Add_Click({
+        try {
+            Add-Type -AssemblyName Microsoft.VisualBasic
+            $tag = [Microsoft.VisualBasic.Interaction]::InputBox("Ollama-Modell-Tag (z.B. qwen3:8b, gemma3:12b, dolphin3:8b):", 'Ollama pull', 'qwen3:8b')
+            if (-not $tag) { return }
+            if (-not (Get-Command ollama -ErrorAction SilentlyContinue)) { & $setStatus 'Ollama nicht installiert - siehe Provider-Menue > llama.cpp oder KI-Tools.' '#FFFFB74D'; return }
+            & $setStatus "ollama pull $tag laeuft im Hintergrund ..." '#FF9E9E9E'
+            Start-Process ollama -ArgumentList 'pull', $tag -WindowStyle Hidden
+            & $setStatus "ollama pull $tag gestartet - Modell erscheint danach unter 'Ollama (lokal)'." '#FF7FBF7F'
+        } catch { & $setStatus "Ollama-Fehler: $($_.Exception.Message)" '#FFFF8A80' }
+    })
+    $mc.BtnServerStatus.Add_Click({
+        $st = Get-SysPilotLlamaServerStatus
+        $txt = if ($st.Running) { "llama.cpp-Server: laeuft (PID $($st.Pid), Port $($st.Port), Modell $($st.Model))" } else { 'llama.cpp-Server: nicht aktiv' }
+        $ol = Get-Command ollama -ErrorAction SilentlyContinue
+        $txt += $(if ($ol) { "`nOllama: installiert ($($ol.Source))" } else { "`nOllama: nicht installiert" })
+        [System.Windows.MessageBox]::Show($txt, 'Lokale Server', 'OK', 'Information') | Out-Null
+    })
+
+    # ---------- CLOUD ----------
+    $mc.BtnKeySetup.Add_Click({ try { Show-SysPilotAiQuickKeySetup } catch { & $setStatus "Key-Setup: $($_.Exception.Message)" '#FFFF8A80' }; & $loadProviders })
+    $mc.BtnCatalog.Add_Click({ try { Show-SysPilotAiSuggestionsWindow -Owner $mwin; & $loadProviders } catch {} })
+    $mc.BtnHealth.Add_Click({
+        $h = Get-SysPilotAiProviderHealth
+        if ($h.Count -eq 0) { & $setStatus 'Noch keine Health-Daten - Sweep laeuft beim GUI-Start/alle 30 Min automatisch.' '#FF9E9E9E'; return }
+        $okN = @($h.GetEnumerator() | Where-Object { $_.Value.Ok }).Count
+        $failN = $h.Count - $okN
+        & $setStatus "Health: $okN OK, $failN FAIL (ai-health.json, 6h Gueltigkeit)" $(if ($failN -gt 0) { '#FFFFB74D' } else { '#FF7FBF7F' })
+    })
+    $mc.BtnClose.Add_Click({ $mdlTimer.Stop(); $mwin.Close() })
+
+    # ---------- Status + Init ----------
+    $refreshStatus = {
+        $pm = Get-SysPilotAiProviderMode
+        $strict = Get-SysPilotAiStrictProvider
+        $last = Get-SysPilotAiLastSelection
+        $routeTxt = switch ($pm) { 'local' { 'Nur lokal' } 'cloud' { 'Nur Cloud' } default { 'Auto' } }
+        $pinTxt = if ($strict) { "STRENG: $strict" } elseif ($last.Provider) { "Pin: $($last.Provider) / $(if($last.Model){$last.Model}else{'auto'})" } else { 'kein Pin' }
+        & $setStatus "Route: $routeTxt | Budget: $(Get-SysPilotAiBudgetMode) | $pinTxt" '#FFB0B0C0'
+    }
+    $mc.RbAuto.Add_Checked({ & $applyRoute 'auto' })
+    $mc.RbLokal.Add_Checked({ & $applyRoute 'local' })
+    $mc.RbFest.Add_Checked({ & $applyRoute 'fest' })
+    # Initialen Zustand setzen (ohne Events doppelt zu feuern)
+    $pm0 = Get-SysPilotAiProviderMode
+    $strict0 = Get-SysPilotAiStrictProvider
+    $mc.RbAuto.IsChecked = ($pm0 -ne 'local' -and -not $strict0)
+    $mc.RbLokal.IsChecked = ($pm0 -eq 'local')
+    $mc.RbFest.IsChecked = ($strict0 -ne '')   # Fest = strikte Exact-Route
+    if ($strict0) { $mc.ChkStrict.IsChecked = $true }
+    & $loadProviders
+    & $refreshStatus
+    [void]$mwin.ShowDialog()
+}
+
 function Show-SysPilotAiProvidersWindow {
     param($Owner)
     Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase -ErrorAction SilentlyContinue
@@ -7437,6 +7821,7 @@ function Show-SysPilotAiProvidersWindow {
       <Button x:Name="BtnAdd" Content="+ Provider" ToolTip="Eigenen Endpoint + Key anlegen"/>
       <Button x:Name="BtnSuggest" Content="? Provider-Katalog" ToolTip="Katalog aus ca. 25 kuratierten Anbietern + deinen Key-Dateien (Get-API-Key-Links, 1-Klick-Import)"/>
       <Button x:Name="BtnModel" Content="Modelle" ToolTip="Modelle des Providers anzeigen und eines waehlen (z.B. Ollama)"/>
+      <Button x:Name="BtnRoute" Content="Route/Modell" ToolTip="Herbert-Picker: Auto/Lokal/exakte Route, Smart Budget, Suche + Content-Filter, lokale Einrichtung"/>
       <Button x:Name="BtnIo" Content="Import/Export" ToolTip="CSV/JSON exportieren, Key-Ordner + Router-Configs (OmniRoute, FreeLLMAPI) importieren"/>
       <Button x:Name="BtnClean" Content="Bereinigen" ToolTip="Alle Provider testen und unbrauchbare deaktivieren"/>
       <Button x:Name="BtnBackup" Content="Keys sichern" ToolTip="API-Keys als .txt nach Dokumente\api keys exportieren"/>
@@ -7478,7 +7863,7 @@ function Show-SysPilotAiProvidersWindow {
     if (Test-SysPilotWindowAlreadyOpen -Key 'syspilot-ai-providers' -Win $pwin) { return }
     if ($Owner) { $pwin.Owner = $Owner } else { $pwin.WindowStartupLocation = 'CenterScreen' }
     $pc = @{}
-    foreach ($n in 'ProviderList','DName','DKind','DUrl','DModel','DKey','DStatus','BtnAdd','BtnSuggest','BtnBackup','BtnRefresh','BtnClose','BtnTest','BtnEdit','BtnToggle','BtnDelete','StatusText','BtnModel','BtnIo','BtnClean') {
+    foreach ($n in 'ProviderList','DName','DKind','DUrl','DModel','DKey','DStatus','BtnAdd','BtnSuggest','BtnBackup','BtnRefresh','BtnClose','BtnTest','BtnEdit','BtnToggle','BtnDelete','StatusText','BtnModel','BtnIo','BtnClean','BtnRoute') {
         $pc[$n] = $pwin.FindName($n)
     }
     $script:aiProvItems = @()
@@ -7584,6 +7969,7 @@ function Show-SysPilotAiProvidersWindow {
         [void](Select-SysPilotAiProviderModel -Provider $p)
         & $loadProviders; & $showDetails
     })
+    $pc.BtnRoute.Add_Click({ Show-SysPilotAiModelPicker -Owner $Owner; & $loadProviders; & $showDetails })
     $pc.BtnIo.Add_Click({
         try { Show-SysPilotAiImportExportMenu } catch { & $setStatus "Import/Export: $($_.Exception.Message)" '#FFFF8A80' }
         & $loadProviders
@@ -13845,6 +14231,7 @@ Export-ModuleMember -Function `
     Get-SysPilotHerbertAnnouncementsEnabled, Set-SysPilotHerbertAnnouncementsEnabled, `
     Get-SysPilotAiUsableProviders, Get-SysPilotAiProviderMode, Set-SysPilotAiProviderMode, `
     Get-SysPilotAiPreferredProvider, Set-SysPilotAiPreferredProvider, `
+    Get-SysPilotAiStrictProvider, Set-SysPilotAiStrictProvider, Show-SysPilotAiModelPicker, `
     Show-SysPilotAiProvidersWindow, Show-SysPilotAiProviderEditDialog, Show-SysPilotAiSuggestionsWindow, Save-SysPilotAiProviderEntry, `
     Get-SysPilotHerbertAnnouncements, Get-SysPilotHerbertAnnouncement, `
     Show-SysPilotHerbertAssistant, Show-SysPilotHerbertManager, `
