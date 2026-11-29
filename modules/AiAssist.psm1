@@ -402,9 +402,21 @@ function Show-SysPilotAiProviderOverview {
         }
         Write-Host ''
     }
+    # --- Unzensierte/abliterated/heretic kurzuebersicht ---
+    $unc = @($rows | Where-Object { $_.Content -in @('unzensiert','abliterated','heretic') } | Sort-Object Content, Name)
+    if ($unc.Count -gt 0) {
+        Write-Host '  === UNZENSIERT / ABLITERATED / HERETIC ===' -ForegroundColor Green
+        Write-Host '  (Provider-Level - Modell-Details siehe Modellwahl [unzensiert]-Tags)' -ForegroundColor DarkGray
+        foreach ($r in $unc) {
+            Write-Host ("    {0,-32} [{1,-11}] {2}" -f $r.Name, $r.Content, $r.Note) -ForegroundColor DarkGray
+        }
+        $gem = @($rows | Where-Object { $_.Content -eq 'gemischt' }).Count
+        Write-Host "  + $gem Anbieter 'gemischt' (teils unzensierte Modelle im Katalog)`n" -ForegroundColor DarkYellow
+    }
     # Interaktive Auswahl: Provider anlegen
     $items = @()
-    foreach ($r in ($rows | Sort-Object Cost, Name)) {
+    $ordIdx = @{}; for ($i = 0; $i -lt $order.Count; $i++) { $ordIdx[$order[$i]] = $i }
+    foreach ($r in ($rows | Sort-Object @{ Expression = { $ordIdx[$_.Cost] } }, Name)) {
         $tag = "add:$($r.Name)"
         $items += @{ Label = ("{0} [{1}] {2}" -f $r.Name, $r.Cost, $r.Content); Color = 'White'; Tag = $tag }
     }
@@ -1270,6 +1282,21 @@ function Get-SysPilotAiUsageSummary {
     return "Monat ${month}: $($cur.requests) Requests, ${tk}k Tokens"
 }
 
+function Get-SysPilotModelContentHint {
+    <# Modell-Level Inhaltsfilter-Hinweis aus der Modell-ID (Keyword-
+       Heuristik - Modellnamen sind Konvention, keine Garantie):
+       heretic | abliterated | unzensiert | gemischt | '' (unbekannt).
+       Ergaenzt die Provider-Level-Intel (Cost/Content) um die
+       konkrete Modellwahl (dolphin, huihui-abliterated, hermes ...). #>
+    param([Parameter(Mandatory)][string]$ModelId)
+    $id = "$ModelId".ToLower()
+    if ($id -match 'heretic') { return 'heretic' }
+    if ($id -match 'abliterat|ablit') { return 'abliterated' }
+    if ($id -match 'uncensored|dolphin|evil|mytho|behemoth|goliath|rocinante|samantha|stheno|magnum|lumimaid|psyfighter|fimbulvetr|noromaid|sorcery|midnight|huihui|openhermes|wizardlm|synthia|athene|lustify|sao10k|euryale|dphn') { return 'unzensiert' }
+    if ($id -match 'hermes|nous') { return 'gemischt' }
+    return ''
+}
+
 function Get-SysPilotAiRankedModels {
     <# Bewertet die /models-Liste eines Providers und liefert die IDs
        sortiert nach Eignung - 'best selection' automatisiert:
@@ -1332,7 +1359,7 @@ function Get-SysPilotAiRankedModels {
         if ($m.Context -gt 0) { $score += [math]::Min(15, [math]::Round([math]::Log10($m.Context) * 3)) }
         # --- SysPilot-Spezial: lokales 'herbert'-Modell hat Vorrang ---
         if ($id -match '^(?i)herbert([: ]|$)') { $score += 50 }
-        [pscustomobject]@{ Id=$id; Score=$score; Context=[int64]$m.Context }
+        [pscustomobject]@{ Id=$id; Score=$score; Context=[int64]$m.Context; Content=(Get-SysPilotModelContentHint -ModelId $id) }
     }
     return @($ranked | Sort-Object Score -Descending | Select-Object -First $Top)
 }
@@ -1433,7 +1460,9 @@ function Select-SysPilotAiProviderModel {
     foreach ($m in @($ml.Models)) {
         $ctxTxt = if ($m.Context -gt 0) { "  [$([math]::Round($m.Context/1024))k ctx]" } else { '' }
         $cur = if ($Provider.Model -eq $m.Id) { '  <== aktuell' } else { '' }
-        $items += @{ Label="$($m.Id)$ctxTxt$cur"; Color='White'; Tag=$m.Id }
+        $hint = Get-SysPilotModelContentHint -ModelId $m.Id
+        $hintTxt = if ($hint) { "  [$hint]" } else { '' }
+        $items += @{ Label="$($m.Id)$ctxTxt$hintTxt$cur"; Color='White'; Tag=$m.Id }
     }
     if ($Provider.Model -and @($ml.Models | Where-Object { $_.Id -eq $Provider.Model }).Count -eq 0) {
         $items += @{ Label="$($Provider.Model)  <== aktuell (nicht in /models)"; Color='Yellow'; Tag=$Provider.Model }
@@ -13132,6 +13161,7 @@ Export-ModuleMember -Function `
     Show-SysPilotAiProviderMenu, Add-SysPilotAiProviderInteractive, `
     Show-SysPilotAiSuggestions, Get-SysPilotAiFreeTierSuggestions, Get-SysPilotAiProviderCatalog, `
     Get-SysPilotAiProviderIntel, Show-SysPilotAiProviderOverview, `
+    Get-SysPilotModelContentHint, `
     Get-SysPilotAiNewsSources, Get-SysPilotAiNewsDigest, Get-SysPilotAiYoutubeSearch, `
     Show-SysPilotAiNewsItem, Show-SysPilotAiNewsDigest, Invoke-SysPilotAiIntelCurate, `
     Show-SysPilotAiNewsIntelMenu, Get-SysPilotAiIntelExtra, Save-SysPilotAiIntelExtra, `
