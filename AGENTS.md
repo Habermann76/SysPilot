@@ -470,6 +470,26 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
   Datenverlust, leere Ergebnisse oder ungueltige Kategorien erzeugen.
   Modell-Level-Hinweise (unzensiert/abliterated/heretic) via
   `Get-SysPilotModelContentHint` — Keyword-Heuristik, keine Garantie.
+- **Erfolgreiche Methoden (verbindlich, ab 0.9.5.3)**:
+  (1) **Progressives Scan-Streaming**: `$ps.Output` auf dem
+  `[powershell]::Create()`-Runspace-Pfad puffert ALLE Objekte bis
+  `EndInvoke()` — ein Drain darueber ist wirkungslos. Drain IMMER
+  ueber `ConcurrentQueue` (Vorbild: Checkup-Scan, `Prog`-Marker
+  `Pruefe: <Name> (i/n)` vor jedem Schritt, GUI filtert per `Prog`).
+  (2) **Batch-KI-Klassifizierung** (Megastore-Muster, erfolgreich
+  6137 Apps in ~20 Min): Round-Robin ueber ALLE Provider — erster
+  Erfolg pro Batch gewinnt, dann rotiert weiter; Parser TOLERANT
+  (Markdown, `**`, Kategorie-Namen — nicht nur `n|token`); Abbruch
+  erst nach 3er-Fail-Streak, nie bei Einzel-Timeout; lokales Modell
+  nur wenn ProviderMode='local' (sonst Cloud zuerst, lokal nur
+  Fallback); groesste Modell-Pin ≤9B fuer lokale Batches; Ergebnis
+  in Cache (`appindex-aicat.json`) — Rebuilds fragen nur NEUE Namen.
+  (3) **Echtdaten vor KI**: `Get-SysPilotScoopManifestMap` liest echte
+  Beschreibungen aus scoop-Bucket-Manifests — 'Scoop (extras)'-
+  Placeholder sind fuer Heuristik+KI nutzlos.
+  (4) **Update-Scan**: Zeilen ohne `.Id` sind String-Muell — als
+  Rows filtern; `$_`-Scope in innerer Where-Object-Klausel auf die
+  aussere Variable verlieren (Id-Key vorher in Variable).
 - **GetNewClosure + `$script:` in Modulen = FALLE (0.9.5.0, verbindlich):**
   In **Modul-Context** sehen `.GetNewClosure()`-Scriptblöcke (WPF-Click-
   Handler, Timer-Ticks) die Modul-`$script:`-Variablen **nicht** — der

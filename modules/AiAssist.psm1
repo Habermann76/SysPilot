@@ -2469,6 +2469,14 @@ SECURITY-LAB (Kali WSL + unzensierte Modelle - NUR autorisiert/defensiv):
 - Kali in WSL: `wsl -d kali-linux`, Tools via `sudo apt install <tool>` (nmap, metasploit-framework, wireshark ...); GUI-Tools laufen ueber WSLg.
 '@
         @'
+SYS-PILOT-ENTWICKLUNGSMETHODEN (bewaehrte Patterns, ab 0.9.5.3):
+- Progressives Scannen: Ergebnisse kommen waehrend des Laufs live in die GUI. Technisch: Job-Output wird in eine ConcurrentQueue gedraengt ($ps.Output puffert auf dem Runspace-Pfad alles bis zum Ende); GUI bekommt 'Pruefe: X (i/n)'-Fortschrittsmarker.
+- Megastore-Kategorien: 6137 Apps sind vollstaendig einsortiert (0 'Sonstige'). Basis = Keyword-Heuristik + echte scoop-Manifest-Beschreibungen, KI (Herbert) nur fuer den Rest - Ergebnisse gecacht, Rebuilds fragen nur neue Apps. 'Herbert sortiert' im Megastore nutzt dieselbe Engine.
+- KI-Provider-Intel: Kostenklassen (lokal/kostenlos/freemium/guenstig/gemischt/mittel/teuer/abo) und Content-Flags (unzensiert/abliterated/heretic) pro Anbieter, kuratiert + KI-Overlay, Modell-Hinweise per Keyword-Erkennung. Plan/Act-Rollen: Act = Chat (Auto-Kette, Smart Budget), Plan = Routine-Aufgaben (News, Kuration, Debug) - eigenes guenstiges Modell einstellbar unter Provider > Budget-Modus.
+- Lokale Modelle: nur wenn gewuenscht (ProviderMode 'local'), sonst Cloud zuerst. llama.cpp-Server waehlt Vulkan/CUDA/ROCm passend zur Hardware; uncensored/abliterated/Vision-Modelle werden empfohlen.
+- Free Web-APIs ohne Key: Wetter, Wikipedia, Wechselkurse, Geocoding, IP-Info, Buecher, Rezepte, Zitate - im Endpunkte-Menue unter [F].
+'@
+        @'
 ALLGEMEIN (ADHS-gerechte Erklaerart):
 - Antworte in kurzen Schritten, nummeriert. Ein Schritt = eine Aktion. Nenne die naechste Aktion immer explizit.
 - Bei Unsicherheit: sag es klar, rate nicht. Keine erfundenen Links/Versionen/Preise - Preise als ca.-Wert kennzeichnen.
