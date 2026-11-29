@@ -2562,16 +2562,66 @@ $ctrl.BtnMenu.Add_Click({
     Start-Process powershell.exe -ArgumentList (ConvertTo-SysPilotArgString @('-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path $script:Root 'SysPilot.ps1')))
 })
 
-# Doppelklick auf Fresser -> Details + Aktion/Howto
+# Auswahl-Dialog: ein Fenster, klar beschriftete Buttons (ADHS-gerecht, keine Yes/No-Ketten)
+function Show-SysPilotChoiceDialog {
+    param(
+        [Parameter(Mandatory)][string]$Title,
+        [Parameter(Mandatory)][string]$Text,
+        [Parameter(Mandatory)][object[]]$Options,   # @{Label;Value}
+        $Owner = $null
+    )
+    $dlg = New-Object System.Windows.Window
+    $dlg.Title = $Title
+    $dlg.Width = 560
+    $dlg.SizeToContent = 'Height'
+    $dlg.WindowStartupLocation = if ($Owner) { 'CenterOwner' } else { 'CenterScreen' }
+    $dlg.Owner = $Owner
+    $dlg.Background = [Windows.Media.Brushes]::new([System.Windows.Media.Color]::FromRgb(30,30,46))
+    $dlg.ResizeMode = 'NoResize'
+    $dlg.Topmost = $true
+
+    $root = New-Object System.Windows.Controls.StackPanel
+    $root.Margin = '16'
+
+    $tb = New-Object System.Windows.Controls.TextBlock
+    $tb.Text = $Text
+    $tb.TextWrapping = 'Wrap'
+    $tb.Foreground = [Windows.Media.Brushes]::White
+    $tb.FontSize = 13
+    $tb.Margin = '0,0,0,14'
+    $root.Children.Add($tb) | Out-Null
+
+    $result = [ref]$null
+    foreach ($opt in $Options) {
+        $b = New-Object System.Windows.Controls.Button
+        $b.Content = $opt.Label
+        $b.Padding = '14,8'
+        $b.Margin = '0,0,0,8'
+        $b.HorizontalContentAlignment = 'Left'
+        $b.Background = [Windows.Media.Brushes]::new([System.Windows.Media.Color]::FromRgb(45,45,70))
+        $b.Foreground = [Windows.Media.Brushes]::White
+        $b.BorderThickness = '0'
+        $val = $opt.Value
+        $b.Add_Click({ $script:_choiceDlgResult = $val; $dlg.Close() }.GetNewClosure())
+        $root.Children.Add($b) | Out-Null
+    }
+
+    $script:_choiceDlgResult = $null
+    $dlg.Content = $root
+    $dlg.ShowDialog() | Out-Null
+    return $script:_choiceDlgResult
+}
+
+# Doppelklick auf Fresser -> ein Uebersichts-Dialog mit klaren Aktions-Buttons
 $ctrl.HogList.Add_MouseDoubleClick({
     $hog = $ctrl.HogList.SelectedItem
     if (-not $hog) { return }
     Show-SysPilotWindow
-    $msg = "$($hog.Programm)`n`nRAM: $($hog.RAM_MB) MB  |  CPU: $($hog.CPU_s)s  |  Instanzen: $($hog.Instanzen)`n"
-    if ($hog.Massnahme) { $msg += "`nMassnahme: $($hog.Massnahme)" }
-    if ($hog.HowTo) { $msg += "`n`nWie geht das?`n$($hog.HowTo)" }
-    if ($hog.Link) { $msg += "`n`nAnleitung: $($hog.Link)" }
+    $msg = "$($hog.Programm)`n`nRAM: $($hog.RAM_MB) MB  |  CPU: $($hog.CPU_s)s  |  Instanzen: $($hog.Instanzen)"
+    if ($hog.Massnahme) { $msg += "`n`nMassnahme: $($hog.Massnahme)" }
+    if ($hog.HowTo) { $msg += "`n`nWie: $($hog.HowTo)" }
 
+    $opts = @()
     if ($hog.Action) {
         $actionText = switch ($hog.Action) {
             'DisableStartup' { 'Autostart deaktivieren' }
@@ -2580,15 +2630,19 @@ $ctrl.HogList.Add_MouseDoubleClick({
             'WslShutdown'    { 'WSL/Docker herunterfahren' }
             default { $hog.Action }
         }
-        $msg += "`n`nSoll SysPilot das jetzt fuer dich tun? ($actionText)"
-        $ans = [System.Windows.MessageBox]::Show($msg, $hog.Programm, 'YesNo', 'Question')
-        if ($ans -eq 'Yes') {
+        $opts += @{ Label = "[>] $actionText"; Value = 'ACTION' }
+    }
+    $opts += @{ Label = '[H] Herbert lernt Massnahme (KI erstellt/aktualisiert Eintrag)'; Value = 'LEARN' }
+    if ($hog.Link) { $opts += @{ Label = '[L] Anleitung im Browser oeffnen'; Value = 'LINK' } }
+    $opts += @{ Label = '[X] Schliessen'; Value = 'CLOSE' }
+
+    $choice = Show-SysPilotChoiceDialog -Title "Fresser: $($hog.Programm)" -Text $msg -Options $opts -Owner $win
+    switch ($choice) {
+        'ACTION' {
             Invoke-SysPilotHogAction -Hog $hog
             Update-SysPilotGui
         }
-    } else {
-        $ans = [System.Windows.MessageBox]::Show($msg + "`n`nHerbert soll eine Massnahme fuer dieses Programm lernen? (KI analysiert den Prozess und erstellt einen Eintrag)", $hog.Programm, 'YesNoCancel', 'Question')
-        if ($ans -eq 'Yes') {
+        'LEARN' {
             $ctrl.HogTip.Text = "Herbert lernt Massnahme fuer $($hog.Programm) ..."
             $win.Cursor = [System.Windows.Input.Cursors]::Wait
             try {
@@ -2600,10 +2654,8 @@ $ctrl.HogList.Add_MouseDoubleClick({
                 $win.Cursor = [System.Windows.Input.Cursors]::Arrow
             }
             Update-SysPilotGui
-        } elseif ($hog.Link) {
-            $ans2 = [System.Windows.MessageBox]::Show("Anleitung im Browser oeffnen?", $hog.Programm, 'YesNo', 'Question')
-            if ($ans2 -eq 'Yes') { Start-Process $hog.Link }
         }
+        'LINK' { if ($hog.Link) { Start-Process $hog.Link } }
     }
 })
 
