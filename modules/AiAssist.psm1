@@ -1437,6 +1437,65 @@ function Start-SysPilotAiHealthSweep {
     } catch { return $false }
 }
 
+function Invoke-SysPilotAiProviderPingSweep {
+    <# SIMULIERTER CHAT-TEST: sendet pro Provider eine Mini-Anfrage
+       ('ping', max_tokens 5) und misst die ECHTE Chat-Latenz -
+       unabhaengig davon, ob der User gerade chattet. Ergebnis fliesst
+       in ai-latency.json (Sortierung + adaptive Timeouts) und
+       ai-health.json (Erreichbarkeit). Nur kostenlose/guenstige
+       Provider - 'teuer'/'abo' werden nicht geo-pingt (Kosten). #>
+    param([int]$TimeoutSec = 25, [object[]]$Providers = @())
+    if ($Providers.Count -eq 0) {
+        $Providers = @(Get-SysPilotAiProviders | Where-Object { $_.Enabled -and $_.Cost -notin @('teuer','abo') })
+    }
+    $ok = 0; $fail = 0; $skip = 0
+    foreach ($p in $Providers) {
+        # Modell: Cache zuerst, sonst kurz live aufloesen
+        $model = ''
+        try {
+            $ml = Get-SysPilotAiProviderModels -Provider $p -TimeoutSec 8 -CacheOnly
+            if (-not $ml.Ok -or $ml.Models.Count -eq 0) {
+                $ml = Get-SysPilotAiProviderModels -Provider $p -TimeoutSec 8
+            }
+            if ($ml.Ok -and $ml.Models.Count -gt 0) {
+                $model = [string](@($ml.Models | Select-Object -First 1))[0].Id
+            } elseif ($p.Model) { $model = [string]$p.Model }
+        } catch {}
+        if (-not $model) { $skip++; try { Add-SysPilotAiProviderHealth -Provider $p -Ok $false -ElapsedMs 0 } catch {}; continue }
+        $sw = [Diagnostics.Stopwatch]::StartNew()
+        $isOk = $false
+        try {
+            $body = @{ model=$model; messages=@(@{role='user';content='ping'}); max_tokens=5; temperature=0 } | ConvertTo-Json -Depth 6
+            $headers = @{ 'Content-Type'='application/json' }
+            if ($p.ApiKey) { $headers['Authorization'] = "Bearer $($p.ApiKey)" }
+            $resp = Invoke-RestMethod -Uri ($p.BaseUrl.TrimEnd('/') + '/chat/completions') -Method Post `
+                    -Headers $headers -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec $TimeoutSec -ErrorAction Stop
+            if ($resp.choices -and @($resp.choices).Count -gt 0) { $isOk = $true }
+        } catch {}
+        $sw.Stop()
+        if ($isOk) { $ok++ } else { $fail++ }
+        try { Add-SysPilotAiLatency -Provider $p -ElapsedMs $sw.ElapsedMilliseconds } catch {}
+        try { Add-SysPilotAiProviderHealth -Provider $p -Ok $isOk -ElapsedMs $sw.ElapsedMilliseconds } catch {}
+        try { Write-SysPilotLog "KI-Ping: $($p.Name)/$model $(if($isOk){'OK'}else{'FAIL'}) ($([int]$sw.ElapsedMilliseconds)ms)" } catch {}
+    }
+    return @{ Tested=$Providers.Count; Ok=$ok; Failed=$fail; Skipped=$skip }
+}
+function Start-SysPilotAiPingSweep {
+    <# Simulierter Chat-Test im Hintergrund (Start-Job). Prozess-Guard
+       verhindert ueberlappende Laeufe. #>
+    if ($script:_aiPingJob -and $script:_aiPingJob.State -in @('Running','NotStarted')) { return $false }
+    $mod = Join-Path $PSScriptRoot 'AiAssist.psm1'
+    if (-not (Test-Path $mod)) { $mod = Join-Path $env:LOCALAPPDATA 'SysPilot\modules\AiAssist.psm1' }
+    try {
+        $script:_aiPingJob = Start-Job -ScriptBlock {
+            param($m)
+            try { Import-Module $m -Force -WarningAction SilentlyContinue } catch {}
+            Invoke-SysPilotAiProviderPingSweep -TimeoutSec 25
+        } -ArgumentList $mod
+        return $true
+    } catch { return $false }
+}
+
 # --- Modell-Cooldowns (FreeLLMAPI-Prinzip: pro Modell gemerkte
 #     Rate-Limit-Sperre, statt Provider komplett zu blockieren) ---
 function Get-SysPilotAiModelCooldownFile {
@@ -2764,7 +2823,7 @@ SYS-PILOT-ENTWICKLUNGSMETHODEN (bewaehrte Patterns, ab 0.9.5.3):
 - Lokale Modelle: nur wenn gewuenscht (ProviderMode 'local'), sonst Cloud zuerst. llama.cpp-Server waehlt Vulkan/CUDA/ROCm passend zur Hardware; uncensored/abliterated/Vision-Modelle werden empfohlen.
 - Free Web-APIs ohne Key: Wetter, Wikipedia, Wechselkurse, Geocoding, IP-Info, Buecher, Rezepte, Zitate - im Endpunkte-Menue unter [F].
 - DESIGN-PRINZIP: SysPilot setzt auf selbsttaetige intelligente Automatik - vorhersehbare risikoarme Schritte laufen von selbst (Update-Manager aktualisiert Programme + SysPilot mit einem Klick und startet neu, Auto-Fixes, Cache statt Wiederholung). Nur riskante Aktionen (Loeschen, Registry, Dienste) fragen nach. Wer fragt 'muss ich das selbst machen?', bekommt die automatisierte Variante gezeigt.
-- KI-CHAT-TEMPO (Latenz-Auto + Health-Sweep): Herbert lernt Antwortzeiten pro Provider (ai-latency.json) - schnelle Provider werden in der Auto-Kette bevorzugt (kosten-gewichtet), bekannte langsame (>15s/>30s) bekommen kuerzere Timeouts (60s/40s), '/models'-Fehler werden 3min gecacht. Zusaetzlich testet ein Hintergrund-Sweep (beim GUI-Start + alle 30 Min, Provider-Menue > [H]) ALLE aktiven Provider per /models und schreibt ai-health.json - im letzten 6h-Test kranke Provider wandern ans Ende der Auto-Kette. Live sichtbar: 'Denke nach ...' zeigt den letzten 4 Ereignissen-Trail (Provider/Modell, Timeout, Rate-Limit-Modellwechsel, FAIL mit Dauer+Grund, uebersprungene) + 'Antwort via Provider/Modell (x,xs)'. Provider-Ueberblick zeigt 'Gemessene Antwortzeiten'.
+- KI-CHAT-TEMPO (Latenz-Auto + Health-Sweep): Herbert lernt Antwortzeiten pro Provider (ai-latency.json) - schnelle Provider werden in der Auto-Kette bevorzugt (kosten-gewichtet), bekannte langsame (>15s/>30s) bekommen kuerzere Timeouts (60s/40s), '/models'-Fehler werden 3min gecacht. Zusaetzlich testet ein Hintergrund-Sweep (beim GUI-Start + alle 30 Min, Konsolen-Chat Start + 30 Min, Provider-Menue > [H]) ALLE aktiven Provider per /models und schreibt ai-health.json - im letzten 6h-Test kranke Provider wandern ans Ende der Auto-Kette. Der PING-SWEEP (GUI alle 60 Min, Chat zufaellig) schickt zusaetzlich eine Mini-Chat-Anfrage ('ping', 5 Token) pro Free/Guenstig-Provider und misst ECHTE Chat-Latenz - ai-latency.json lernt so auch ohne User-Chats. Live sichtbar: 'Denke nach ...' zeigt den letzten 4 Ereignissen-Trail (Provider/Modell, Timeout, Rate-Limit-Modellwechsel, FAIL mit Dauer+Grund, uebersprungene) + 'Antwort via Provider/Modell (x,xs)'. Provider-Ueberblick zeigt 'Gemessene Antwortzeiten'.
 '@
         @'
 ALLGEMEIN (ADHS-gerechte Erklaerart):
@@ -3082,7 +3141,9 @@ function Show-SysPilotAiProviderMenu {
                 }
             }
             $started = Start-SysPilotAiHealthSweep
-            Write-Host "  Hintergrund-Test $(if($started){'gestartet (läuft im Hintergrund, blockiert nicht)'}else{'laeuft bereits'}) - kranke Provider wandern ans Ende der Auto-Kette." -ForegroundColor Cyan
+            $pinged = Start-SysPilotAiPingSweep
+            Write-Host "  Hintergrund-Tests: Health $(if($started -or $pinged){'gestartet'}else{'laufen bereits'}) - /models-Sweep + simulierter Chat-Ping (echte Latenz, nur Free/Guenstige)." -ForegroundColor Cyan
+            Write-Host "  Kranke Provider wandern ans Ende der Auto-Kette, Latenz landet in ai-latency.json." -ForegroundColor DarkGray
             Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
             continue
         }
@@ -3432,6 +3493,7 @@ function Show-SysPilotAiChat {
     # die Auto-Kette sortiert kranke Provider ans Ende.
     $script:_lastHealthSweep = Get-Date
     try { [void](Start-SysPilotAiHealthSweep) } catch {}
+    try { [void](Start-SysPilotAiPingSweep) } catch {}
     while ($true) {
         $q = Read-SysPilotChoice "Du$sysNote"
         if (-not $q) { continue }
@@ -3439,6 +3501,7 @@ function Show-SysPilotAiChat {
             if (((Get-Date) - $script:_lastHealthSweep).TotalMinutes -ge 30) {
                 $script:_lastHealthSweep = Get-Date
                 [void](Start-SysPilotAiHealthSweep)
+                if (((Get-Random -Max 2) -eq 0)) { [void](Start-SysPilotAiPingSweep) }
             }
         } catch {}
         if ($q -eq '/quit' -or $q -eq '/exit') { return }
@@ -13579,6 +13642,7 @@ Export-ModuleMember -Function `
     Get-SysPilotAiVideoTips, Show-SysPilotAiVideoTips, `
     Get-SysPilotAiProviderHealth, Add-SysPilotAiProviderHealth, `
     Invoke-SysPilotAiProviderHealthSweep, Start-SysPilotAiHealthSweep, `
+    Invoke-SysPilotAiProviderPingSweep, Start-SysPilotAiPingSweep, `
     Show-SysPilotAiNewsItem, Show-SysPilotAiNewsDigest, Invoke-SysPilotAiIntelCurate, `
     Show-SysPilotAiNewsIntelMenu, Get-SysPilotAiIntelExtra, Save-SysPilotAiIntelExtra, `
     Get-SysPilotRssMobileClients, Show-SysPilotQrCode, Show-SysPilotRssClientSetup, `

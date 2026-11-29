@@ -2891,9 +2891,17 @@ $healthTimer = $null
 try {
     if (Get-Command Start-SysPilotAiHealthSweep -ErrorAction SilentlyContinue) {
         [void](Start-SysPilotAiHealthSweep)
+        try { [void](Start-SysPilotAiPingSweep) } catch {}
         $healthTimer = New-Object System.Windows.Threading.DispatcherTimer
         $healthTimer.Interval = [TimeSpan]::FromMinutes(30)
-        $healthTimer.Add_Tick({ try { [void](Start-SysPilotAiHealthSweep) } catch {} })
+        $script:_healthTick = 0
+        $healthTimer.Add_Tick({
+            try { [void](Start-SysPilotAiHealthSweep) } catch {}
+            # Simulierter Chat-Ping (echte Latenz) alle 60 Min -
+            # naechster Tick ueberspringen
+            $script:_healthTick = [int]$script:_healthTick + 1
+            if ($script:_healthTick % 2 -eq 0) { try { [void](Start-SysPilotAiPingSweep) } catch {} }
+        })
         $healthTimer.Start()
     }
 } catch {}
