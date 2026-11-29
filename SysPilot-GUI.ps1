@@ -431,6 +431,7 @@ $script:kiLogFile = $null
 $script:kiWatchTick = 0
 $script:kiPendingErrors = 0
 $script:kiThinkMsg = $null
+$script:kiTryQ = $null
 $script:kiImages = @()
 $script:kiMdlJob = $null
 $script:kiPendingModel = $null
@@ -584,8 +585,9 @@ function Send-SysPilotKiMessage {
         $modMcp = Join-Path $script:Root 'modules\McpClient.psm1'
         $useMcp = $false
         try { $useMcp = (@(Get-SysPilotMcpServers | Where-Object { $_.Enabled }).Count -gt 0) } catch {}
+        $script:kiTryQ = New-Object System.Collections.Concurrent.ConcurrentQueue[string]
         [void]$script:kiPs.AddScript({
-            param($mc,$ma,$mm,$prompt,$sys,$hist,$useMcp,$provName,$modelSel,$imgs)
+            param($mc,$ma,$mm,$prompt,$sys,$hist,$useMcp,$provName,$modelSel,$imgs,$progQ)
             Import-Module $mc -Force -Global -WarningAction SilentlyContinue
             Import-Module $ma -Force -Global -WarningAction SilentlyContinue
             if ($mm) { Import-Module $mm -Force -Global -WarningAction SilentlyContinue }
@@ -593,8 +595,9 @@ function Send-SysPilotKiMessage {
             if ($useMcp -and (Get-Command Get-SysPilotMcpChatToolDefs -ErrorAction SilentlyContinue)) {
                 try { $defs = @(Get-SysPilotMcpChatToolDefs) } catch { $defs = @() }
             }
-            Invoke-SysPilotAiChat -Prompt $prompt -System $sys -History $hist -McpToolDefs $defs -TimeoutSec 100 -ProviderName $provName -Model $modelSel -Images $imgs
-        }).AddArgument($modCommon).AddArgument($modAi).AddArgument($modMcp).AddArgument($q).AddArgument($sys).AddArgument($hist).AddArgument($useMcp).AddArgument($provName).AddArgument($modelSel).AddArgument($imgsToSend)
+            $onTry = { param($n) try { $progQ.Enqueue("Versuche: $n") } catch {} }
+            Invoke-SysPilotAiChat -Prompt $prompt -System $sys -History $hist -McpToolDefs $defs -TimeoutSec 100 -ProviderName $provName -Model $modelSel -Images $imgs -OnTry $onTry
+        }).AddArgument($modCommon).AddArgument($modAi).AddArgument($modMcp).AddArgument($q).AddArgument($sys).AddArgument($hist).AddArgument($useMcp).AddArgument($provName).AddArgument($modelSel).AddArgument($imgsToSend).AddArgument($script:kiTryQ)
         $script:kiAsync = $script:kiPs.BeginInvoke()
         $kiPoll.Start()
     } catch {
@@ -977,7 +980,17 @@ $kiPoll = New-Object System.Windows.Threading.DispatcherTimer
 $kiPoll.Interval = [TimeSpan]::FromMilliseconds(400)
 $kiPoll.Add_Tick({
     if (-not $script:kiAsync) { $kiPoll.Stop(); return }
-    if (-not $script:kiAsync.IsCompleted) { return }
+    if (-not $script:kiAsync.IsCompleted) {
+        # Live-Status: welcher Provider gerade probiert wird
+        try {
+            if ($script:kiTryQ) {
+                $lastTry = $null; $tmpTry = $null
+                while ($script:kiTryQ.TryDequeue([ref]$tmpTry)) { $lastTry = $tmpTry }
+                if ($lastTry -and $script:kiThinkMsg) { $script:kiThinkMsg.Text = "Denke nach ... ($lastTry)" }
+            }
+        } catch {}
+        return
+    }
     $kiPoll.Stop()
     $r = $null
     try { $r = $script:kiPs.EndInvoke($script:kiAsync) | Select-Object -Last 1 }
