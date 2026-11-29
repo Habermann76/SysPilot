@@ -339,6 +339,8 @@ $xaml = @"
                       Background="#FF252538" Foreground="#FFEAEAF2" ToolTip="Modell des Providers (leer = automatisch)"/>
             <Button x:Name="BtnKiNew" Content="+ Neu" FontSize="10" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center"
                     ToolTip="Neuen Chat starten (Verlauf wird geleert)"/>
+            <TextBlock x:Name="TxtKiRoute" FontSize="10" Foreground="#FF9CCC65" VerticalAlignment="Center" Margin="12,0,0,0"
+                       ToolTip="Aktive Route: Auto = Cloud zuerst, lokal als Fallback. Kind = Cloud/Lokal/Free"/>
           </StackPanel>
           <ScrollViewer x:Name="KiChatScroll" Grid.Row="2" Margin="0,8,0,0" VerticalScrollBarVisibility="Auto">
             <StackPanel x:Name="KiChatLog"/>
@@ -352,7 +354,15 @@ $xaml = @"
                      MinLines="1" MaxHeight="120" VerticalScrollBarVisibility="Auto"
                      Background="#FF14141F" Foreground="#FFE0E0E0" BorderBrush="#FF4A4A6A" CaretBrush="#FF4FC3F7"
                      ToolTip="Frage an den KI-Assistenten (Enter = senden, Strg+V = Bild anhaengen) - Feld waechst mit Text"/>
-            <Button x:Name="BtnKiSend" Grid.Column="1" Content="Senden" FontSize="11" Padding="10,4" Margin="6,0,0,0" ToolTip="Nachricht senden"/>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="6,0,0,0">
+              <Button x:Name="BtnKiMic" Content="Mic" FontSize="11" Padding="8,4" Margin="0,0,4,0"
+                      ToolTip="Diktat: Klick = Aufnahme starten, nochmal = Stopp -> Text ins Eingabefeld (braucht ffmpeg + STT-Provider)"/>
+              <Button x:Name="BtnKiSpeak" Content="Spricht: aus" FontSize="10" Padding="8,4" Margin="0,0,4,0"
+                      ToolTip="Sprachausgabe: Antworten vorlesen lassen (an/aus)"/>
+              <Button x:Name="BtnKiListen" Content="Lausch: aus" FontSize="10" Padding="8,4" Margin="0,0,4,0"
+                      ToolTip="Lausch-Modus: nimmt in 6s-Fenstern Sprache auf, transkribiert und sendet automatisch (Voice-Chat)"/>
+              <Button x:Name="BtnKiSend" Content="Senden" FontSize="11" Padding="10,4" ToolTip="Nachricht senden"/>
+            </StackPanel>
           </Grid>
         </Grid>
       </Border>
@@ -403,7 +413,7 @@ $script:hogSort = 'RAM_MB'
 $script:hogTips = $null
 
 # === Schwebender KI-Assistent (Overlay) ===
-foreach ($n in 'KiOverlay','KiChatPanel','KiChatHeader','KiChatLog','KiChatScroll','KiChatInput','BtnKiSend','BtnKiClose','BtnKiFloat','ChkKiHints','ChkKiAnn','BtnKiProviders','BtnKiPerm','BtnKiExt','BtnKiMenu','CmbKiProvider','CmbKiModel','BtnKiNew') {
+foreach ($n in 'KiOverlay','KiChatPanel','KiChatHeader','KiChatLog','KiChatScroll','KiChatInput','BtnKiSend','BtnKiClose','BtnKiFloat','ChkKiHints','ChkKiAnn','BtnKiProviders','BtnKiPerm','BtnKiExt','BtnKiMenu','CmbKiProvider','CmbKiModel','BtnKiNew','TxtKiRoute','BtnKiMic','BtnKiSpeak','BtnKiListen') {
     $ctrl[$n] = $win.FindName($n)
 }
 $script:kiHistory = @()
@@ -476,6 +486,7 @@ function Add-SysPilotKiMsg {
     $tb = New-Object System.Windows.Controls.TextBlock
     $tb.TextWrapping = 'Wrap'; $tb.FontSize = 12; $tb.Margin = '0,3'
     if ($who -eq 'user') { $tb.Foreground = '#FF4FC3F7'; $tb.Text = "Du: $text" }
+    elseif ($who -eq 'think') { $tb.Foreground = '#FF90A4AE'; $tb.FontStyle = 'Italic'; $tb.Text = "Herbert denkt: $text" }
     elseif ($who -eq 'sys') { $tb.Foreground = '#FFFFB74D'; $tb.FontStyle = 'Italic'; $tb.Text = $text }
     else { $tb.Foreground = '#FFE0E0E0'; $tb.Text = "KI: $text" }
     [void]$ctrl.KiChatLog.Children.Add($tb)
@@ -823,7 +834,14 @@ $ctrl.BtnKiFloat.Add_Click({
     if ($ctrl.KiChatPanel.Visibility -eq 'Visible') { $ctrl.KiChatPanel.Visibility = 'Collapsed' }
     else { Show-SysPilotKiPanel }
 })
-$ctrl.BtnKiClose.Add_Click({ $ctrl.KiChatPanel.Visibility = 'Collapsed' })
+$ctrl.BtnKiClose.Add_Click({
+    $ctrl.KiChatPanel.Visibility = 'Collapsed'
+    try {
+        $script:kiListenOn = $false; $script:kiListenState = 'idle'
+        if ($script:kiMicActive) { $script:kiMicActive = $false; [void](Stop-SysPilotGuiRec) }
+        elseif ($script:kiRecProc) { [void](Stop-SysPilotGuiRec) }
+    } catch {}
+})
 $ctrl.BtnKiSend.Add_Click({ Send-SysPilotKiMessage })
 # Pilot Herbert: Prozess-Hinweise stumm schalten
 try {
@@ -897,12 +915,32 @@ $ctrl.BtnKiMenu.Add_Click({
 })
 
 # === Provider-/Modell-Auswahl (wie im Herbert-Fenster) ===
+function Update-SysPilotKiRouteLabel {
+    <# Zeigt die aktive Route: Auto = Cloud zuerst/lokal als Fallback,
+       oder der gewaehlte Provider mit Kind (cloud/lokal/free). #>
+    try {
+        $sel = $ctrl.CmbKiProvider.SelectedItem
+        if (-not $sel -or -not $sel.Name) {
+            $ctrl.TxtKiRoute.Text = 'Route: Auto (Cloud zuerst, lokal als Fallback)'
+            $ctrl.TxtKiRoute.Foreground = '#FF9CCC65'
+            return
+        }
+        $kind = if ($sel.Prov -and $sel.Prov.Kind) { [string]$sel.Prov.Kind } else { 'cloud' }
+        $kindLbl = @{ local='Lokal'; free='Free (kein Key)'; cloud='Cloud' }[$kind]
+        if (-not $kindLbl) { $kindLbl = $kind }
+        $cost = ''
+        try { if ($sel.Prov -and $sel.Prov.Cost -and $sel.Prov.Cost -ne 'unbekannt') { $cost = " · $($sel.Prov.Cost)" } } catch {}
+        $ctrl.TxtKiRoute.Text = "Route: $($sel.Name) · $kindLbl$cost"
+        $ctrl.TxtKiRoute.Foreground = $(if ($kind -eq 'local') { '#FF80CBC4' } elseif ($kind -eq 'free') { '#FFFFCC80' } else { '#FF9CCC65' })
+    } catch {}
+}
 function Update-SysPilotKiProviderList {
     $list = @([pscustomobject]@{ Name=''; Label='Auto (Fallback-Kette)'; Prov=$null })
     try {
         $seen = @{}
         foreach ($p in @(Get-SysPilotAiProviders | Where-Object { $_.Enabled })) {
-            $list += [pscustomobject]@{ Name=$p.Name; Label=$p.Name; Prov=$p }
+            $kt = switch ([string]$p.Kind) { 'local' { ' [lokal]' } 'free' { ' [free]' } default { ' [cloud]' } }
+            $list += [pscustomobject]@{ Name=$p.Name; Label="$($p.Name)$kt"; Prov=$p }
             $seen[$p.Name.ToLower()] = $true
         }
         foreach ($d in @(Get-SysPilotAiProviderDefaults)) {
@@ -925,6 +963,7 @@ function Update-SysPilotKiProviderList {
             if ($last.Model) { $script:kiPendingModel = $last.Model }
         }
     } catch {}
+    Update-SysPilotKiRouteLabel
 }
 $script:kiMdlTimer.Add_Tick({
     if (-not $script:kiMdlJob -or $script:kiMdlJob.State -eq 'Running') { return }
@@ -942,6 +981,7 @@ $script:kiMdlTimer.Add_Tick({
     $script:kiMdlJob = $null
 })
 $ctrl.CmbKiProvider.Add_SelectionChanged({
+    Update-SysPilotKiRouteLabel
     $sel = $ctrl.CmbKiProvider.SelectedItem
     $provObj = if ($sel) { $sel.Prov } else { $null }
     $ctrl.CmbKiModel.ItemsSource = @()
@@ -966,6 +1006,192 @@ $ctrl.BtnKiNew.Add_Click({
     try { $ctrl.KiChatLog.Children.Clear() } catch {}
     [void](Add-SysPilotKiMsg 'sys' 'Neuer Chat gestartet - Verlauf ist leer.')
 })
+
+# === Voice: Diktat-Mikrofon, Sprachausgabe, Lausch-Modus ===
+$script:kiRecProc = $null
+$script:kiRecFile = $null
+$script:kiMicActive = $false
+$script:kiTrPs = $null; $script:kiTrRs = $null; $script:kiTrAsync = $null
+$script:kiTrAction = $null    # 'dictate' | 'listen'
+$script:kiListenOn = $false
+$script:kiListenState = 'idle'  # idle | rec | tr | wait
+$script:kiSpeakJobs = @()
+
+function Start-SysPilotGuiRec {
+    <# Startet ffmpeg/dshow-Aufnahme ins WAV (non-blocking). #>
+    param([int]$MaxSec = 300)
+    if ($script:kiRecProc -and -not $script:kiRecProc.HasExited) { return $false }
+    $ff = Get-SysPilotAiFfmpeg
+    if (-not $ff) { [void](Add-SysPilotKiMsg 'sys' 'Sprache nicht moeglich: ffmpeg fehlt.'); return $false }
+    $dev = Get-SysPilotMicDevice
+    if (-not $dev) { [void](Add-SysPilotKiMsg 'sys' 'Kein Mikrofon gefunden (ffmpeg/dshow).'); return $false }
+    $dir = Join-Path $env:TEMP 'SysPilot-Voice'
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    $script:kiRecFile = Join-Path $dir ("gui-rec-" + (Get-Date -Format 'yyyyMMdd-HHmmss-fff') + '.wav')
+    $psi = [Diagnostics.ProcessStartInfo]::new()
+    $psi.FileName = $ff
+    $psi.Arguments = "-hide_banner -loglevel error -y -f dshow -i audio=`"$dev`" -ac 1 -ar 16000 -t $MaxSec `"$($script:kiRecFile)`""
+    $psi.RedirectStandardInput = $true; $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+    $script:kiRecProc = [Diagnostics.Process]::Start($psi)
+    return $true
+}
+function Stop-SysPilotGuiRec {
+    <# Stoppt Aufnahme (q an ffmpeg-stdin), gibt WAV-Pfad oder $null. #>
+    if (-not $script:kiRecProc) { return $null }
+    try { $script:kiRecProc.StandardInput.WriteLine('q'); $script:kiRecProc.StandardInput.Flush() } catch {}
+    if (-not $script:kiRecProc.WaitForExit(8000)) { try { $script:kiRecProc.Kill() } catch {} }
+    $f = $script:kiRecFile; $script:kiRecProc = $null; $script:kiRecFile = $null
+    if ($f -and (Test-Path $f) -and (Get-Item $f).Length -gt 2000) { return $f }
+    return $null
+}
+function Send-SysPilotGuiTranscribe {
+    <# Async: STT-Provider suchen + WAV transkribieren (Ergebnis via
+       kiVoiceTimer-Tick). $Action bestimmt, was mit dem Text passiert. #>
+    param([Parameter(Mandatory)][string]$File, [Parameter(Mandatory)][string]$Action)
+    $script:kiTrAction = $Action
+    try {
+        if ($script:kiTrPs) { try { $script:kiTrPs.Stop(); $script:kiTrPs.Dispose(); $script:kiTrRs.Close(); $script:kiTrRs.Dispose() } catch {} }
+        $script:kiTrRs = [runspacefactory]::CreateRunspace(); $script:kiTrRs.Open()
+        $script:kiTrPs = [powershell]::Create(); $script:kiTrPs.Runspace = $script:kiTrRs
+        $modDir = Join-Path $script:Root 'modules'
+        [void]$script:kiTrPs.AddScript({
+            param($md,$file)
+            Import-Module (Join-Path $md 'AiAssist.psm1') -Force -WarningAction SilentlyContinue
+            Import-Module (Join-Path $md 'Common.psm1') -Force -WarningAction SilentlyContinue
+            $stt = Get-SysPilotAiVoiceSttProvider
+            if (-not $stt -or -not $stt.ApiKey) { return @{ Ok=$false; Text=''; Error='Kein STT-Provider mit Key (z.B. Groq whisper)' } }
+            Send-SysPilotAiAudioTranscription -Provider $stt -File $file -Language 'de'
+        }).AddArgument($modDir).AddArgument($File)
+        $script:kiTrAsync = $script:kiTrPs.BeginInvoke()
+    } catch {
+        $script:kiTrAction = $null
+        [void](Add-SysPilotKiMsg 'sys' "Transkription-Start fehlgeschlagen: $($_.Exception.Message)")
+    }
+}
+function Send-SysPilotGuiSpeakAsync {
+    <# Async Text-to-Speech (System oder Provider) - blockiert die UI nicht. #>
+    param([Parameter(Mandatory)][string]$Text)
+    if ((Get-SysPilotAiVoiceMode) -ne 'speak') { return }
+    try {
+        $rs = [runspacefactory]::CreateRunspace(); $rs.Open()
+        $ps = [powershell]::Create(); $ps.Runspace = $rs
+        [void]$ps.AddScript({
+            param($md,$t)
+            Import-Module (Join-Path $md 'AiAssist.psm1') -Force -WarningAction SilentlyContinue
+            Import-Module (Join-Path $md 'Common.psm1') -Force -WarningAction SilentlyContinue
+            [void](Invoke-SysPilotAiSpeak -Text $t)
+        }).AddArgument((Join-Path $script:Root 'modules')).AddArgument($Text)
+        $h = $ps.BeginInvoke()
+        $script:kiSpeakJobs += ,@($ps,$rs,$h)
+    } catch {}
+}
+$script:kiVoiceTimer = New-Object System.Windows.Threading.DispatcherTimer
+$script:kiVoiceTimer.Interval = [TimeSpan]::FromMilliseconds(500)
+$script:kiVoiceTimer.Add_Tick({
+    # Transkriptions-Ergebnis einsammeln
+    if ($script:kiTrAsync -and $script:kiTrAsync.IsCompleted) {
+        $res = @()
+        try { $res = @($script:kiTrPs.EndInvoke($script:kiTrAsync)) } catch {}
+        try { $script:kiTrPs.Dispose(); $script:kiTrRs.Close(); $script:kiTrRs.Dispose() } catch {}
+        $script:kiTrPs = $null; $script:kiTrRs = $null; $script:kiTrAsync = $null
+        $act = $script:kiTrAction; $script:kiTrAction = $null
+        $tr = @($res | Where-Object { $_ -and $_.PSObject.Properties['Ok'] } | Select-Object -Last 1)
+        if ($tr.Count -gt 0 -and $tr[0].Ok -and $tr[0].Text.Trim()) {
+            $txt = ([string]$tr[0].Text).Trim()
+            if ($act -eq 'listen') {
+                $ctrl.KiChatInput.Text = $txt
+                Send-SysPilotKiMessage
+                $script:kiListenState = 'wait'
+            } else {
+                $cur = "$($ctrl.KiChatInput.Text)".Trim()
+                $ctrl.KiChatInput.Text = $(if ($cur) { "$cur $txt" } else { $txt })
+                try { $ctrl.KiChatInput.Focus() | Out-Null } catch {}
+                [void](Add-SysPilotKiMsg 'sys' "Diktat: '$txt'")
+            }
+        } elseif ($act -eq 'listen') {
+            $err = if ($tr.Count -gt 0) { [string]$tr[0].Error } else { 'keine Antwort' }
+            if ($err -notmatch '(?i)kein|leere|stt') { [void](Add-SysPilotKiMsg 'sys' "Lausch: Transkription: $err") }
+            $script:kiListenState = 'idle'
+        }
+    }
+    # Lausch-Modus State-Machine: idle -> rec(6s) -> tr -> wait(fertig) -> idle
+    if ($script:kiListenOn) {
+        switch ($script:kiListenState) {
+            'idle' {
+                if (-not $script:kiBusy -and -not $script:kiRecProc) {
+                    if (Start-SysPilotGuiRec -MaxSec 6) { $script:kiListenState = 'rec' }
+                    else { $script:kiListenOn = $false; $ctrl.BtnKiListen.Content = 'Lausch: aus'; [void](Add-SysPilotKiMsg 'sys' 'Lausch-Modus beendet (kein Mikrofon).') }
+                }
+            }
+            'rec' {
+                if ($script:kiRecProc -and $script:kiRecProc.HasExited) {
+                    $script:kiListenState = 'tr'
+                    $f = Stop-SysPilotGuiRec
+                    if ($f) { Send-SysPilotGuiTranscribe -File $f -Action 'listen' }
+                    else { $script:kiListenState = 'idle' }
+                } elseif (-not $script:kiRecProc) { $script:kiListenState = 'idle' }
+            }
+            'tr' { }  # Tick oben erledigt den Uebergang
+            'wait' { if (-not $script:kiBusy) { $script:kiListenState = 'idle' } }
+        }
+    }
+    # speak-Jobs aufraeumen
+    if ($script:kiSpeakJobs.Count -gt 0) {
+        $keep = @()
+        foreach ($j in $script:kiSpeakJobs) {
+            if ($j[2].IsCompleted) { try { $j[0].EndInvoke($j[2]); $j[0].Dispose(); $j[1].Close(); $j[1].Dispose() } catch {} }
+            else { $keep += ,$j }
+        }
+        $script:kiSpeakJobs = $keep
+    }
+})
+$script:kiVoiceTimer.Start()
+
+$ctrl.BtnKiMic.Add_Click({
+    if ($script:kiListenOn) { [void](Add-SysPilotKiMsg 'sys' 'Lausch-Modus laeuft - Diktat pausiert. Erst Lausch ausschalten.'); return }
+    if ($script:kiMicActive) {
+        $script:kiMicActive = $false
+        $ctrl.BtnKiMic.Content = 'Mic'
+        $ctrl.BtnKiMic.Background = $null
+        $f = Stop-SysPilotGuiRec
+        if ($f) { Send-SysPilotGuiTranscribe -File $f -Action 'dictate' }
+        else { [void](Add-SysPilotKiMsg 'sys' 'Aufnahme zu kurz/leer.') }
+    } else {
+        if (Start-SysPilotGuiRec -MaxSec 300) {
+            $script:kiMicActive = $true
+            $ctrl.BtnKiMic.Content = '■ Stopp'
+            $ctrl.BtnKiMic.Background = '#FF8B1A1A'
+            [void](Add-SysPilotKiMsg 'sys' 'Aufnahme laeuft - nochmal Mic-Klick = Stopp + Transkription.')
+        }
+    }
+})
+$ctrl.BtnKiSpeak.Add_Click({
+    $cur = Get-SysPilotAiVoiceMode
+    $new = if ($cur -eq 'speak') { 'off' } else { 'speak' }
+    Set-SysPilotAiVoiceMode -Mode $new
+    $ctrl.BtnKiSpeak.Content = "Spricht: $(if($new -eq 'speak'){'an'}else{'aus'})"
+    $ctrl.BtnKiSpeak.Foreground = $(if ($new -eq 'speak') { '#FF9CCC65' } else { '#FFE0E0E0' })
+    [void](Add-SysPilotKiMsg 'sys' $(if ($new -eq 'speak') { 'Sprachausgabe AN - Antworten werden vorgelesen.' } else { 'Sprachausgabe AUS.' }))
+})
+try {
+    $vm0 = Get-SysPilotAiVoiceMode
+    $ctrl.BtnKiSpeak.Content = "Spricht: $(if($vm0 -eq 'speak'){'an'}else{'aus'})"
+    if ($vm0 -eq 'speak') { $ctrl.BtnKiSpeak.Foreground = '#FF9CCC65' }
+} catch {}
+$ctrl.BtnKiListen.Add_Click({
+    $script:kiListenOn = -not $script:kiListenOn
+    $ctrl.BtnKiListen.Content = "Lausch: $(if($script:kiListenOn){'an'}else{'aus'})"
+    $ctrl.BtnKiListen.Foreground = $(if ($script:kiListenOn) { '#FFFFB74D' } else { '#FFE0E0E0' })
+    if ($script:kiListenOn) {
+        $script:kiListenState = 'idle'
+        [void](Add-SysPilotKiMsg 'sys' 'Lausch-Modus AN: 6s-Fenster, Sprache wird transkribiert + automatisch gesendet. Spricht-Modus fuer Antworten empfohlen.')
+    } else {
+        $script:kiListenState = 'idle'
+        if ($script:kiRecProc -and -not $script:kiRecProc.HasExited) { [void](Stop-SysPilotGuiRec) }
+        [void](Add-SysPilotKiMsg 'sys' 'Lausch-Modus AUS.')
+    }
+})
+
 # Bild aus Zwischenablage anhaengen (Strg+V auf dem Eingabefeld)
 $ctrl.KiChatInput.Add_PreviewKeyDown({
     param($s,$e)
@@ -1078,11 +1304,13 @@ $kiPoll.Add_Tick({
         $clean = [regex]::Replace([string]$r.Text, '\s*<<<(AKTION|DENK|VORSCHLAG|FRAGE):[\s\S]*?>>>\s*', "`n").Trim()
         if (-not $clean) { $clean = '(Aktion/Vorschlag - siehe Buttons unten)' }
         [void](Add-SysPilotKiMsg 'ai' $clean)
-        foreach ($d in $denks) { if ($d) { [void](Add-SysPilotKiMsg 'sys' "Herbert denkt: $d") } }
+        foreach ($d in $denks) { if ($d) { [void](Add-SysPilotKiMsg 'think' $d) } }
         if ($suggs.Count -gt 0 -or $qs.Count -gt 0) { Show-SysPilotKiChoiceButtons -Suggestions $suggs -Questions $qs }
         if ($acts.Count -gt 0) { Show-SysPilotKiActionButtons $acts }
         $script:kiHistory += @{ role='assistant'; content=$clean }
         if ($script:kiHistory.Count -gt 24) { $script:kiHistory = @($script:kiHistory | Select-Object -Last 24) }
+        # Sprachausgabe (VoiceMode 'speak'): Antwort vorlesen - async
+        try { Send-SysPilotGuiSpeakAsync -Text $clean } catch {}
         }
     } else {
         $err = if ($r) { $r.Error } else { 'unbekannt' }
