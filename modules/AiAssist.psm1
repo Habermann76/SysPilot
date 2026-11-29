@@ -8300,6 +8300,7 @@ function Show-SysPilotHerbertAssistant {
     <Style TargetType="Button"><Setter Property="Background" Value="#FF2D2D44"/><Setter Property="Foreground" Value="#FFEAEAF2"/><Setter Property="BorderBrush" Value="#FF4A4A6A"/><Setter Property="Padding" Value="8,3"/><Setter Property="Margin" Value="2"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FontSize" Value="11"/></Style>
     <Style TargetType="TextBox"><Setter Property="Background" Value="#FF252538"/><Setter Property="Foreground" Value="#FFEAEAF2"/><Setter Property="BorderBrush" Value="#FF4A4A6A"/><Setter Property="Padding" Value="6,4"/></Style>
     <Style TargetType="TextBlock"><Setter Property="Foreground" Value="#FFEAEAF2"/></Style>
+    <Style TargetType="CheckBox"><Setter Property="Foreground" Value="#FFEAEAF2"/><Setter Property="FontSize" Value="10"/></Style>
     <Style TargetType="ListBoxItem">
       <Setter Property="Padding" Value="6,4"/>
       <Setter Property="Foreground" Value="#FFEAEAF2"/>
@@ -8373,8 +8374,20 @@ function Show-SysPilotHerbertAssistant {
         <ComboBox x:Name="CmbProvider" Width="215" VerticalAlignment="Center" ToolTip="KI-Provider waehlen (Auto = Fallback-Kette ueber alle)"/>
         <TextBlock Text="Modell:" VerticalAlignment="Center" Foreground="#FF9E9E9E" FontSize="11" Margin="10,0,4,0"/>
         <ComboBox x:Name="CmbModel" Width="240" VerticalAlignment="Center" IsEditable="True" ToolTip="Modell des Providers (leer = automatisch)"/>
+        <Button x:Name="BtnRoute" Content="Route..." FontSize="10" Padding="8,2" Margin="8,0,0,0" VerticalAlignment="Center"
+                ToolTip="Provider/Modell konfigurieren: Auto / Nur lokal / Exakt, Smart Budget, Suche + Content-Filter, lokale Einrichtung"/>
       </WrapPanel>
       <TextBlock x:Name="TxtRoute" FontSize="10" Foreground="#FF7A7A8C" Margin="0,4,0,0" Text="Route: Auto (Fallback-Kette, Smart Budget)"/>
+      <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+        <CheckBox x:Name="ChkPlanSep" Content="Plan separat" FontSize="10" Foreground="#FF9E9E9E" VerticalAlignment="Center"
+                  ToolTip="Interne Routine-Aufgaben (News-Summaries, Kuration, Debug-Analysen) auf eigenes guenstiges Modell legen - schont das Monats-Budget. Aus = Plan nutzt dieselbe Route wie der Chat"/>
+        <TextBlock Text="Plan-Provider:" FontSize="10" Foreground="#FF9E9E9E" VerticalAlignment="Center" Margin="10,0,4,0"/>
+        <ComboBox x:Name="CmbPlanProvider" Width="140" VerticalAlignment="Center" IsEnabled="False"
+                  ToolTip="Provider fuer interne Plan-Aufgaben"/>
+        <TextBlock Text="Plan-Modell:" FontSize="10" Foreground="#FF9E9E9E" VerticalAlignment="Center" Margin="10,0,4,0"/>
+        <ComboBox x:Name="CmbPlanModel" Width="170" VerticalAlignment="Center" IsEditable="True" IsEnabled="False"
+                  ToolTip="Modell fuer Plan-Aufgaben (leer = automatisch gewaehltes Bestes)"/>
+      </StackPanel>
     </StackPanel>
     <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
       <TextBox x:Name="TxtInput" MinLines="1" MaxHeight="110" VerticalScrollBarVisibility="Auto"
@@ -8482,7 +8495,7 @@ function Show-SysPilotHerbertAssistant {
     if (-not $ctxLabel) { $ctxLabel = 'SysPilot' }
 
     $fc = @{}
-    foreach ($n in 'TxtCtx','TxtInput','BtnSend','BtnMic','BtnSpeak','BtnListen','ChatBox','ChatScroll','BtnNewChat','BtnManager','BtnPerm','BtnExt','CmbProvider','CmbModel','TxtStatus','TxtRoute','SideBar','BtnSideProviders','BtnSideSuggest','BtnSideManager','BtnSidePerm','BtnSideExt','BtnSideNew','TxtSideStatus','LstChats') { $fc[$n] = $win.FindName($n) }
+    foreach ($n in 'TxtCtx','TxtInput','BtnSend','BtnMic','BtnSpeak','BtnListen','BtnRoute','ChkPlanSep','CmbPlanProvider','CmbPlanModel','ChatBox','ChatScroll','BtnNewChat','BtnManager','BtnPerm','BtnExt','CmbProvider','CmbModel','TxtStatus','TxtRoute','SideBar','BtnSideProviders','BtnSideSuggest','BtnSideManager','BtnSidePerm','BtnSideExt','BtnSideNew','TxtSideStatus','LstChats') { $fc[$n] = $win.FindName($n) }
     $fc.TxtCtx.Text = "Kontext: $ctxLabel"
 
     # --- Provider-/Modell-Auswahl ---
@@ -8581,6 +8594,100 @@ function Show-SysPilotHerbertAssistant {
     # Beim Oeffnen Modelle des ersten Providers nicht automatisch laden
     # (Auto = Fallback) - Combo bleibt leer bis Provider gewaehlt wird.
     & $updateRoute
+
+    # === Route/Modell-Picker (gleicher 5-Bloeck-Dialog wie im
+    #     Hauptfenster: Auto/Lokal/Exakt, Budget, Suche, lokal) ===
+    $fc.BtnRoute.Add_Click({
+        try { Show-SysPilotAiModelPicker -Owner $win | Out-Null } catch {}
+        # Modelle/Route nach Aenderungen neu laden
+        $sel = $fc.CmbProvider.SelectedItem
+        & $loadModelsForProvider $(if ($sel) { $sel.Prov } else { $null })
+        & $updateRoute
+    })
+
+    # === Plan/Act-Rollen (wie im Hauptfenster-Chat): 'Plan separat'
+    #     pinnt interne Routine-Aufgaben auf eigenes Provider/Modell -
+    #     Geteilte Config mit Konsolen-Menue "Plan-Rolle". ===
+    $script:_herbPlanMdlJob = $null
+    $script:_herbPlanPendingModel = $null
+    $script:_herbPlanMdlTimer = New-Object System.Windows.Threading.DispatcherTimer
+    $script:_herbPlanMdlTimer.Interval = [TimeSpan]::FromMilliseconds(700)
+    $script:_herbPlanMdlTimer.Add_Tick({
+        if (-not $script:_herbPlanMdlJob -or $script:_herbPlanMdlJob.State -eq 'Running') { return }
+        $script:_herbPlanMdlTimer.Stop()
+        try {
+            $ids = @(Receive-Job $script:_herbPlanMdlJob -ErrorAction Stop)
+            $fc.CmbPlanModel.ItemsSource = $ids
+            if ($ids.Count -gt 0) {
+                $pref = @($ids | Where-Object { $_ -match '(?i)free|mini|flash|small|8b|7b|instruct' } | Select-Object -First 1)
+                $fc.CmbPlanModel.Text = $(if ($pref) { $pref } else { $ids[0] })
+            }
+            if ($script:_herbPlanPendingModel) { $fc.CmbPlanModel.Text = $script:_herbPlanPendingModel; $script:_herbPlanPendingModel = $null }
+            & $savePlanSel
+        } catch {}
+        Remove-Job $script:_herbPlanMdlJob -Force -ErrorAction SilentlyContinue
+        $script:_herbPlanMdlJob = $null
+    })
+    $savePlanSel = {
+        try {
+            if (-not $fc.ChkPlanSep.IsChecked) { Set-SysPilotAiPlanSelection -Provider '' -Model ''; return }
+            $pn = ''
+            $sel = $fc.CmbPlanProvider.SelectedItem
+            if ($sel -and $sel.Name) { $pn = [string]$sel.Name }
+            if (-not $pn) { Set-SysPilotAiPlanSelection -Provider '' -Model ''; return }
+            Set-SysPilotAiPlanSelection -Provider $pn -Model ("$($fc.CmbPlanModel.Text)".Trim())
+        } catch {}
+    }
+    $loadPlanModels = {
+        param($provObj)
+        $fc.CmbPlanModel.ItemsSource = @()
+        $fc.CmbPlanModel.Text = ''
+        if (-not $provObj) { return }
+        if ($script:_herbPlanMdlJob) { try { Remove-Job $script:_herbPlanMdlJob -Force } catch {} }
+        $script:_herbPlanMdlJob = Start-Job -ScriptBlock {
+            param($modDir,$p)
+            Import-Module (Join-Path $modDir 'AiAssist.psm1') -Force -WarningAction SilentlyContinue
+            Import-Module (Join-Path $modDir 'Common.psm1') -Force -WarningAction SilentlyContinue
+            $pr = [pscustomobject]@{ Name=$p.Name; BaseUrl=$p.BaseUrl; Model=$p.Model; ApiKey=$p.ApiKey; Kind=$p.Kind }
+            $r = Get-SysPilotAiProviderModels -Provider $pr -TimeoutSec 12
+            foreach ($m in @($r.Models)) { Write-Output $m.Id }
+            if ($r.Models.Count -eq 0 -and $pr.Model) { Write-Output $pr.Model }
+        } -ArgumentList $modDir, $provObj.Prov
+        $script:_herbPlanMdlTimer.Start()
+    }
+    $fc.ChkPlanSep.Add_Checked({
+        $fc.CmbPlanProvider.IsEnabled = $true
+        $fc.CmbPlanModel.IsEnabled = $true
+        & $savePlanSel
+    })
+    $fc.ChkPlanSep.Add_Unchecked({
+        $fc.CmbPlanProvider.IsEnabled = $false
+        $fc.CmbPlanModel.IsEnabled = $false
+        Set-SysPilotAiPlanSelection -Provider '' -Model ''
+    })
+    # Plan-Provider-Liste: alle Provider außer 'Auto' (Plan braucht
+    # eine konkrete Route)
+    $planProvList = @($provList | Where-Object { $_.Name })
+    $fc.CmbPlanProvider.ItemsSource = $planProvList
+    $fc.CmbPlanProvider.DisplayMemberPath = 'Label'
+    $fc.CmbPlanProvider.Add_SelectionChanged({
+        $sel = $fc.CmbPlanProvider.SelectedItem
+        & $loadPlanModels $(if ($sel) { $sel.Prov } else { $null })
+        & $savePlanSel
+    })
+    $fc.CmbPlanModel.Add_LostFocus({ & $savePlanSel })
+    # Gespeicherte Plan-Auswahl beim Start wiederherstellen
+    try {
+        $plan0 = Get-SysPilotAiPlanSelection
+        if ($plan0.Provider) {
+            $fc.ChkPlanSep.IsChecked = $true
+            $fc.CmbPlanProvider.IsEnabled = $true
+            $fc.CmbPlanModel.IsEnabled = $true
+            $hit = @($fc.CmbPlanProvider.Items | Where-Object { $_.Name -eq $plan0.Provider } | Select-Object -First 1)
+            if ($hit.Count -gt 0) { $fc.CmbPlanProvider.SelectedItem = $hit[0] }
+            if ($plan0.Model) { $script:_herbPlanPendingModel = $plan0.Model }
+        }
+    } catch {}
 
     $fc.BtnNewChat.Add_Click({ & $newChat })
     $fc.BtnManager.Add_Click({ try { Show-SysPilotHerbertManager | Out-Null } catch {} })
