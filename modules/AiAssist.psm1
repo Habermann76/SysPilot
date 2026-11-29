@@ -1925,6 +1925,89 @@ function Invoke-SysPilotAiProviderCleanup {
     return @{ Tested=$tested; Disabled=$disabled; Report=$report }
 }
 
+function Remove-SysPilotAiDeadProviders {
+    <# Deaktiviert KONFIGURIERTE Provider, die im Health-Sweep frisch
+       (<6h) FAIL waren - 'bad providers' aus der eigenen Liste und
+       dem Router-Sync entfernen. Lokale Defaults/Pollinations werden
+       nicht angefasst (sind nicht in der Config). Gibt Liste der
+       entfernten Namen zurueck. #>
+    $cfg = Read-SysPilotAiAssistConfig
+    $health = Get-SysPilotAiProviderHealth
+    $hCut = (Get-Date).AddHours(-6)
+    $deadKeys = @{}
+    foreach ($kv in $health.GetEnumerator()) {
+        try { if (-not $kv.Value.Ok -and [datetime]$kv.Value.At -gt $hCut) { $deadKeys[$kv.Key] = $true } } catch {}
+    }
+    $removed = @()
+    foreach ($cp in @($cfg.Providers)) {
+        $k = [string]$cp.BaseUrl
+        if ($k) { $k = $k.ToLower().TrimEnd('/') }
+        $en = $true
+        if ($cp.PSObject.Properties['Enabled']) { $en = ($cp.Enabled -ne $false) }
+        if ($en -and $k -and $deadKeys.ContainsKey($k)) {
+            $cp | Add-Member -NotePropertyName Enabled -NotePropertyValue $false -Force
+            $removed += $cp.Name
+        }
+    }
+    if ($removed.Count -gt 0) { Write-SysPilotAiAssistConfig $cfg }
+    return $removed
+}
+
+function Show-SysPilotAiUsableProvidersReport {
+    <# Bericht brauchbarer Provider: sortierte Usable-Liste mit
+       Latenz/Kosten/Health + Dead-Liste mit Grund. Bietet Entfernen
+       toter konfigurierter Provider und Neuexport des
+       Router-Sync-Artefakts (usable-providers.json). #>
+    $u = Get-SysPilotHerbertUsableProviders
+    $lat = Get-SysPilotAiLatencies
+    $health = Get-SysPilotAiProviderHealth
+    Write-Host "`n  === BRAUCHBARE PROVIDER (SysPilot + Router-Sync) ===" -ForegroundColor Cyan
+    Write-Host "  Usable: $(@($u.Usable).Count)  |  Tot: $(@($u.Dead).Count)" -ForegroundColor DarkGray
+    Write-Host ''
+    Write-Host '  BRAUCHBAR (Reihenfolge = Auto-Kette):' -ForegroundColor Green
+    $i = 0
+    foreach ($p in @($u.Usable)) {
+        $i++
+        $k = [string]$p.BaseUrl; if ($k) { $k = $k.ToLower().TrimEnd('/') }
+        $cMs = ''; if ($lat.ContainsKey($k)) { try { if (((Get-Date)-[datetime]$lat[$k].At).TotalDays -lt 14) { $cMs = "chat $([int]$lat[$k].Ms)ms" } } catch {} }
+        $hTxt = ''; if ($health.ContainsKey($k)) { try { $hTxt = $(if($health[$k].Ok){"health OK $([int]$health[$k].Ms)ms"}else{'health FAIL'}) } catch {} }
+        $meta = (@($p.Kind,$p.Cost,$cMs,$hTxt) | Where-Object { $_ }) -join ' | '
+        Write-Host ("  {0,2}. {1,-32} {2}" -f $i, $p.Name, $meta) -ForegroundColor White
+    }
+    if (@($u.Dead).Count -gt 0) {
+        Write-Host ''
+        Write-Host '  TOT/ENTFERNT:' -ForegroundColor Red
+        foreach ($p in @($u.Dead)) {
+            $why = if ($p.DeadReason) { $p.DeadReason } elseif ($p.BaseUrl -match 'localhost|127\.0\.0\.1') { 'port zu' } else { 'kein Health/Sync' }
+            Write-Host ("    - {0,-32} ({1})  {2}" -f $p.Name, $why, $p.BaseUrl) -ForegroundColor DarkRed
+        }
+    }
+    Write-Host ''
+    $items = @(
+        @{ Label='[E] Tote konfigurierte Provider entfernen (Enabled=false)'; Color='Yellow'; Tag='remove' },
+        @{ Label='[S] Sync-Artefakt neu schreiben (usable-providers.json)'; Color='Cyan'; Tag='export' },
+        @{ Label='[H] Health-Sweep starten (misst Erreichbarkeit aller)'; Color='Green'; Tag='health' },
+        @{ Label='Zurueck'; Color='DarkGray'; Tag='back' }
+    )
+    $a = Show-SysPilotArrowMenu -Items $items -Title 'Brauchbare Provider' -Footer 'Enter = Aktion, Esc = zurueck'
+    if ($null -eq $a -or $a -eq 'back') { return }
+    switch ($a) {
+        'remove' {
+            $rm = @(Remove-SysPilotAiDeadProviders)
+            if ($rm.Count -eq 0) { Write-Host '  Keine toten konfigurierten Provider gefunden.' -ForegroundColor DarkGray }
+            else { Write-Host "  Entfernt (deaktiviert): $($rm -join ', ')" -ForegroundColor Green }
+            Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+        }
+        'export' {
+            $f = Save-SysPilotUsableProvidersArtifact -Providers @($u.Usable)
+            if ($f) { Write-Host "  Exportiert: $f" -ForegroundColor Green } else { Write-Host '  Export fehlgeschlagen.' -ForegroundColor Red }
+            Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+        }
+        'health' { [void](Start-SysPilotAiHealthSweep); [void](Start-SysPilotAiPingSweep); Write-Host '  Sweeps gestartet (Hintergrund).' -ForegroundColor Cyan; Read-SysPilotChoice 'Weiter mit Enter' | Out-Null }
+    }
+    Show-SysPilotAiUsableProvidersReport
+}
+
 function Show-SysPilotHerbertSelfCheck {
     <# Herbert-Selbsttest: inventarisiert Provider, MCP-Server, Skills
        und API-Keys - und schlaegt konkrete naechste Erweiterungen vor.
@@ -3153,6 +3236,7 @@ function Show-SysPilotAiProviderMenu {
         $items += @{ Label='[K] Kaggle (Gratis-GPU, Kernel per CLI, Notebook-failed-Hilfe)'; Color='Green'; Tag='kaggle' }
         $items += @{ Label='[ok] Provider bereinigen (tote/knappe ausmustern)'; Color='Yellow'; Tag='clean' }
         $items += @{ Label='[H] Provider-Gesundheit (Hintergrund-Test, Auto-Kette sortiert sich)'; Color='Green'; Tag='health' }
+        $items += @{ Label='[U] Brauchbare Provider (Liste + Sync-Stand + Bad-Entfernung)'; Color='Cyan'; Tag='usable' }
         $bm = Get-SysPilotAiBudgetMode
         $bmLbl = @{ smart='smart (Budget-Automatik)'; sparsam='sparsam (keine teuren)'; qualitaet='qualitaet (Budget aus)'; aus='aus' }[$bm]
         $items += @{ Label="[B] Budget-Modus: $bmLbl"; Color='Green'; Tag='budget' }
@@ -3173,6 +3257,7 @@ function Show-SysPilotAiProviderMenu {
             Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
             continue
         }
+        if ($sel -eq 'usable') { Show-SysPilotAiUsableProvidersReport; continue }
         if ($sel -eq 'health') {
             $health = Get-SysPilotAiProviderHealth
             if ($health.Count -eq 0) { Write-Host '  Noch keine Health-Daten - Starte ersten Test.' -ForegroundColor DarkGray }
@@ -12641,6 +12726,31 @@ function Get-SysPilotHerbertUsableProviders {
             $res.Usable += $p
         }
     }
+    # Health-Overlay: frische (<6h) /models-FAILs aus dem Hintergrund-
+    # Sweep gelten als tot - der Sweep misst Erreichbarkeit ohne
+    # User-Aktivitaet. Connectivity-Gate im Sweep verhindert
+    # Wlan-bedingte Fehleinordnungen.
+    try {
+        $health = Get-SysPilotAiProviderHealth
+        $hCut = (Get-Date).AddHours(-6)
+        $deadKeys = @{}
+        foreach ($kv in $health.GetEnumerator()) {
+            try { if (-not $kv.Value.Ok -and [datetime]$kv.Value.At -gt $hCut) { $deadKeys[$kv.Key] = $true } } catch {}
+        }
+        if ($deadKeys.Count -gt 0) {
+            $still = @(); $newDead = @()
+            foreach ($p in @($res.Usable)) {
+                $k = [string]$p.BaseUrl
+                if ($k) { $k = $k.ToLower().TrimEnd('/') }
+                if ($k -and $deadKeys.ContainsKey($k)) {
+                    $p | Add-Member -NotePropertyName DeadReason -NotePropertyValue 'health-fail' -Force
+                    $newDead += $p
+                } else { $still += $p }
+            }
+            $res.Usable = @($still)
+            $res.Dead = @($res.Dead) + @($newDead)
+        }
+    } catch {}
     return $res
 }
 
@@ -12747,10 +12857,23 @@ function Save-SysPilotUsableProvidersArtifact {
     try {
         $dir = Split-Path $file -Parent
         if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+        # Quality-Meta fuer Router: Health (/models-Sweep), Chat-Latenz
+        # (Ping/User), Kosten-/Inhaltsklasse - Router koennen damit
+        # selbst priorisieren, SysPilot sendet sie Simply mit.
+        $health = Get-SysPilotAiProviderHealth
+        $lat = Get-SysPilotAiLatencies
         $list = foreach ($p in @($Providers)) {
             $plan = Get-SysPilotProviderModelPlan -Provider $p -TimeoutSec 6 -Top 4
+            $k = [string]$p.BaseUrl
+            if ($k) { $k = $k.ToLower().TrimEnd('/') }
+            $hOk = $null; $hMs = $null
+            if ($health.ContainsKey($k)) { try { $hOk = [bool]$health[$k].Ok; $hMs = [double]$health[$k].Ms } catch {} }
+            $cMs = $null
+            if ($lat.ContainsKey($k)) { try { if (((Get-Date) - [datetime]$lat[$k].At).TotalDays -lt 14) { $cMs = [double]$lat[$k].Ms } } catch {} }
             @{ name=$p.Name; baseUrl=$p.BaseUrl; model=$plan.Model; models=$plan.Models
-               kind=$p.Kind; apiKeyPresent=([bool]$p.ApiKey) }
+               kind=$p.Kind; apiKeyPresent=([bool]$p.ApiKey)
+               cost=[string]$p.Cost; content=[string]$p.Content
+               healthOk=$hOk; healthMs=$hMs; chatMs=$cMs }
         }
         $plan = Get-SysPilotAiPlanSelection
         @{
@@ -13687,7 +13810,8 @@ Export-ModuleMember -Function `
     Get-SysPilotAiProviderHealth, Add-SysPilotAiProviderHealth, `
     Invoke-SysPilotAiProviderHealthSweep, Start-SysPilotAiHealthSweep, `
     Invoke-SysPilotAiProviderPingSweep, Start-SysPilotAiPingSweep, `
-    Test-SysPilotInternetConnectivity, `
+    Test-SysPilotInternetConnectivity, Remove-SysPilotAiDeadProviders, `
+    Show-SysPilotAiUsableProvidersReport, `
     Show-SysPilotAiNewsItem, Show-SysPilotAiNewsDigest, Invoke-SysPilotAiIntelCurate, `
     Show-SysPilotAiNewsIntelMenu, Get-SysPilotAiIntelExtra, Save-SysPilotAiIntelExtra, `
     Get-SysPilotRssMobileClients, Show-SysPilotQrCode, Show-SysPilotRssClientSetup, `
