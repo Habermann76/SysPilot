@@ -1690,6 +1690,63 @@ function Test-SysPilotAiProviderCooledDown {
     return $map.ContainsKey($key)
 }
 
+# --- Persistente Provider-Fehler (ai-provider-failures.json):
+#     der In-Memory-Fail-Cache ($script:AiProviderFailCache) lebt nur
+#     eine Session - jeder Chat startet einen frischen Runspace und
+#     arbeitet alle toten Provider erneut mit Timeouts ab. Die
+#     Datei teilt den 15min-Merkzettel ueber ALLE Oberflaechen
+#     (GUI-Chat, Vollbild, Konsole, Hintergrund-Jobs). ---
+function Get-SysPilotAiProviderFailureFile {
+    return (Join-Path $env:LOCALAPPDATA 'SysPilot\ai-provider-failures.json')
+}
+function Get-SysPilotAiProviderFailures {
+    <# Hashtable baseUrl -> [datetime] Fehler-Zeitpunkt. #>
+    $map = @{}
+    $f = Get-SysPilotAiProviderFailureFile
+    if (Test-Path $f) {
+        try {
+            $j = Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json
+            foreach ($prop in $j.PSObject.Properties) {
+                $ts = [datetime]::MinValue
+                if ($prop.Value -is [datetime]) { $ts = [datetime]$prop.Value }
+                else { [void][datetime]::TryParse([string]$prop.Value, [ref]$ts) }
+                if ($ts -gt [datetime]::MinValue) { $map[$prop.Name] = $ts }
+            }
+        } catch {}
+    }
+    return $map
+}
+function Add-SysPilotAiProviderFailure {
+    <# Merkt: Provider hat gerade einen Chat-Fehler geliefert.
+       TTL 15 min - aeltere Eintraege verfallen beim Lesen. #>
+    param([Parameter(Mandatory)]$Provider, [int]$Minutes = 15)
+    $key = "$($Provider.BaseUrl.ToLower().TrimEnd('/'))"
+    $map = Get-SysPilotAiProviderFailures
+    $cut = (Get-Date).AddMinutes(-$Minutes)
+    $keep = [ordered]@{}
+    foreach ($kv in $map.GetEnumerator()) { if ($kv.Value -gt $cut -and $kv.Key -ne $key) { $keep[$kv.Key] = $kv.Value } }
+    $keep[$key] = Get-Date
+    $f = Get-SysPilotAiProviderFailureFile
+    try {
+        $dir = Split-Path $f -Parent; if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+        $obj = [ordered]@{}; foreach ($k in $keep.Keys) { $obj[$k] = $keep[$k].ToString('o') }
+        ($obj | ConvertTo-Json -Depth 3) | Set-Content $f -Encoding UTF8
+    } catch {}
+}
+function Clear-SysPilotAiProviderFailure {
+    param([Parameter(Mandatory)]$Provider)
+    $key = "$($Provider.BaseUrl.ToLower().TrimEnd('/'))"
+    $map = Get-SysPilotAiProviderFailures
+    if ($map.ContainsKey($key)) {
+        $map.Remove($key)
+        $f = Get-SysPilotAiProviderFailureFile
+        try {
+            $obj = [ordered]@{}; foreach ($k in $map.Keys) { $obj[$k] = $map[$k].ToString('o') }
+            ($obj | ConvertTo-Json -Depth 3) | Set-Content $f -Encoding UTF8
+        } catch {}
+    }
+}
+
 function Get-SysPilotAiUsageFile {
     return (Join-Path $env:LOCALAPPDATA 'SysPilot\ai-usage.json')
 }
@@ -3171,19 +3228,50 @@ function Invoke-SysPilotAiChat {
     # auf einen bekannten Schlaefer), wer schnell ist volle Zeit.
     $latMap = @{}
     try { $latMap = Get-SysPilotAiLatencies } catch {}
+    # Persistente Fehlschlaege (datei-uebergreifend, 15min TTL) +
+    # Health-Tote: werden uebersprungen, solange gesunde Provider
+    # in der Kette sind - verhindert Minuten Wartezeit auf Leichen.
+    $provFails = @{}
+    try { $provFails = Get-SysPilotAiProviderFailures } catch {}
+    $provFailCut = (Get-Date).AddMinutes(-15)
+    $healthDead = @{}
+    $aliveCount = 0
+    try {
+        $hm = Get-SysPilotAiProviderHealth
+        $hCut = (Get-Date).AddHours(-6)
+        foreach ($kv in @($hm.GetEnumerator())) {
+            try { if (-not $kv.Value.Ok -and [datetime]$kv.Value.At -gt $hCut) { $healthDead[$kv.Key] = $true } } catch {}
+        }
+        foreach ($pp in $providers) {
+            $pk2 = "$($pp.BaseUrl)".ToLower().TrimEnd('/')
+            if (-not $healthDead.ContainsKey($pk2)) { $aliveCount++ }
+        }
+    } catch { $aliveCount = $providers.Count }
     $swTotal = [Diagnostics.Stopwatch]::StartNew()
     foreach ($p in $providers) {
         # Auto-Modus: kuerzlich fehlgeschlagene Provider ueberspringen
-        # (15 min TTL) - verhindert, dass die Kette bei jedem Versand
-        # Dutzende tote Endpunkte mit Timeouts abarbeitet.
+        # (15 min TTL, Datei + Session) - verhindert, dass die Kette
+        # bei jedem Versand Dutzende tote Endpunkte abarbeitet.
         $pk = $p.BaseUrl.ToLower().TrimEnd('/')
-        if (-not $ProviderName -and $script:AiProviderFailCache.ContainsKey($pk)) {
-            $ft = $script:AiProviderFailCache[$pk]
-            if (((Get-Date) - $ft).TotalMinutes -lt 15) {
-                if ($OnStatus) { try { & $OnStatus @{ Type='skip'; Provider=[string]$p.Name; Reason='kuerzlich fehlgeschlagen' } } catch {} }
-                continue
+        $failHit = $false
+        if (-not $ProviderName) {
+            if ($script:AiProviderFailCache.ContainsKey($pk)) {
+                $ft = $script:AiProviderFailCache[$pk]
+                if (((Get-Date) - $ft).TotalMinutes -lt 15) { $failHit = $true }
+                else { $script:AiProviderFailCache.Remove($pk) }
             }
-            $script:AiProviderFailCache.Remove($pk)
+            if (-not $failHit -and $provFails.ContainsKey($pk) -and $provFails[$pk] -gt $provFailCut) { $failHit = $true }
+        }
+        if ($failHit) {
+            if ($OnStatus) { try { & $OnStatus @{ Type='skip'; Provider=[string]$p.Name; Reason='kuerzlich fehlgeschlagen' } } catch {} }
+            continue
+        }
+        # Health-tot (<6h /models-FAIL): ueberspringen solange es
+        # ueberhaupt gesunde Provider gibt. Strikter Pin/ProviderName
+        # ignoriert das (User-Wahl hat Vorrang).
+        if (-not $ProviderName -and -not $strict -and $aliveCount -gt 0 -and $healthDead.ContainsKey($pk)) {
+            if ($OnStatus) { try { & $OnStatus @{ Type='skip'; Provider=[string]$p.Name; Reason='health-fail' } } catch {} }
+            continue
         }
         # Provider-Cooldown (Quota komplett erschoepft - ALLE Modelle
         # lieferten 429): 30 min ueberspringen, statt bei jedem Chat
@@ -3280,6 +3368,7 @@ function Invoke-SysPilotAiChat {
                     try { Add-SysPilotAiUsageRecord -Provider $p -Model $model -Tokens ([int64]$(if ($resp.usage.total_tokens) { $resp.usage.total_tokens } else { 0 })) } catch {}
                     try { Add-SysPilotAiLatency -Provider $p -ElapsedMs $swP.ElapsedMilliseconds } catch {}
                     try { Clear-SysPilotAiProviderCooldown -Provider $p } catch {}
+                    try { Clear-SysPilotAiProviderFailure -Provider $p } catch {}
                     return @{ Ok=$true; Text=''; Provider=$p.Name; Model=$model; Kind=[string]$p.Kind; Thinking=$thinkTxt; Error=''; ToolCalls=$calls; ElapsedMs=$swTotal.ElapsedMilliseconds }
                 }
                 $txt = $msg.content
@@ -3290,6 +3379,7 @@ function Invoke-SysPilotAiChat {
                     try { Add-SysPilotAiUsageRecord -Provider $p -Model $model -Tokens ([int64]$(if ($resp.usage.total_tokens) { $resp.usage.total_tokens } else { 0 })) } catch {}
                     try { Add-SysPilotAiLatency -Provider $p -ElapsedMs $swP.ElapsedMilliseconds } catch {}
                     try { Clear-SysPilotAiProviderCooldown -Provider $p } catch {}
+                    try { Clear-SysPilotAiProviderFailure -Provider $p } catch {}
                     return @{ Ok=$true; Text=($txt -join "`n").Trim(); Provider=$p.Name; Model=$model; Kind=[string]$p.Kind; Thinking=$thinkTxt; Error=''; ToolCalls=@(); ElapsedMs=$swTotal.ElapsedMilliseconds }
                 }
                 $providerErr = 'leere Antwort'
@@ -3319,6 +3409,7 @@ function Invoke-SysPilotAiChat {
                 }
                 $providerErr = "$($p.Name): $errMsg"
                 $script:AiProviderFailCache[$pk] = Get-Date
+                try { Add-SysPilotAiProviderFailure -Provider $p } catch {}
                 Write-SysPilotLog "KI-Chat $($p.Name) fehlgeschlagen: $errMsg"
                 if ($OnStatus) { try { $es = ($errMsg -replace '\s+',' '); if ($es.Length -gt 80) { $es = $es.Substring(0,80) }; & $OnStatus @{ Type='fail'; Provider=[string]$p.Name; Model=[string]$model; Error=$es; ElapsedMs=$swP.ElapsedMilliseconds } } catch {} }
                 break
@@ -14616,6 +14707,8 @@ Export-ModuleMember -Function `
     Test-SysPilotAiModelCooledDown, Clear-SysPilotAiModelCooldown, `
     Get-SysPilotAiProviderCooldowns, Set-SysPilotAiProviderCooldown,
     Test-SysPilotAiProviderCooledDown, Clear-SysPilotAiProviderCooldown, `
+    Get-SysPilotAiProviderFailures, Add-SysPilotAiProviderFailure,
+    Clear-SysPilotAiProviderFailure, `
     Get-SysPilotAiUsage, Add-SysPilotAiUsageRecord, Get-SysPilotAiUsageSummary, `
     Get-SysPilotAiBudgetMode, Set-SysPilotAiBudgetMode, `
     Get-SysPilotAiMonthlyTokenBudget, Set-SysPilotAiMonthlyTokenBudget, `

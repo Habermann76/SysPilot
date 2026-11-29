@@ -169,12 +169,16 @@ $xaml = @"
       </Style.Triggers>
     </Style>
     <Style TargetType="ComboBoxItem">
-      <Setter Property="Foreground" Value="#FFE0E0E0"/><Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="#FFE0E0E0"/><Setter Property="Background" Value="#FF2D2D44"/>
       <Setter Property="Padding" Value="8,4"/>
       <Style.Triggers>
         <Trigger Property="IsHighlighted" Value="True"><Setter Property="Background" Value="#FF34344E"/><Setter Property="Foreground" Value="#FFEAEAF2"/></Trigger>
         <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#CCE4EAF2"/><Setter Property="Foreground" Value="#FF1E1E2E"/></Trigger>
       </Style.Triggers>
+    </Style>
+    <Style TargetType="TextBox">
+      <Setter Property="Background" Value="#FF252538"/><Setter Property="Foreground" Value="#FFEAEAF2"/>
+      <Setter Property="BorderBrush" Value="#FF4A4A6A"/><Setter Property="Padding" Value="5,3"/>
     </Style>
   </Window.Resources>
 
