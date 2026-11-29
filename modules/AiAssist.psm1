@@ -5495,6 +5495,130 @@ function Show-SysPilotFirefliesTalk {
     }
 }
 
+function Show-SysPilotFreeWebApisMenu {
+    <# Kostenlose Web-APIs OHNE Key/Account: Wetter (Open-Meteo),
+       Wikipedia, Wechselkurse (Frankfurter/ECB), Geocoding
+       (Nominatim/OSM), IP-Standort (ip-api), Buecher (Open
+       Library), Rezepte (TheMealDB), Sprueche (ZenQuotes). #>
+    $ua = @{ 'User-Agent' = 'SysPilot/0.9.5 (Windows-Tool; github.com/Habermann76/SysPilot)' }
+    $pause = { Read-SysPilotChoice 'Weiter mit Enter' | Out-Null }
+    $wmo = @{
+        0='klar';1='ueberwiegend klar';2='teils bewolkt';3='bedeckt';45='Nebel';48='Reifnebel';
+        51='leichter Nieselregen';53='Nieselregen';55='starker Nieselregen';56='Gefrierniesel';57='stark. Gefrierniesel';
+        61='leichter Regen';63='Regen';65='starker Regen';66='Gefrierregen';67='stark. Gefrierregen';
+        71='leichter Schnee';73='Schnee';75='starker Schnee';77='Schneekoerner';
+        80='leichte Schauer';81='Schauer';82='starke Schauer';85='Schneeschauer';86='starke Schneeschauer';
+        95='Gewitter';96='Gewitter + Hagel';99='starkes Gewitter + Hagel'
+    }
+    while ($true) {
+        $items = @(
+            @{ Label='[W] Wetter (Open-Meteo: jetzt + morgen)'; Color='Green'; Tag='weather' },
+            @{ Label='[P] Wikipedia-Artikel (Zusammenfassung + Links)'; Color='Cyan'; Tag='wiki' },
+            @{ Label='[K] Wechselkurse (Frankfurter/ECB, 30+ Whg.)'; Color='Cyan'; Tag='fx' },
+            @{ Label='[G] Adresse -> Koordinaten (Nominatim/OpenStreetMap)'; Color='Cyan'; Tag='geo' },
+            @{ Label='[I] IP-Standort (ip-api.com: Stadt, ISP, Proxy?)'; Color='Cyan'; Tag='ipgeo' },
+            @{ Label='[B] Buch suchen (Open Library)'; Color='Cyan'; Tag='books' },
+            @{ Label='[R] Zufalls-Rezept (TheMealDB)'; Color='Cyan'; Tag='meal' },
+            @{ Label='[Z] Zufalls-Spruch (ZenQuotes)'; Color='DarkGray'; Tag='quote' },
+            @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
+        )
+        $sel = Show-SysPilotArrowMenu -Items $items -Title 'Kostenlose Web-APIs (kein Key noetig)' -Footer 'Enter = Aktion, Esc = zurueck'
+        if ($null -eq $sel) { return }
+        try {
+            switch ($sel) {
+                'weather' {
+                    $city = Read-SysPilotInput 'Stadt (z.B. Berlin, Muenchen, Hamburg)'
+                    if (-not $city) { continue }
+                    $g = @(Invoke-RestMethod "https://nominatim.openstreetmap.org/search?q=$([uri]::EscapeDataString($city))&format=json&limit=1" -Headers $ua -TimeoutSec 15)
+                    if ($g.Count -eq 0) { Write-Host '  Ort nicht gefunden.' -ForegroundColor Yellow; & $pause; continue }
+                    $lat = [double]$g[0].lat; $lon = [double]$g[0].lon
+                    $w = Invoke-RestMethod "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,weather_code&timezone=auto&forecast_days=2" -TimeoutSec 15
+                    $c = $w.current; $d = $w.daily
+                    $cond = $wmo[[int]$c.weather_code]; if (-not $cond) { $cond = "Code $($c.weather_code)" }
+                    Write-Host "`n  $($g[0].display_name)" -ForegroundColor Cyan
+                    Write-Host ("  Jetzt: {0}°C (gefuehlt {1}°C), {2}, {3}% Feuchte, Wind {4} km/h" -f $c.temperature_2m, $c.apparent_temperature, $cond, $c.relative_humidity_2m, $c.wind_speed_10m) -ForegroundColor White
+                    if ($d.temperature_2m_max.Count -ge 2) {
+                        $c2 = $wmo[[int]$d.weather_code[1]]; if (-not $c2) { $c2 = "Code $($d.weather_code[1])" }
+                        Write-Host ("  Morgen: {0}°C / {1}°C, {2}" -f $d.temperature_2m_min[1], $d.temperature_2m_max[1], $c2) -ForegroundColor White
+                    }
+                    Write-Host '  (Open-Meteo + Nominatim, keine Key noetig)' -ForegroundColor DarkGray
+                }
+                'wiki' {
+                    $q = Read-SysPilotInput 'Suchbegriff (z.B. PowerShell, Typografie)'
+                    if (-not $q) { continue }
+                    $s = @(Invoke-RestMethod "https://de.wikipedia.org/w/api.php?action=opensearch&search=$([uri]::EscapeDataString($q))&limit=5&namespace=0&format=json" -Headers $ua -TimeoutSec 15)
+                    $titles = @($s[1]); $descs = @($s[2]); $urls = @($s[3])
+                    if ($titles.Count -eq 0) { Write-Host '  Keine Treffer.' -ForegroundColor Yellow; & $pause; continue }
+                    for ($i = 0; $i -lt [Math]::Min(5, $titles.Count); $i++) {
+                        Write-Host "`n  $($titles[$i])" -ForegroundColor Cyan
+                        if ($descs[$i]) { Write-Host "  $($descs[$i])" -ForegroundColor DarkGray }
+                        Write-Host "  $($urls[$i])" -ForegroundColor DarkYellow
+                    }
+                }
+                'fx' {
+                    $base = Read-SysPilotInput 'Basis-Waehrung (Enter=EUR, z.B. USD, CHF, GBP)'
+                    if (-not $base) { $base = 'EUR' }
+                    $r = Invoke-RestMethod "https://api.frankfurter.dev/v1/latest?base=$($base.Trim().ToUpper())" -TimeoutSec 15
+                    Write-Host "`n  $($r.base) -> $(Get-Date $r.date -Format 'dd.MM.yyyy')" -ForegroundColor Cyan
+                    $rates = @($r.rates.PSObject.Properties | Sort-Object { [double]$_.Value } -Descending | Select-Object -First 15)
+                    foreach ($x in $rates) { Write-Host ("  {0,-5} {1}" -f $x.Name, $x.Value) -ForegroundColor White }
+                    Write-Host "  ($($r.rates.PSObject.Properties.Count) Waehrungen, Frankfurter/ECB - nur werktags aktualisiert)" -ForegroundColor DarkGray
+                }
+                'geo' {
+                    $a = Read-SysPilotInput 'Adresse (z.B. Hauptstrasse 1, 10115 Berlin)'
+                    if (-not $a) { continue }
+                    $g = @(Invoke-RestMethod "https://nominatim.openstreetmap.org/search?q=$([uri]::EscapeDataString($a))&format=json&limit=3" -Headers $ua -TimeoutSec 15)
+                    if ($g.Count -eq 0) { Write-Host '  Keine Treffer.' -ForegroundColor Yellow; & $pause; continue }
+                    foreach ($x in $g) {
+                        Write-Host "`n  $($x.display_name)" -ForegroundColor Cyan
+                        Write-Host "  lat $($x.lat), lon $($x.lon)  |  osm: $($x.osm_type)/$($x.osm_id)" -ForegroundColor DarkGray
+                    }
+                }
+                'ipgeo' {
+                    $r = Invoke-RestMethod 'http://ip-api.com/json/?fields=status,country,regionName,city,zip,lat,lon,isp,org,as,mobile,proxy,hosting,query' -TimeoutSec 15
+                    if ($r.status -ne 'success') { Write-Host "  Fehler: $($r.message)" -ForegroundColor Red }
+                    else {
+                        Write-Host "`n  Deine IP: $($r.query)" -ForegroundColor Cyan
+                        Write-Host "  $($r.city), $($r.regionName), $($r.country) ($($r.zip))" -ForegroundColor White
+                        Write-Host "  Koordinaten: $($r.lat), $($r.lon)" -ForegroundColor DarkGray
+                        Write-Host "  ISP: $($r.isp) | Org: $($r.org) | AS: $($r.as)" -ForegroundColor DarkGray
+                        $flags = @(); if ($r.mobile) { $flags += 'mobil' }; if ($r.proxy) { $flags += 'proxy/VPN' }; if ($r.hosting) { $flags += 'rechenzentrum' }
+                        if ($flags.Count -gt 0) { Write-Host "  Hinweise: $($flags -join ', ')" -ForegroundColor Yellow }
+                    }
+                }
+                'books' {
+                    $q = Read-SysPilotInput 'Buch-Titel oder Autor'
+                    if (-not $q) { continue }
+                    $r = Invoke-RestMethod "https://openlibrary.org/search.json?q=$([uri]::EscapeDataString($q))&limit=8&fields=title,author_name,first_publish_year,cover_i,edition_count" -TimeoutSec 20
+                    Write-Host "`n  $($r.numFound) Treffer - Top 8:" -ForegroundColor Cyan
+                    foreach ($b in @($r.docs)) {
+                        $au = if ($b.author_name) { (@($b.author_name) | Select-Object -First 2) -join ', ' } else { '-' }
+                        $cov = if ($b.cover_i) { "cover $($b.cover_i)" } else { 'kein Cover' }
+                        Write-Host ("  {0}  |  {1}  |  {2}  ({3})" -f $b.title, $au, $b.first_publish_year, $cov) -ForegroundColor White
+                    }
+                }
+                'meal' {
+                    $r = Invoke-RestMethod 'https://www.themealdb.com/api/json/v1/1/random.php' -TimeoutSec 15
+                    $m = @($r.meals)[0]
+                    Write-Host "`n  $($m.strMeal)" -ForegroundColor Cyan
+                    Write-Host "  Kategorie: $($m.strCategory) | Kueche: $($m.strArea)" -ForegroundColor DarkGray
+                    Write-Host "  Tags: $($m.strTags)" -ForegroundColor DarkGray
+                    if ($m.strMealThumb) { try { Start-Process $m.strMealThumb } catch {} }
+                    Write-Host "  Video: $($m.strYoutube)" -ForegroundColor DarkYellow
+                }
+                'quote' {
+                    $r = @(Invoke-RestMethod 'https://zenquotes.io/api/random' -TimeoutSec 15)
+                    foreach ($x in $r) {
+                        Write-Host "`n  ""$($x.q)""" -ForegroundColor White
+                        Write-Host "  - $($x.a)" -ForegroundColor DarkCyan
+                    }
+                }
+            }
+        } catch { Write-Host "  API-Fehler: $($_.Exception.Message)" -ForegroundColor Red }
+        & $pause
+    }
+}
+
 function Show-SysPilotAiEndpointsMenu {
     <# Non-Chat-API-Endpunkte (getrennt von /chat/completions, wie bei
        PocketAI & Co.): /models, /embeddings, /images/generations,
@@ -5506,6 +5630,7 @@ function Show-SysPilotAiEndpointsMenu {
         $items = @(
             @{ Label="[V] Voice (Modus: $vm, TTS: $tts) - Aufnahme->Chat->Sprachausgabe"; Color='Green'; Tag='voice' },
             @{ Label='[P] Pollinations-Bild generieren (KOSTENLOS, kein Key noetig)'; Color='Green'; Tag='pollimg' },
+            @{ Label='[F] Kostenlose Web-APIs (Wetter, Wiki, Kurse, Geo, IP, Buecher, Rezepte) - kein Key'; Color='Green'; Tag='freeapi' },
             @{ Label='[M] Provider-Endpunkte (Modelle/Embeddings/Bilder/Audio)'; Color='Cyan'; Tag='prov' },
             @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
         )
@@ -5542,6 +5667,7 @@ function Show-SysPilotAiEndpointsMenu {
             }
             continue
         }
+        if ($sel -eq 'freeapi') { Show-SysPilotFreeWebApisMenu; continue }
         if ($sel -eq 'pollimg') {
             $prompt = Read-SysPilotInput 'Bild-Prompt'
             if (-not $prompt) { continue }
