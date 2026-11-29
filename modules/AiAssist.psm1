@@ -6371,15 +6371,21 @@ function Show-SysPilotAiOnboarding {
     }
     Write-Host ''
     $acts = @(
-        @{ Label = 'Lokalen KI-Server installieren (Ollama - kostenlos, unlimitiert)'; Color='Green'; Tag='ollama' },
+        @{ Label = 'SOFORT loslegen: Pollinations (kostenlos, KEIN Key noetig)'; Color='Green'; Tag='polli' },
+        @{ Label = 'Kostenloser API-Key holen (Groq - sehr schnell, Gemini, OpenRouter u.a.)'; Color='Yellow'; Tag='key' },
+        @{ Label = 'Lokalen KI-Server installieren (Ollama - kostenlos, unlimitiert)'; Color='Cyan'; Tag='ollama' },
         @{ Label = 'Router-Tool installieren (OmniRoute npm / freelm pip / FreeLLMAPI Docker)'; Color='Cyan'; Tag='routers' },
-        @{ Label = 'Cloud-API-Key eintragen (Gemini, Groq, OpenRouter u.a.)'; Color='Yellow'; Tag='key' },
-        @{ Label = 'Pollinations (free) reicht vorerst - spaeter einrichten'; Color='DarkGray'; Tag='later' },
         @{ Label = 'Abbrechen'; Color='DarkGray'; Tag='back' }
     )
     $sel = Show-SysPilotArrowMenu -Items $acts -Title 'Ersteinrichtung KI-Assistenz' -Footer 'Enter = Aktion, Esc = abbruch'
     if ($null -eq $sel -or $sel -eq 'back') { return }
     switch ($sel) {
+        'polli' {
+            Write-Host "`n  Teste Pollinations (free, kein Key noetig) ..." -ForegroundColor Cyan
+            $r = Invoke-SysPilotAiChat -Prompt 'Antworte nur mit dem Wort: OK' -ProviderName 'Pollinations (free)' -TimeoutSec 45 -NoProtocol
+            if ($r.Ok) { Write-Host "  [OK] Funktioniert ($($r.Model)) - Herbert ist sofort nutzbar." -ForegroundColor Green }
+            else { Write-Host "  [!] $($r.Error) - Pollinations bleibt trotzdem als Fallback aktiv." -ForegroundColor Yellow }
+        }
         'ollama' {
             if (Get-Command winget -ErrorAction SilentlyContinue) {
                 Write-Host "`n  winget install Ollama.Ollama ..." -ForegroundColor Cyan
@@ -6397,9 +6403,6 @@ function Show-SysPilotAiOnboarding {
         }
         'key' {
             Show-SysPilotAiQuickKeySetup
-        }
-        'later' {
-            Write-Host '  OK - Pollinations (free) wird als Fallback genutzt.' -ForegroundColor DarkGray
         }
     }
     if ($sel -ne 'back') { Set-SysPilotAiOnboarded }
@@ -6454,6 +6457,10 @@ function Show-SysPilotAiQuickKeySetup {
        Key einfuegen, Modell, Test, speichern. Deckt den "5-10 gute
        Provider mit enough Kontingent"-Fall ab. #>
     $sugg = @(Get-SysPilotAiProviderCatalog)
+    # Einsteiger-Picks zuerst: Groq (sehr schnell), Gemini (grosszuegiges
+    # Freikontingent), OpenRouter (ein Key fuer alles) - Sortierung ist
+    # stabil, der Rest bleibt in Katalog-Reihenfolge.
+    $sugg = @($sugg | Sort-Object { if ($_.Name -match 'Groq|Gemini|OpenRouter') { 0 } else { 1 } })
     $items = foreach ($s in $sugg) {
         @{ Label = "$($s.Name) - $($s.Note)"; Color='Yellow'; Tag=$s }
     }
