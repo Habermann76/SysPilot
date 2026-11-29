@@ -304,6 +304,7 @@ $xaml = @"
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
           </Grid.RowDefinitions>
@@ -342,10 +343,20 @@ $xaml = @"
             <TextBlock x:Name="TxtKiRoute" FontSize="10" Foreground="#FF9CCC65" VerticalAlignment="Center" Margin="12,0,0,0"
                        ToolTip="Aktive Route: Auto = Cloud zuerst, lokal als Fallback. Kind = Cloud/Lokal/Free"/>
           </StackPanel>
-          <ScrollViewer x:Name="KiChatScroll" Grid.Row="2" Margin="0,8,0,0" VerticalScrollBarVisibility="Auto">
+          <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,4,0,0">
+            <CheckBox x:Name="ChkKiPlanSep" Content="Plan separat" FontSize="10" Foreground="#FF9E9E9E" VerticalAlignment="Center"
+                      ToolTip="Interne Routine-Aufgaben (News-Summaries, Kuration, Debug-Analysen) auf eigenes guenstiges Modell legen - schont das Monats-Budget. Aus = Plan nutzt dieselbe Route wie der Chat"/>
+            <TextBlock Text="Plan-Provider:" FontSize="10" Foreground="#FF9E9E9E" VerticalAlignment="Center" Margin="10,0,4,0"/>
+            <ComboBox x:Name="CmbKiPlanProvider" Width="140" VerticalAlignment="Center" IsEnabled="False"
+                      Background="#FF252538" Foreground="#FFEAEAF2" ToolTip="Provider fuer interne Plan-Aufgaben"/>
+            <TextBlock Text="Plan-Modell:" FontSize="10" Foreground="#FF9E9E9E" VerticalAlignment="Center" Margin="10,0,4,0"/>
+            <ComboBox x:Name="CmbKiPlanModel" Width="170" VerticalAlignment="Center" IsEditable="True" IsEnabled="False"
+                      Background="#FF252538" Foreground="#FFEAEAF2" ToolTip="Modell fuer Plan-Aufgaben (leer = automatisch gewaehltes Bestes)"/>
+          </StackPanel>
+          <ScrollViewer x:Name="KiChatScroll" Grid.Row="3" Margin="0,8,0,0" VerticalScrollBarVisibility="Auto">
             <StackPanel x:Name="KiChatLog"/>
           </ScrollViewer>
-          <Grid Grid.Row="3" Margin="0,8,0,0">
+          <Grid Grid.Row="4" Margin="0,8,0,0">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*"/>
               <ColumnDefinition Width="Auto"/>
@@ -413,7 +424,7 @@ $script:hogSort = 'RAM_MB'
 $script:hogTips = $null
 
 # === Schwebender KI-Assistent (Overlay) ===
-foreach ($n in 'KiOverlay','KiChatPanel','KiChatHeader','KiChatLog','KiChatScroll','KiChatInput','BtnKiSend','BtnKiClose','BtnKiFloat','ChkKiHints','ChkKiAnn','BtnKiProviders','BtnKiPerm','BtnKiExt','BtnKiMenu','CmbKiProvider','CmbKiModel','BtnKiNew','TxtKiRoute','BtnKiMic','BtnKiSpeak','BtnKiListen') {
+foreach ($n in 'KiOverlay','KiChatPanel','KiChatHeader','KiChatLog','KiChatScroll','KiChatInput','BtnKiSend','BtnKiClose','BtnKiFloat','ChkKiHints','ChkKiAnn','BtnKiProviders','BtnKiPerm','BtnKiExt','BtnKiMenu','CmbKiProvider','CmbKiModel','BtnKiNew','TxtKiRoute','BtnKiMic','BtnKiSpeak','BtnKiListen','ChkKiPlanSep','CmbKiPlanProvider','CmbKiPlanModel') {
     $ctrl[$n] = $win.FindName($n)
 }
 $script:kiHistory = @()
@@ -949,6 +960,7 @@ function Update-SysPilotKiProviderList {
             }
         }
     } catch {}
+    $script:kiProvList = $list
     $ctrl.CmbKiProvider.ItemsSource = $list
     $ctrl.CmbKiProvider.DisplayMemberPath = 'Label'
     if ($ctrl.CmbKiProvider.SelectedIndex -lt 0 -or $ctrl.CmbKiProvider.SelectedItem -eq $null) {
@@ -1000,6 +1012,90 @@ $ctrl.CmbKiProvider.Add_SelectionChanged({
     $script:kiMdlTimer.Start()
 })
 Update-SysPilotKiProviderList
+
+# === Plan/Act-Rollen (GUI): 'Plan separat' = interne Routine-Aufgaben
+#     (News, Kuration, Debug) auf eigenes Provider/Modell pinnen -
+#     schont Budget. Geteilt mit dem Konsolen-Menue "Plan-Rolle". ===
+$script:kiPlanMdlJob = $null
+$script:kiPlanPendingModel = $null
+$script:kiPlanMdlTimer = New-Object System.Windows.Threading.DispatcherTimer
+$script:kiPlanMdlTimer.Interval = [TimeSpan]::FromMilliseconds(700)
+$script:kiPlanMdlTimer.Add_Tick({
+    if (-not $script:kiPlanMdlJob -or $script:kiPlanMdlJob.State -eq 'Running') { return }
+    $script:kiPlanMdlTimer.Stop()
+    try {
+        $ids = @(Receive-Job $script:kiPlanMdlJob -ErrorAction Stop)
+        $ctrl.CmbKiPlanModel.ItemsSource = $ids
+        if ($ids.Count -gt 0) {
+            $pref = @($ids | Where-Object { $_ -match '(?i)free|mini|flash|small|8b|7b|instruct' } | Select-Object -First 1)
+            $ctrl.CmbKiPlanModel.Text = $(if ($pref) { $pref } else { $ids[0] })
+        }
+        if ($script:kiPlanPendingModel) { $ctrl.CmbKiPlanModel.Text = $script:kiPlanPendingModel; $script:kiPlanPendingModel = $null }
+        Save-SysPilotKiPlanSelection
+    } catch {}
+    Remove-Job $script:kiPlanMdlJob -Force -ErrorAction SilentlyContinue
+    $script:kiPlanMdlJob = $null
+})
+function Save-SysPilotKiPlanSelection {
+    <# Persistiert Plan-Auswahl (Provider + Modell) in die Config. #>
+    try {
+        if (-not $ctrl.ChkKiPlanSep.IsChecked) { Set-SysPilotAiPlanSelection -Provider '' -Model ''; return }
+        $pn = ''
+        $sel = $ctrl.CmbKiPlanProvider.SelectedItem
+        if ($sel -and $sel.Name) { $pn = [string]$sel.Name }
+        if (-not $pn) { Set-SysPilotAiPlanSelection -Provider '' -Model ''; return }
+        Set-SysPilotAiPlanSelection -Provider $pn -Model ("$($ctrl.CmbKiPlanModel.Text)".Trim())
+    } catch {}
+}
+function Update-SysPilotKiPlanModelList {
+    <# Laedt /models des Plan-Providers async in die Plan-Modell-Combo. #>
+    param($provObj)
+    $ctrl.CmbKiPlanModel.ItemsSource = @()
+    $ctrl.CmbKiPlanModel.Text = ''
+    if (-not $provObj) { return }
+    if ($script:kiPlanMdlJob) { try { Remove-Job $script:kiPlanMdlJob -Force } catch {} }
+    $script:kiPlanMdlJob = Start-Job -ScriptBlock {
+        param($modDir,$p)
+        Import-Module (Join-Path $modDir 'AiAssist.psm1') -Force -WarningAction SilentlyContinue
+        Import-Module (Join-Path $modDir 'Common.psm1') -Force -WarningAction SilentlyContinue
+        $pr = [pscustomobject]@{ Name=$p.Name; BaseUrl=$p.BaseUrl; Model=$p.Model; ApiKey=$p.ApiKey; Kind=$p.Kind }
+        $r = Get-SysPilotAiProviderModels -Provider $pr -TimeoutSec 12
+        foreach ($m in @($r.Models)) { Write-Output $m.Id }
+        if ($r.Models.Count -eq 0 -and $pr.Model) { Write-Output $pr.Model }
+    } -ArgumentList $script:Root,$provObj
+    $script:kiPlanMdlTimer.Start()
+}
+$ctrl.ChkKiPlanSep.Add_Checked({
+    $ctrl.CmbKiPlanProvider.IsEnabled = $true
+    $ctrl.CmbKiPlanModel.IsEnabled = $true
+    Save-SysPilotKiPlanSelection
+})
+$ctrl.ChkKiPlanSep.Add_Unchecked({
+    $ctrl.CmbKiPlanProvider.IsEnabled = $false
+    $ctrl.CmbKiPlanModel.IsEnabled = $false
+    Set-SysPilotAiPlanSelection -Provider '' -Model ''
+})
+$ctrl.CmbKiPlanProvider.ItemsSource = @($script:kiProvList)
+$ctrl.CmbKiPlanProvider.DisplayMemberPath = 'Label'
+$ctrl.CmbKiPlanProvider.Add_SelectionChanged({
+    $sel = $ctrl.CmbKiPlanProvider.SelectedItem
+    Update-SysPilotKiPlanModelList -provObj $(if ($sel) { $sel.Prov } else { $null })
+    Save-SysPilotKiPlanSelection
+})
+$ctrl.CmbKiPlanModel.Add_LostFocus({ Save-SysPilotKiPlanSelection })
+# Gespeicherte Plan-Auswahl beim Start wiederherstellen
+try {
+    $plan0 = Get-SysPilotAiPlanSelection
+    if ($plan0.Provider) {
+        $ctrl.ChkKiPlanSep.IsChecked = $true
+        $ctrl.CmbKiPlanProvider.IsEnabled = $true
+        $ctrl.CmbKiPlanModel.IsEnabled = $true
+        $hit = @($ctrl.CmbKiPlanProvider.Items | Where-Object { $_.Name -eq $plan0.Provider } | Select-Object -First 1)
+        if ($hit.Count -gt 0) { $ctrl.CmbKiPlanProvider.SelectedItem = $hit[0] }
+        if ($plan0.Model) { $script:kiPlanPendingModel = $plan0.Model }
+    }
+} catch {}
+
 $ctrl.BtnKiNew.Add_Click({
     $script:kiHistory = @()
     $script:kiImages = @()
