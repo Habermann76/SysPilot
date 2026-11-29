@@ -638,6 +638,81 @@ function Get-SysPilotAiYoutubeSearch {
     } catch { return @() }
 }
 
+function Get-SysPilotAiVideoTips {
+    <# Kuratierte YouTube-Video-Tipps fuer Herbert: Free-API-Keys,
+       lokale Modelle, KI-News. yt-dlp-Suche, 24h-Cache in
+       %LOCALAPPDATA%\SysPilot\ai-videos.json (ohne Cache sind die
+       Suchen zu langsam fuer Chat-Vorschlaege). #>
+    param([Parameter(Mandatory)][ValidateSet('keys','local','news','all')][string]$Category = 'all')
+    $cats = @{
+        keys  = @('free LLM API key tutorial 2026','Groq API free tier tutorial','OpenRouter free models tutorial','how to get free AI API keys')
+        local = @('run LLM locally Ollama tutorial','GGUF model llama.cpp run locally','local AI model setup guide')
+        news  = @('AI news weekly','local LLM news','open source AI models news')
+    }
+    if ($Category -eq 'all') { $useCats = @('keys','local','news') } else { $useCats = @($Category) }
+    $cacheFile = Join-Path $env:LOCALAPPDATA 'SysPilot\ai-videos.json'
+    $cache = @{}
+    try { if (Test-Path $cacheFile) { $j = Get-Content $cacheFile -Raw -Encoding UTF8 | ConvertFrom-Json; foreach ($pr in $j.PSObject.Properties) { $cache[$pr.Name] = $pr.Value } } } catch {}
+    $out = @()
+    $dirty = $false
+    foreach ($cat in $useCats) {
+        $ce = $cache[$cat]
+        $fresh = $false
+        if ($ce -and $ce.fetched) { try { $fresh = ((Get-Date) - [datetime]$ce.fetched).TotalHours -lt 24 } catch {} }
+        if ($fresh -and $ce.videos) {
+            foreach ($v in @($ce.videos)) { $out += [pscustomobject]@{ Category=$cat; Title=[string]$v.Title; Url=[string]$v.Url; Duration=$v.Duration } }
+            continue
+        }
+        # Cache veraltet/leer -> suchen (max. 2 Queries pro Kategorie)
+        $vids = @()
+        foreach ($q in @($cats[$cat] | Select-Object -First 2)) {
+            $vids += @(Get-SysPilotAiYoutubeSearch -Query $q -Limit 4)
+            if ($vids.Count -ge 8) { break }
+        }
+        # Dedupe nach URL, max 8
+        $seen = @{}; $clean = @()
+        foreach ($v in $vids) { if ($v.Url -and -not $seen.ContainsKey($v.Url)) { $seen[$v.Url]=$true; $clean += $v; if ($clean.Count -ge 8) { break } } }
+        $cache[$cat] = @{ fetched=(Get-Date).ToString('o'); videos=@($clean | ForEach-Object { @{ Title=$_.Title; Url=$_.Url; Duration=$_.Duration } }) }
+        $dirty = $true
+        foreach ($v in $clean) { $out += [pscustomobject]@{ Category=$cat; Title=$v.Title; Url=$v.Url; Duration=$v.Duration } }
+    }
+    if ($dirty) {
+        try {
+            $dir = Split-Path $cacheFile -Parent
+            if (-not (Test-Path $dir)) { New-Item $dir -ItemType Directory -Force | Out-Null }
+            ($cache | ConvertTo-Json -Depth 5) | Set-Content $cacheFile -Encoding UTF8
+        } catch {}
+    }
+    return $out
+}
+
+function Show-SysPilotAiVideoTips {
+    <# Video-Tipps-Menue: Kategorie -> YouTube-Treffer -> oeffnen. #>
+    while ($true) {
+        $items = @(
+            @{ Label='[K] Free API Keys / Provider-Setups (YouTube-Anleitungen)'; Color='Green'; Tag='keys' },
+            @{ Label='[L] Lokale KI-Modelle laufen lassen (Ollama, GGUF, llama.cpp)'; Color='Cyan'; Tag='local' },
+            @{ Label='[N] KI-News Videos'; Color='Yellow'; Tag='news' },
+            @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
+        )
+        $cat = Show-SysPilotArrowMenu -Items $items -Title 'KI-Video-Tipps (YouTube)' -Footer 'Enter = Kategorie, Esc = zurueck'
+        if ($null -eq $cat) { return }
+        if ($cat -eq 'keys' -or $cat -eq 'local' -or $cat -eq 'news') {
+            Write-Host "  Lade Video-Vorschlaege ($cat) ..." -ForegroundColor Cyan
+            $vids = @(Get-SysPilotAiVideoTips -Category $cat)
+            if ($vids.Count -eq 0) { Write-Host '  Keine Videos gefunden (yt-dlp fehlt oder offline).' -ForegroundColor Yellow; Read-SysPilotChoice 'Weiter' | Out-Null; continue }
+            $vitems = foreach ($v in $vids) {
+                $d = if ($v.Duration -and $v.Duration -gt 0) { "[{0}m{1:D2}s] " -f [int]($v.Duration/60), ($v.Duration%60) } else { '' }
+                @{ Label="$d$($v.Title.Substring(0,[Math]::Min(75,$v.Title.Length)))"; Color='Red'; Tag=$v.Url }
+            }
+            $vitems += @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
+            $sel = Show-SysPilotArrowMenu -Items $vitems -Title "Videos: $cat" -Footer 'Enter = YouTube oeffnen, Esc = zurueck'
+            if ($sel) { Start-Process $sel }
+            continue
+        }
+    }
+}
+
 function Show-SysPilotAiNewsItem {
     <# Einzelne NewsAktionen: oeffnen, YouTube, Herbert-Zusammenfassung. #>
     param([Parameter(Mandatory)]$Item)
@@ -760,6 +835,7 @@ function Show-SysPilotAiNewsIntelMenu {
             @{ Label='[N] News-Digest (Reddit, HN, HF-Blog, arXiv)'; Color='Cyan'; Tag='news' },
             @{ Label='[K] Herbert: Anbieter-Intel kuratieren (KI aktualisiert Overlay)'; Color='Green'; Tag='curate' },
             @{ Label='[O] Herbert-Overlay anzeigen (kuratierte Aktualisierungen)'; Color='Yellow'; Tag='overlay' },
+            @{ Label='[V] KI-Video-Tipps (YouTube: Free-API-Keys, lokale Modelle, KI-News)'; Color='Red'; Tag='videos' },
             @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
         )
         $sel = Show-SysPilotArrowMenu -Items $items -Title 'KI-News & Intel-Kurare' -Footer 'Enter = Aktion, Esc = zurueck'
@@ -775,6 +851,7 @@ function Show-SysPilotAiNewsIntelMenu {
                 }
                 Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
             }
+            'videos' { Show-SysPilotAiVideoTips }
         }
     }
 }
@@ -2166,6 +2243,9 @@ function Get-SysPilotKiActions {
         @{ Id='ki-key-setup'; Label='KI-API-Key eintragen (gemeinsam)'; Risk='low'; NeedsAdmin=$false
            Desc='Oeffnet die gefuehrte Key-Eingabe: Anbieter waehlen (Groq, Gemini, OpenRouter u.a.), Key einfuegen, Test, DPAPI-Speicherung + Backup nach Dokumente\api keys\.'
            Run={ Show-SysPilotAiQuickKeySetup; 'Key-Eingabe beendet.' } }
+        @{ Id='ki-video-tips'; Label='KI-Video-Tipps (Free-API-Keys, lokale Modelle, KI-News)'; Risk='low'; NeedsAdmin=$false
+           Desc='Oeffnet kuratierte YouTube-Vorschlaege: Anleitungen fuer kostenlose API-Keys, lokale KI-Modelle und KI-News (24h gecacht).'
+           Run={ Show-SysPilotAiVideoTips; 'Video-Tipps beendet.' } }
         @{ Id='ki-keys-import'; Label='KI-API-Keys suchen + importieren'; Risk='medium'; NeedsAdmin=$false
            Desc='Sucht .txt-Dateien mit API-Keys/Base-URLs in Dokumente/Desktop/Downloads und importiert sie als KI-Provider (OpenAI-kompatibel).'
            Run={
@@ -2533,7 +2613,8 @@ API-KEYS / PROVIDER-SETUP (PROAKTIV - Herbert schlaegt das von selbst vor):
 - EMPFOHLENE Einsteiger (kostenlos, Stand 2026): Groq (sehr schnell, console.groq.com/keys), Google Gemini AI Studio (grosszuegiges Freikontingent, aistudio.google.com/apikey), OpenRouter (ein Key fuer viele :free-Modelle), GitHub Models (GitHub-Account), Mistral, Cerebras. Pollinations braucht GAR KEINEN Key (laeuft automatisch als Fallback).
 - Ablauf: Signup-Link oeffnen -> User erstellt Account/Key -> Key in SysPilot einfuegen -> SysPilot testet automatisch. Keys werden DPAPI-verschluesselt in der SysPilot-Config gespeichert UND als .txt-Backup in Dokumente\api keys\ abgelegt (OneDrive-Dokumente!) - SysPilot findet sie dort beim naechsten Start automatisch wieder (Auto-Import).
 - Bei neuen/Trend-Providern (z.B. in YouTube-Videos oder News erwaehnt): erst pruefen ob ein OpenAI-kompatibler /v1-Endpoint existiert, dann ueber QuickKeySetup 'Eigener Endpoint' eintragen. Nie Keys erfinden - nur echte, gepruefte Endpunkte.
-- Hilfs-Aktionen: 'ki-setup' (kompletter Assistent), 'ki-keys-import' (Key-Dateien suchen+importieren), 'ki-key-setup' (direkte Key-Eingabe).
+- VIDEO-TIPPS (immer Platzen frei lassen!): Zu drei Themen gibt es kuratierte YouTube-Vorschlaege via 'ki-video-tips' bzw. KI-News & Intel-Menue > [V]: (1) 'keys' = Anleitungen wie man KOSTENLOSE API-Keys fuer Provider bekommt (Groq, Gemini, OpenRouter u.a.), (2) 'local' = wie man KI-Modelle lokal laufen laesst (Ollama, GGUF, llama.cpp), (3) 'news' = KI-News-Videos. HALTE IMMER EINEN VORSCHLAGS-PLATZ FREI: wenn der User nach API-Keys, Providers, lokalen Modellen oder KI-News fragt (oder wenn ein Key-Setup ansteht), schlage passendes Video-Tutorial als naechsten Schritt vor - als <<<VORSCHLAG ki-video-tips>>>-Aktion. Videos sind 24h gecacht, Aufruf ist schnell. Nach einem Video kann der Key direkt hier in SysPilot eingetragen werden.
+- Hilfs-Aktionen: 'ki-setup' (kompletter Assistent), 'ki-keys-import' (Key-Dateien suchen+importieren), 'ki-key-setup' (direkte Key-Eingabe), 'ki-video-tips' (YouTube-Tutorial-Vorschlaege).
 '@
         @'
 BROWSER "VERWALTET" / EXTENSION-POLICY (Chrome, Edge, Brave, Vivaldi, Chromium):
@@ -13331,6 +13412,7 @@ Export-ModuleMember -Function `
     Get-SysPilotModelContentHint, `
     Get-SysPilotAiLatencies, Add-SysPilotAiLatency, `
     Get-SysPilotAiNewsSources, Get-SysPilotAiNewsDigest, Get-SysPilotAiYoutubeSearch, `
+    Get-SysPilotAiVideoTips, Show-SysPilotAiVideoTips, `
     Show-SysPilotAiNewsItem, Show-SysPilotAiNewsDigest, Invoke-SysPilotAiIntelCurate, `
     Show-SysPilotAiNewsIntelMenu, Get-SysPilotAiIntelExtra, Save-SysPilotAiIntelExtra, `
     Get-SysPilotRssMobileClients, Show-SysPilotQrCode, Show-SysPilotRssClientSetup, `
