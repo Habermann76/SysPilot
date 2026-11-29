@@ -1635,6 +1635,13 @@ function Update-SysPilotGui {
         $ctrl.HogTip.Text = "Tipp: $($script:hogTips[$tipIdx])"
     }
 
+    # Fresser-Hintergrund-Lernen: Herbert erstellt Eintraege fuer unbekannte
+    # Prozesse (Start-Job, blockiert nicht; Guard verhindert Ueberlappung)
+    if (-not $script:hogLearnLast -or ((Get-Date) - $script:hogLearnLast).TotalMinutes -gt 30) {
+        $script:hogLearnLast = Get-Date
+        try { Start-SysPilotHogLearnSweep | Out-Null } catch { }
+    }
+
     # Tray-Icon Tooltip mit Live-Daten aktualisieren (Windows-Limit: max 63 Zeichen)
     if ($script:notifyIcon -and $script:notifyIcon.Visible) {
         try {

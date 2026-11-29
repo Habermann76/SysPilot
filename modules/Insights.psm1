@@ -83,13 +83,25 @@ Regeln:
             if ($m.Success) {
                 $cand = $m.Value | ConvertFrom-Json
                 if ($cand.Name) {
+                    # Mojibake-Reparatur: manche Provider liefern UTF-8, das als
+                    # Windows-1252 dekodiert wurde ("Ã¶ffnen") -> rueckdekodieren
+                    $fixMojibake = {
+                        param([string]$s)
+                        if ($s -match 'Ã.|â€') {
+                            try {
+                                $f = [Text.Encoding]::UTF8.GetString([Text.Encoding]::GetEncoding(1252).GetBytes($s))
+                                if ($f -notmatch 'Ã') { return $f }
+                            } catch { }
+                        }
+                        return $s
+                    }
                     $entry = [PSCustomObject]@{
-                        Name   = [string]$cand.Name
-                        Fix    = [string]$cand.Fix
-                        HowTo  = [string]$cand.HowTo
-                        Link   = [string]$cand.Link
+                        Name   = [string](& $fixMojibake ([string]$cand.Name))
+                        Fix    = [string](& $fixMojibake ([string]$cand.Fix))
+                        HowTo  = [string](& $fixMojibake ([string]$cand.HowTo))
+                        Link   = [string](& $fixMojibake ([string]$cand.Link))
                         Action = [string]$cand.Action
-                        Why    = [string]$cand.Why
+                        Why    = [string](& $fixMojibake ([string]$cand.Why))
                     }
                 }
             }
@@ -113,6 +125,44 @@ Regeln:
         Write-SysPilotLog "Fresser-Eintrag gelernt: $($entry.Name) (Action=$($entry.Action))"
     }
     return $entry
+}
+
+function Invoke-SysPilotHogAutoLearn {
+    <# HINTERGRUND-LERNEN: nimmt die groessten Fresser OHNE bekannten
+       Eintrag (max 3 pro Lauf, nach RAM sortiert) und laesst Herbert
+       Eintraege erstellen. Fehler pro Prozess isoliert - ein kaputter
+       Prozess blockiert die restlichen nicht. #>
+    $hogs = @(Get-SysPilotHogs | Where-Object { -not $_.Bekannt } | Sort-Object RAM_MB -Descending | Select-Object -First 3)
+    $done = 0
+    foreach ($h in $hogs) {
+        try {
+            $null = Invoke-SysPilotHogLearn -ProcessName $h.Programm -RamMB $h.RAM_MB -CpuS $h.CPU_s
+            $done++
+            Start-Sleep -Milliseconds 800
+        } catch { }
+    }
+    return $done
+}
+
+function Start-SysPilotHogLearnSweep {
+    <# Startet das Fresser-Hintergrund-Lernen (Start-Job, eigener
+       Prozess - blockiert die GUI nicht). Guard verhindert ueberlappende
+       Laeufe; Ergebnis landet in hogs-learned.json. #>
+    if ($script:_hogLearnJob -and $script:_hogLearnJob.State -in @('Running','NotStarted')) { return $false }
+    $mods = @()
+    foreach ($m in 'Common.psm1','Insights.psm1','AiAssist.psm1') {
+        $p = Join-Path $PSScriptRoot $m
+        if (Test-Path $p) { $mods += $p }
+    }
+    if ($mods.Count -lt 2) { return $false }
+    try {
+        $script:_hogLearnJob = Start-Job -ScriptBlock {
+            param($modList)
+            foreach ($m in $modList) { try { Import-Module $m -Force -WarningAction SilentlyContinue } catch {} }
+            Invoke-SysPilotHogAutoLearn
+        } -ArgumentList (, $mods)
+        return $true
+    } catch { return $false }
 }
 
 function Get-SysPilotHogs {
@@ -143,6 +193,7 @@ function Get-SysPilotHogs {
             RAM_MB    = $ramMB
             CPU_s     = $cpuS
             Warum     = if ($known) { $known.Why } else { '' }
+            Bekant    = [bool]$known
             Massnahme = if ($known) { $known.Fix } else { 'Pruefen ob dauerhaft noetig' }
             HowTo     = if ($known -and $known.HowTo) { $known.HowTo } else { '' }
             Link      = if ($known -and $known.Link) { $known.Link } else { '' }
@@ -153,6 +204,8 @@ function Get-SysPilotHogs {
 }
 
 function Show-SysPilotHogs {
+    # Hintergrund: Herbert lernt Eintraege fuer unbekannte Fresser (Job, blockiert nicht)
+    try { Start-SysPilotHogLearnSweep | Out-Null } catch { }
     while ($true) {
         $hogs = @(Get-SysPilotHogs)
         if ($hogs.Count -eq 0) {
@@ -396,4 +449,4 @@ function Show-SysPilotReport {
     if ($warnings -eq 0) { Write-Host "  [OK] Keine kritischen Warnungen." -ForegroundColor Green }
 }
 
-Export-ModuleMember -Function Get-SysPilotHogs, Show-SysPilotHogs, Write-SysPilotStatSample, Show-SysPilotStats, Invoke-SysPilotHogAction, Show-SysPilotReport, Get-SysPilotHogEntries, Add-SysPilotHogEntry, Invoke-SysPilotHogLearn
+Export-ModuleMember -Function Get-SysPilotHogs, Show-SysPilotHogs, Write-SysPilotStatSample, Show-SysPilotStats, Invoke-SysPilotHogAction, Show-SysPilotReport, Get-SysPilotHogEntries, Add-SysPilotHogEntry, Invoke-SysPilotHogLearn, Invoke-SysPilotHogAutoLearn, Start-SysPilotHogLearnSweep
