@@ -409,7 +409,7 @@ function Show-SysPilotWindow {
 $ctrl = @{}
 foreach ($n in 'CpuText','CpuSpeed','CpuBar','RamText','RamDetail','RamBar','DiskText','DiskDetail','DiskBar',
                  'SysCpu','SysProcs','SysBattery','SysUptime','HogList','HogTip','AdminBadge','PlanBadge','WatchBadge','VersionBadge',
-                 'TempBig','TempStatus','TempSource','TempUnitLabel',
+                 'TempBig','TempStatus','TempSource','TempUnitLabel','SortRam','SortCpu','SortName',
                  'BtnCheckup','BtnToolbox','BtnDns','BtnAuto','BtnCool','BtnPerf','BtnFreeRam','BtnPriorities','BtnGaming','BtnWork','BtnNight','BtnLHM','BtnMenu','BtnHealth','BtnUpdates','BtnDlFind','BtnAppSearch','BtnDrvStudio','BtnAdmin','BtnUpdate','BtnKi','BtnProcs','BtnCf','BtnCare','BtnTweaks','BtnRegGal','BtnDonate') {
     $ctrl[$n] = $win.FindName($n)
 }
@@ -871,9 +871,9 @@ $script:hogSortPaint = {
     foreach ($n in $map.Keys) { if ($map[$n] -eq $cur -and $ctrl.$n) { $ctrl.$n.Foreground = [Windows.Media.Brushes]::LightGreen } }
 }
 & $script:hogSortPaint
-$ctrl.SortRam.Add_Click({ $script:hogSort='RAM_MB'; & $script:hogSortPaint; $script:hogCpuPrev=@{} })
-$ctrl.SortCpu.Add_Click({ $script:hogSort='CPU_Pct'; & $script:hogSortPaint; $script:hogCpuPrev=@{} })
-$ctrl.SortName.Add_Click({ $script:hogSort='Programm'; & $script:hogSortPaint; $script:hogCpuPrev=@{} })
+$ctrl.SortRam.Add_MouseLeftButtonUp({ $script:hogSort='RAM_MB'; & $script:hogSortPaint; $script:hogCpuPrev=@{} })
+$ctrl.SortCpu.Add_MouseLeftButtonUp({ $script:hogSort='CPU_Pct'; & $script:hogSortPaint; $script:hogCpuPrev=@{} })
+$ctrl.SortName.Add_MouseLeftButtonUp({ $script:hogSort='Programm'; & $script:hogSortPaint; $script:hogCpuPrev=@{} })
 $ctrl.BtnKiProviders.Add_Click({ Show-SysPilotAiProvidersWindow -Owner $win })
 $ctrl.BtnKiPerm.Add_Click({ try { Show-SysPilotHerbertPermissions -Owner $win | Out-Null } catch {} })
 $ctrl.BtnKiExt.Add_Click({ try { Show-SysPilotHerbertExtensions -Owner $win | Out-Null } catch {} })
