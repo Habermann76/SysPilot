@@ -490,6 +490,17 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
   (4) **Update-Scan**: Zeilen ohne `.Id` sind String-Muell — als
   Rows filtern; `$_`-Scope in innerer Where-Object-Klausel auf die
   aussere Variable verlieren (Id-Key vorher in Variable).
+- **Selbsttaetige intelligente Automatik (verbindlich, Design-Prinzip)**:
+  Wo immer sinnvoll, soll SysPilot Schritte von selbst erkennen und
+  ausfuehren, statt den User zum manuellen Klick/Datei-Start zu
+  zwingen — z.B. Update-Manager (ein Klick = Programme + SysPilot-
+  Selbstupdate + Auto-Neustart), Auto-Fix-Stamps, Heartbeats bei
+  Langlaeufern, Cache statt Wiederholung. Faustregel: Wenn ein
+  Schritt zu 100% vorhersehbar und risikoarm ist, automatisch
+  laufen lassen und das Ergebnis nur berichten; riskante Schritte
+  (Loeschen, Registry, Services, Broadcasts) bleiben mit Bestaetigung
+  sichtbar. Authentifizierungsdaten, UAC-Pflicht und echte
+  Entscheidungen des Users sind die einzigen legitimen Grenzen.
 - **GetNewClosure + `$script:` in Modulen = FALLE (0.9.5.0, verbindlich):**
   In **Modul-Context** sehen `.GetNewClosure()`-Scriptblöcke (WPF-Click-
   Handler, Timer-Ticks) die Modul-`$script:`-Variablen **nicht** — der

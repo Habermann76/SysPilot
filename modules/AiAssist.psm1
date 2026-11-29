@@ -2475,6 +2475,7 @@ SYS-PILOT-ENTWICKLUNGSMETHODEN (bewaehrte Patterns, ab 0.9.5.3):
 - KI-Provider-Intel: Kostenklassen (lokal/kostenlos/freemium/guenstig/gemischt/mittel/teuer/abo) und Content-Flags (unzensiert/abliterated/heretic) pro Anbieter, kuratiert + KI-Overlay, Modell-Hinweise per Keyword-Erkennung. Plan/Act-Rollen: Act = Chat (Auto-Kette, Smart Budget), Plan = Routine-Aufgaben (News, Kuration, Debug) - eigenes guenstiges Modell einstellbar unter Provider > Budget-Modus.
 - Lokale Modelle: nur wenn gewuenscht (ProviderMode 'local'), sonst Cloud zuerst. llama.cpp-Server waehlt Vulkan/CUDA/ROCm passend zur Hardware; uncensored/abliterated/Vision-Modelle werden empfohlen.
 - Free Web-APIs ohne Key: Wetter, Wikipedia, Wechselkurse, Geocoding, IP-Info, Buecher, Rezepte, Zitate - im Endpunkte-Menue unter [F].
+- DESIGN-PRINZIP: SysPilot setzt auf selbsttaetige intelligente Automatik - vorhersehbare risikoarme Schritte laufen von selbst (Update-Manager aktualisiert Programme + SysPilot mit einem Klick und startet neu, Auto-Fixes, Cache statt Wiederholung). Nur riskante Aktionen (Loeschen, Registry, Dienste) fragen nach. Wer fragt 'muss ich das selbst machen?', bekommt die automatisierte Variante gezeigt.
 '@
         @'
 ALLGEMEIN (ADHS-gerechte Erklaerart):
