@@ -11567,9 +11567,37 @@ function Connect-SysPilotTvAdb {
         }
         if (-not $adb) { Write-Host '  uebersprungen.' -ForegroundColor DarkGray; return $null }
     }
-    $ip = Read-SysPilotChoice 'TV-IP-Adresse (z.B. 192.168.1.50, Enter = abbruch)'
+    $ip = Read-SysPilotChoice 'TV-IP-Adresse (oder "scan" = Geraete im Netzwerk finden, Enter = abbruch)'
     if (-not $ip) { return $null }
     $ip = $ip.Trim()
+    if ($ip -match '^(scan|suchen|find|net)$') {
+        $found = @(Find-SysPilotAdbDevices)
+        if (-not $found.Count) {
+            Write-Host '  Keine ADB-Geraete gefunden.' -ForegroundColor Yellow
+            Write-Host '  Tipp: Am Geraet "USB-Debugging"/"Wireless Debugging" aktivieren (Android TV 11+: Wireless debugging an -> Pairing).' -ForegroundColor DarkGray
+            return $null
+        }
+        foreach ($f in $found) {
+            $col = if ($f.State -eq 'device') { 'Green' } else { 'Yellow' }
+            $desc = "$($f.Kind) - $($f.Manufacturer) $($f.Model)".Trim()
+            Write-Host ("  {0,-22} [{1}] {2} ({3})" -f $f.Serial, $f.State, $desc, $f.Ip) -ForegroundColor $col
+        }
+        $unauth = @($found | Where-Object State -eq 'unauthorized')
+        if ($unauth.Count) {
+            Write-Host "  'unauthorized' = am Geraet die ADB-Erlaubnis bestaetigen (RSA-Popup), dann erneut scannen." -ForegroundColor Yellow
+        }
+        $okDevs = @($found | Where-Object State -eq 'device')
+        $sel = $null
+        if ($okDevs.Count -eq 1) { $sel = $okDevs[0] }
+        elseif ($okDevs.Count -gt 1) {
+            $mi = @($okDevs | ForEach-Object {
+                @{ Label="$($_.Serial) - $($_.Kind) ($($_.Manufacturer) $($_.Model))".Trim(); Color='White'; Tag=$_ }
+            }) + @{ Label='Abbrechen'; Color='DarkGray'; Tag=$null }
+            $sel = Show-SysPilotArrowMenu -Items $mi -Title 'ADB-Geraet auswaehlen' -Footer 'Enter = Geraet'
+        }
+        if (-not $sel) { Write-Host '  Keine Auswahl - bitte IP manuell eingeben.' -ForegroundColor DarkGray; return $null }
+        return @{ Ok=$true; Serial=$sel.Serial; Note="scan: $($sel.Kind)" }
+    }
     Write-Host "  Versuche adb connect ${ip}:5555 ..." -ForegroundColor Cyan
     $r = & $adb connect "${ip}:5555" 2>&1 | Out-String
     Write-Host "  $($r.Trim())" -ForegroundColor DarkGray
@@ -11598,6 +11626,121 @@ function Connect-SysPilotTvAdb {
     }
     Write-Host "  Nicht verbunden. TV pruefen: ADB/Wireless Debugging aktiviert + gleiche WLAN." -ForegroundColor Yellow
     return $null
+}
+
+function Get-SysPilotAdbDeviceKind {
+    <# Klassifiziert ein verbundenes ADB-Geraet anhand der Android-Props:
+       Hersteller/Modell/Characteristics -> Fire TV, Android TV/Box,
+       Tablet oder Smartphone. #>
+    param([string]$Serial = '')
+    $mfr   = (Invoke-SysPilotAdbShell -Command 'getprop ro.product.manufacturer'    -Serial $Serial).Out
+    $model = (Invoke-SysPilotAdbShell -Command 'getprop ro.product.model'           -Serial $Serial).Out
+    $chars = (Invoke-SysPilotAdbShell -Command 'getprop ro.build.characteristics'   -Serial $Serial).Out
+    $name  = (Invoke-SysPilotAdbShell -Command 'getprop ro.product.name'            -Serial $Serial).Out
+    $txt = "$mfr $model $name $chars".ToLower()
+    $kind = 'Smartphone'
+    if ($txt -match 'amazon|\baft|\bkfs|fire tv|firestick|fire tablet') {
+        if ($chars -match 'tablet|tab' -and $txt -notmatch 'tv|stick|cube|box') { $kind = 'Fire-Tablet' }
+        else { $kind = 'Fire TV / -Stick' }
+    }
+    elseif ($chars -match 'tv' -or $txt -match 'android tv|google tv|tv box|shield|bravia|chromecast|onn\.|h96|t95|x96|tx[0-9]|formovie|nvidia shield') {
+        $kind = 'Android TV / Box'
+    }
+    elseif ($chars -match 'tablet|tab' -or $model -match 'tab|ipad|lenovo tb|samsung sm-t' -or $txt -match 'nexus 7|nexus 9|nexus 10') {
+        $kind = 'Tablet'
+    }
+    return @{ Kind=$kind; Manufacturer=$mfr; Model=$model; Characteristics=$chars }
+}
+
+function Find-SysPilotAdbDevices {
+    <# Findet ADB-faehige Geraete im lokalen Netzwerk auf zwei Wegen:
+         1) 'adb mdns services'  -> Wireless Debugging (Android 11+,
+            auch Android TV/Smartphones mit zufaelligem Port)
+         2) TCP-Scan Port 5555   -> klassisches adbd (Fire TV mit
+            'ADB-Debugging', aeltere Android-Boxen/Phones)
+       Versucht adb connect auf alle Kandidaten und klassifiziert
+       jedes Geraet (TV/Box/Tablet/Smartphone). Gibt
+       @{ Serial; Ip; Kind; Manufacturer; Model; State } zurueck. #>
+    $adb = Get-SysPilotAdbExe
+    if (-not $adb) { return @() }
+    $candidates = New-Object System.Collections.Generic.List[string]
+
+    # --- 1) mDNS: Wireless-Debugging-Endpunkte ---
+    try {
+        $mdns = & $adb mdns services 2>$null | Out-String
+        foreach ($m in [regex]::Matches($mdns, '(_adb-tls-connect\._tcp)\s+(\d{1,3}(?:\.\d{1,3}){3}):(\d+)')) {
+            $ep = "$($m.Groups[2].Value):$($m.Groups[3].Value)"
+            if (-not $candidates.Contains($ep)) { $candidates.Add($ep) }
+        }
+        if ($mdns -match '_adb-tls-pairing') {
+            Write-Host "  mDNS: Wireless-Debugging-Geraet(e) gefunden (Pairing noetig -> 'adb pair')." -ForegroundColor DarkGray
+        }
+    } catch {}
+
+    # --- 2) TCP-Scan Port 5555 im lokalen /24 ---
+    # Lokale IP: Interface mit Default-Route bevorzugen (LAN),
+    # virtuelle Adapter (WSL/Hyper-V/VMware/Loopback) ausschliessen.
+    $local = $null
+    try {
+        $route = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction Stop |
+            Sort-Object RouteMetric | Select-Object -First 1
+        if ($route) {
+            $local = (Get-NetIPAddress -AddressFamily IPv4 -InterfaceIndex $route.InterfaceIndex -ErrorAction SilentlyContinue |
+                Where-Object { $_.IPAddress -notmatch '^(127\.|169\.254\.)' } |
+                Select-Object -First 1).IPAddress
+        }
+    } catch {}
+    if (-not $local) {
+        $local = (Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+            Where-Object { $_.IPAddress -notmatch '^(127\.|169\.254\.)' -and
+                $_.InterfaceAlias -notmatch 'vEthernet|WSL|Hyper-V|VMware|VirtualBox|Loopback|Bluetooth|Docker' } |
+            Select-Object -First 1).IPAddress
+    }
+    if ($local) {
+        $prefix = ($local -split '\.')[0..2] -join '.'
+        Write-Host "  Scanne $prefix.0/24 nach Port 5555 (parallel) ..." -ForegroundColor Cyan
+        $tasks = @()
+        foreach ($i in 1..254) {
+            $h = "$prefix.$i"
+            if ($h -eq $local) { continue }
+            $c = New-Object System.Net.Sockets.TcpClient
+            try {
+                $ar = $c.BeginConnect($h, 5555, $null, $null)
+                $tasks += [pscustomobject]@{ Host=$h; Client=$c; AR=$ar }
+            } catch { $c.Close() }
+        }
+        Start-Sleep -Milliseconds 800
+        foreach ($t in $tasks) {
+            try {
+                if ($t.AR.IsCompleted -and $t.Client.Connected) {
+                    $ep = "$($t.Host):5555"
+                    if (-not $candidates.Contains($ep)) { $candidates.Add($ep) }
+                }
+            } catch {}
+            $t.Client.Close()
+        }
+    }
+    if (-not $candidates.Count) { return @() }
+    Write-Host "  $($candidates.Count) Kandidat(en) - verbinde und identifiziere ..." -ForegroundColor Cyan
+
+    # --- Verbinden + Status ---
+    foreach ($ep in $candidates) { [void](& $adb connect $ep 2>&1 | Out-String) }
+    Start-Sleep -Seconds 1
+    $devLines = & $adb devices 2>$null | Select-String "`t"
+    $res = @()
+    foreach ($ep in $candidates) {
+        $state = $null
+        foreach ($d in $devLines) {
+            $parts = $d.Line -split "`t"
+            if ($parts[0] -eq $ep) { $state = $parts[1]; break }
+        }
+        if (-not $state -or $state -eq 'offline') { continue }
+        $info = if ($state -eq 'device') { Get-SysPilotAdbDeviceKind -Serial $ep } else { @{ Kind='?'; Manufacturer=''; Model=''; Characteristics='' } }
+        $res += [pscustomobject]@{
+            Serial=$ep; Ip=($ep -split ':')[0]; State=$state
+            Kind=$info.Kind; Manufacturer=$info.Manufacturer; Model=$info.Model }
+    }
+    return @($res)
 }
 
 function Get-SysPilotTvPackages {
@@ -11703,11 +11846,26 @@ function Install-SysPilotTvApk {
         Write-Host "  Download: $sz MB" -ForegroundColor Cyan
     }
     Write-Host "  Installiere $sz MB auf dem TV ..." -ForegroundColor Cyan
+    Write-Host "  HINWEIS: Am TV kann eine Bestaetigung erscheinen - bitte bestaetigen!" -ForegroundColor Yellow
     $argL = @(); if ($Serial) { $argL += @('-s',$Serial) }
     $argL += @('install','-r',$tmp)
-    $o = & $adb @argL 2>&1 | Out-String
-    if ($o -match 'Success') { Write-Host "  [OK] $Label installiert" -ForegroundColor Green }
-    else { Write-Host "  [!] adb install: $($o.Trim())" -ForegroundColor Yellow; Write-Host '  Tipp: "Apps aus unbekannten Quellen" am TV erlauben.' -ForegroundColor DarkGray }
+    $o = ''
+    $ok = $false
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+        if ($attempt -gt 1) { Write-Host "  Versuch $attempt/3 - Bestaetigung am TV pruefen ..." -ForegroundColor Cyan }
+        $o = & $adb @argL 2>&1 | Out-String
+        if ($o -match 'Success') { $ok = $true; break }
+        Write-Host "  [!] adb install: $($o.Trim())" -ForegroundColor Yellow
+        if ($attempt -lt 3) {
+            Write-Host '  Falls am TV eine Install-Bestaetigung stand: bitte bestaetigen.' -ForegroundColor Yellow
+            $r = Read-SysPilotChoice "(Enter = erneut versuchen, 'a' = abbrechen)"
+            if ("$r".Trim() -match '^(a|abbrechen)$') { break }
+        }
+    }
+    if ($ok) { Write-Host "  [OK] $Label installiert" -ForegroundColor Green }
+    else {
+        Write-Host '  Tipp: "Apps aus unbekannten Quellen" am TV erlauben + Bestaetigung am TV abwarten.' -ForegroundColor DarkGray
+    }
 }
 
 function Get-SysPilotTvApps {
@@ -11933,7 +12091,7 @@ function Show-SysPilotTvSetup {
         if ($adb) { $devs = @(& $adb devices 2>$null | Select-String "`tdevice$" | ForEach-Object { ($_.Line -split "`t")[0] }) }
         $items = @(
             @{ Label="ADB: " + $(if($adb){"installiert"}else{"FEHLT (Platform-Tools)"}) + $(if($devs.Count){" | Geraet: $($devs -join ', ')"}else{" | kein Geraet"}); Color=$(if($devs.Count){'Green'}else{'Yellow'}); Tag='status' },
-            @{ Label='ADB verbinden (TV-IP, Pairing, Fire-TV-Port 5555)'; Color='Cyan'; Tag='connect' },
+            @{ Label='ADB verbinden ("scan" = Geraete suchen: TV/Box/Tablet/Phone)'; Color='Cyan'; Tag='connect' },
             @{ Label='Debloat: Bloatware deaktivieren (CleanYourTV-Stil, reversibel)'; Color='Yellow'; Tag='debloat' },
             @{ Label='Debloat rueckgaengig machen (pm enable, letztes Backup)'; Color='DarkYellow'; Tag='restore' },
             @{ Label='Apps installieren (KodiRoll, VYPN, SquiffNet, StreamFlix, OTT ...)'; Color='Green'; Tag='apps' },
@@ -15330,7 +15488,7 @@ Export-ModuleMember -Function `
     Get-SysPilotAdbExe, Invoke-SysPilotAdbShell, Connect-SysPilotTvAdb, `
     Get-SysPilotTvPackages, Get-SysPilotTvBloatCandidates, Invoke-SysPilotTvDebloat, `
     Restore-SysPilotTvDebloat, Install-SysPilotTvApk, Get-SysPilotTvApps, `
-    Get-SysPilotTvLaunchers, Find-SysPilotApkCandidates, Get-SysPilotApkPortalCatalog, Get-SysPilotTvLocalApks, Show-SysPilotTvSetup, Show-SysPilotSecLabSetup, Show-SysPilotMobileSideload, `
+    Get-SysPilotTvLaunchers, Find-SysPilotApkCandidates, Get-SysPilotApkPortalCatalog, Get-SysPilotTvLocalApks, Find-SysPilotAdbDevices, Get-SysPilotAdbDeviceKind, Show-SysPilotTvSetup, Show-SysPilotSecLabSetup, Show-SysPilotMobileSideload, `
     Show-SysPilotAiOnboarding, Show-SysPilotAiRouterInstallMenu, `
     Show-SysPilotAiQuickKeySetup, Save-SysPilotAiKeyBackup, `
     Get-SysPilotAiKeyBackupDir, Get-SysPilotAiOnboardState, `
