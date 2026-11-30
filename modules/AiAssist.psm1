@@ -11832,6 +11832,40 @@ function Find-SysPilotApkCandidates {
             }
         } catch {}
     }
+    # --- Aptoide: oeffentliche Store-API, file.path = direkte APK,
+    # Malware-Rank + Download-Zahlen mitgeliefert
+    try {
+        $ap = Invoke-RestMethod ("https://ws75.aptoide.com/api/7/apps/search?query=" + [uri]::EscapeDataString($Term) + "&limit=8&offset=0") -TimeoutSec 20 -Headers @{ 'User-Agent'='SysPilot' }
+        foreach ($i in @($ap.datalist.list)) {
+            $apkUrl = [string]$i.file.path
+            if (-not $apkUrl -or $apkUrl -notmatch '\.apk($|\?)') { continue }
+            $dl = 0L; try { $dl = [int64]$i.stats.downloads } catch {}
+            $mr = ''; try { $mr = [string]$i.file.malware.rank } catch {}
+            $out += [pscustomobject]@{
+                Name = "$($i.name) ($($i.store.name))"; Source = 'Aptoide'
+                ApkUrl = $apkUrl; PageUrl = "https://en.aptoide.com/app/$($i.package)"
+                Desc = "v$($i.file.vername) - $dl Downloads$(if($mr){" - Malware: $mr"})"
+            }
+        }
+    } catch {}
+    # --- TroyPoint: WordPress-API -> Artikel -> .apk-Links im Inhalt
+    # (App-Links stehen in den Guide-Artikeln, nicht in einer API)
+    try {
+        $posts = Invoke-RestMethod ("https://troypoint.com/wp-json/wp/v2/posts?search=" + [uri]::EscapeDataString($Term) + "&per_page=5&_fields=link,title,content") -TimeoutSec 20 -Headers @{ 'User-Agent'='SysPilot' }
+        foreach ($p in @($posts)) {
+            try {
+                $html = [string]$p.content.rendered
+                $links = @([regex]::Matches($html, 'href="([^"]+\.apk[^"]*)"') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
+                foreach ($lk in $links) {
+                    $out += [pscustomobject]@{
+                        Name = "$([string]$p.title.rendered)"; Source = 'TroyPoint'
+                        ApkUrl = $lk; PageUrl = [string]$p.link
+                        Desc = 'Guide-Artikel - APK-Link aus dem Artikel'
+                    }
+                }
+            } catch {}
+        }
+    } catch {}
     return @($out | Select-Object -First $Max)
 }
 
@@ -11902,7 +11936,7 @@ function Show-SysPilotTvSetup {
             @{ Label='Debloat: Bloatware deaktivieren (CleanYourTV-Stil, reversibel)'; Color='Yellow'; Tag='debloat' },
             @{ Label='Debloat rueckgaengig machen (pm enable, letztes Backup)'; Color='DarkYellow'; Tag='restore' },
             @{ Label='Apps installieren (KodiRoll, VYPN, SquiffNet, StreamFlix, OTT ...)'; Color='Green'; Tag='apps' },
-            @{ Label='App-Store-Suche (F-Droid + GitHub + TechDoctorUK + DocSquiffy)'; Color='Green'; Tag='store' },
+            @{ Label='App-Store-Suche (F-Droid + GitHub + Aptoide + TroyPoint + TechDoctorUK + DocSquiffy)'; Color='Green'; Tag='store' },
             @{ Label='App-Katalog durchstöbern (340+ Apps nach Kategorie)'; Color='Green'; Tag='browse' },
             @{ Label='APK per direkter URL installieren (GitHub, eigener Server, ...)'; Color='Cyan'; Tag='apkurl' },
             @{ Label='Lokale APK-Datei installieren (Downloads/Desktop - z.B. von APKMirror)'; Color='Magenta'; Tag='apkfile' },

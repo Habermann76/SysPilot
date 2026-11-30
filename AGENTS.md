@@ -1107,7 +1107,10 @@ Wenn nein → Lücke schließen, bevor als fertig gilt.
   `/en/packages/<pkg>` → `api/v1/packages/<pkg>` →
   `f-droid.org/repo/<pkg>_<suggestedVersionCode>.apk`) + GitHub
   Releases (`search/repositories` → `releases/latest` → `.apk`-
-  Asset) **+ TechDoctorUK (`techdoctoruk.com/api/apps`, 122 Apps,
+  Asset) **+ Aptoide (`ws75.aptoide.com/api/7/apps/search`,
+  `file.path`=direkte APK, Malware-Rank + Downloads) + TroyPoint
+  (WP-JSON `wp/v2/posts?search=` → `.apk`-Links aus
+  `content.rendered` extrahieren)** + TechDoctorUK (`techdoctoruk.com/api/apps`, 122 Apps,
   `url`=direkte APK) und DocSquiffy (`docsquiffy.com/api/downloads`,
   218 Einträge, `fileUrl`=direkte APK, `squiffixCode` im Desc) —
   beides echte JSON-APIs, 10min-Cache, nur `*.apk`-URLs (mediafire
