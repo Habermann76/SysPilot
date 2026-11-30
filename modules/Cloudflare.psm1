@@ -356,6 +356,129 @@ function Show-SysPilotWarpMenu {
 }
 
 # =====================================================================
+# C2) VPN-Provider: oeffentliche IP, Windscribe Free (UK/US-Wahl),
+#     guenstige Alternativen
+# =====================================================================
+
+function Get-SysPilotPublicIpInfo {
+    <# Oeffentliche IP + Geo/ISP via ip-api.com (kostenlos, kein Key). #>
+    try {
+        return Invoke-RestMethod 'http://ip-api.com/json/?fields=status,country,countryCode,regionName,city,query,isp,org,proxy,hosting' -TimeoutSec 10
+    } catch { return $null }
+}
+
+function Get-SysPilotWindscribeStatus {
+    <# Windscribe-Status: installiert (Program Files), Prozess,
+       Netzwerk-Adapter. CLI gibt es unter Windows nicht offiziell -
+       Login + Laenderwahl laufen in der App. #>
+    $dir = "$env:ProgramFiles\Windscribe"
+    $exes = @("$dir\Windscribe2.exe", "$dir\Windscribe.exe") | Where-Object { Test-Path $_ }
+    $installed = [bool]$exes
+    $running = [bool](Get-Process -Name 'Windscribe2','Windscribe' -ErrorAction SilentlyContinue)
+    $adapter = Get-NetAdapter -ErrorAction SilentlyContinue |
+        Where-Object { $_.InterfaceDescription -match '(?i)windscribe|wireguard' -or $_.Name -match '(?i)windscribe' } |
+        Select-Object -First 1
+    return @{ Installed=$installed; Exe=($exes | Select-Object -First 1); Running=$running
+              Adapter=($adapter.Name); AdapterUp=($adapter.Status -eq 'Up') }
+}
+
+function Install-SysPilotWindscribe {
+    <# Windscribe Free per winget installieren. #>
+    $res = @{ Ok=$false; Via=''; Error='' }
+    $w = $null
+    try { $w = Get-SysPilotWingetExe } catch {}
+    if (-not $w) { $w = (Get-Command winget.exe -ErrorAction SilentlyContinue).Source }
+    if (-not $w) { $res.Error = 'winget nicht gefunden'; return $res }
+    try {
+        & $w install --id 'Windscribe.Windscribe' --exact --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Out-Null
+        Start-Sleep -Seconds 3
+        if ((Get-SysPilotWindscribeStatus).Installed) { $res.Ok = $true; $res.Via = 'winget' }
+        else { $res.Error = 'winget-Install lief, aber Windscribe nicht gefunden' }
+    } catch { $res.Error = $_.Exception.Message }
+    return $res
+}
+
+function Show-SysPilotCheapVpnInfo {
+    <# Uebersicht guenstiger VPN-Alternativen (Stand: Recherche
+       11/2026 - Preise ca.-Angaben, ggf. Aktionen). #>
+    Write-Host ''
+    Write-Host '  === GUENSTIGE VPN-ALTERNATIVEN (bezahlte Plaene) ===' -ForegroundColor Cyan
+    $rows = @(
+        @{ Name='Mullvad';        Price='5 EUR/Monat (flach, kein Abo-Staffel)'; Note='Top-Privacy: nur Nummer, kein Account, 40+ Laender, WireGuard. Echte 30-Tage-Geld-zurueck.' },
+        @{ Name='Proton VPN Plus'; Price='ab ~3-4 EUR/Monat (Jahresabo)';        Note='Unbegrenzt, Serverwahl inkl. Streaming/P2P, Strong Security (Secure Core). Free-Plan existiert, aber Land ist random.' },
+        @{ Name='Windscribe Pro / Build-a-Plan'; Price='ab ~3 EUR/Monat (Build-a-Plan)'; Note='Mehr Laender + mehr Daten; Free-Plan: 10 GB/Monat, 10 Laender (UK+US dabei).' },
+        @{ Name='PrivadoVPN';     Price='ab ~2 EUR/Monat (Promo)';               Note='Free-Plan 10 GB/Monat; viele Server, Guenstig bei langen Abos.' },
+        @{ Name='Surfshark';      Price='ab ~2-3 EUR/Monat (Promo)';             Note='Unbegrenzte Geraete, guenstige Langzeit-Promos; Free-Plan existiert nicht.' }
+    )
+    foreach ($r in $rows) {
+        Write-Host "  $($r.Name)" -ForegroundColor Green
+        Write-Host "    $($r.Price)" -ForegroundColor White
+        Write-Host "    $($r.Note)" -ForegroundColor DarkGray
+    }
+    Write-Host ''
+    Write-Host '  Tipp: Fuer reinen Datenschutz reicht WARP (oben) komplett kostenlos + unbegrenzt.' -ForegroundColor DarkGray
+    Write-Host '  Fuer UK/US-Laenderwahl: Windscribe Free (10 GB/Monat) oder Mullvad (5 EUR, anonym).' -ForegroundColor DarkGray
+    Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+}
+
+function Show-SysPilotVpnMenu {
+    <# VPN-Provider-Menue: oeffentliche IP, WARP-Shortcut,
+       Windscribe Free (UK/US), guenstige Alternativen. #>
+    while ($true) {
+        $ip = Get-SysPilotPublicIpInfo
+        $ws = Get-SysPilotWindscribeStatus
+        Write-Host ''
+        Write-Host '  === VPN-PROVIDER ===' -ForegroundColor Cyan
+        if ($ip -and $ip.status -eq 'success') {
+            $loc = "$($ip.city), $($ip.country) ($($ip.countryCode))"
+            Write-Host "  Aktuelle IP: $($ip.query) - $loc" -ForegroundColor $(if($ip.proxy -or $ip.hosting){'Yellow'}else{'Green'})
+            Write-Host "  ISP: $($ip.isp)" -ForegroundColor DarkGray
+        } else { Write-Host '  IP-Info nicht abrufbar.' -ForegroundColor DarkYellow }
+        Write-Host ("  Windscribe: {0}" -f $(if($ws.Installed){"installiert, App $(if($ws.Running){'laeuft'}else{'aus'}), Adapter $(if($ws.AdapterUp){'UP'}else{'--'})"}else{'nicht installiert'})) -ForegroundColor DarkGray
+        $items = @(
+            @{ Label='Meine oeffentliche IP pruefen (Land/ISP)' ; Color='Green'; Tag='ip' }
+            @{ Label='WARP-Menue (1.1.1.1: kostenlos, unbegrenzt, Sicherheit)' ; Color='Green'; Tag='warp' }
+            @{ Label=$(if($ws.Installed){'Windscribe-App oeffnen (Free: UK/US/10 Laender wahlbar)'}else{'Windscribe Free installieren (UK/US-IP, 10 GB/Monat)'}); Color='Cyan'; Tag='ws' }
+            @{ Label='Guenstige VPN-Alternativen (Mullvad, Proton, ...)' ; Color='Yellow'; Tag='cheap' }
+            @{ Label='Zurueck'; Color='DarkGray'; Tag='back' }
+        )
+        $sel = Show-SysPilotArrowMenu -Items $items -Title 'VPN-Provider' -Footer 'Pfeile + Enter, Esc = zurueck'
+        if ($null -eq $sel -or $sel -eq 'back') { return }
+        switch ($sel) {
+            'ip' {
+                $ip2 = Get-SysPilotPublicIpInfo
+                if ($ip2 -and $ip2.status -eq 'success') {
+                    Write-Host "`n  IP: $($ip2.query)" -ForegroundColor Cyan
+                    Write-Host "  Ort: $($ip2.city), $($ip2.regionName), $($ip2.country) ($($ip2.countryCode))" -ForegroundColor White
+                    Write-Host "  ISP: $($ip2.isp) | Org: $($ip2.org)" -ForegroundColor DarkGray
+                    if ($ip2.proxy -or $ip2.hosting) { Write-Host '  Hinweis: IP wirkt wie Proxy/Rechenzentrum (VPN?)' -ForegroundColor Yellow }
+                } else { Write-Host '  Abfrage fehlgeschlagen.' -ForegroundColor Red }
+                Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            }
+            'warp' { Show-SysPilotWarpMenu }
+            'ws' {
+                if (-not $ws.Installed) {
+                    $r = Install-SysPilotWindscribe
+                    if ($r.Ok) { Write-Host '  [OK] Windscribe installiert.' -ForegroundColor Green }
+                    else { Write-Host "  [FAIL] $($r.Error)" -ForegroundColor Red }
+                    Write-Host ''
+                    Write-Host '  Naechste Schritte (in der App):' -ForegroundColor Cyan
+                    Write-Host '   1) Kostenloses Windscribe-Konto erstellen (E-Mail -> 10 GB/Monat)' -ForegroundColor White
+                    Write-Host '   2) Einloggen > Standort waehlen: UK, US, DE, CH, FR, NL, NO, RO, CA, HK' -ForegroundColor White
+                    Write-Host '   3) Verbinden - SysPilot zeigt hier Adapter-Status + IP-Land' -ForegroundColor White
+                    Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+                } else {
+                    if ($ws.Exe) { Start-Process $ws.Exe }
+                    Write-Host '  Windscribe-App geoeffnet - Login + Standort (UK/US/...) in der App.' -ForegroundColor DarkGray
+                    Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+                }
+            }
+            'cheap' { Show-SysPilotCheapVpnInfo }
+        }
+    }
+}
+
+# =====================================================================
 # D) cloudflared-Tunnel
 # =====================================================================
 
@@ -521,10 +644,12 @@ function Show-SysPilotCloudflareMenu {
     while ($true) {
         $warp = Get-SysPilotWarpStatus
         $cf = Get-SysPilotCloudflaredExe
+        $ws = Get-SysPilotWindscribeStatus
         Write-Host ''
-        Write-Host '  === CLOUDFLARE-MANAGER ===' -ForegroundColor Cyan
-        Write-Host ("  WARP: {0} | cloudflared: {1}" -f $(if($warp.Installed){"installiert, $(if($warp.Connected){'VERBUNDEN'}else{'getrennt'})"}else{'nicht installiert'}), $(if($cf){'installiert'}else{'nicht installiert'})) -ForegroundColor DarkGray
+        Write-Host '  === CLOUDFLARE-/VPN-MANAGER ===' -ForegroundColor Cyan
+        Write-Host ("  WARP: {0} | Windscribe: {1} | cloudflared: {2}" -f $(if($warp.Installed){"installiert, $(if($warp.Connected){'VERBUNDEN'}else{'getrennt'})"}else{'nicht installiert'}), $(if($ws.Installed){"installiert, $(if($ws.Running){'laeuft'}else{'aus'})"}else{'nicht installiert'}), $(if($cf){'installiert'}else{'nicht installiert'})) -ForegroundColor DarkGray
         $items = @(
+            @{ Label='VPN-Provider (IP-Check, Windscribe UK/US, guenstige Alternativen)'; Color='Green'; Tag='vpn' }
             @{ Label='WARP (1.1.1.1): Status, Install, Connect, Modi'; Color='Green'; Tag='warp' }
             @{ Label='Tunnel: Uebersicht, Quick-Tunnel, Named-Tunnel, Loeschen'; Color='Green'; Tag='tunnel' }
             @{ Label='CF-Download-Test (Challenge erkennen + curl_cffi-Bypass)'; Color='Yellow'; Tag='dltest' }
@@ -534,6 +659,7 @@ function Show-SysPilotCloudflareMenu {
         $sel = Show-SysPilotArrowMenu -Items $items -Title 'Cloudflare-Manager' -Footer 'Pfeile + Enter, Esc = zurueck'
         if ($null -eq $sel -or $sel -eq 'back') { return }
         switch ($sel) {
+            'vpn'     { Show-SysPilotVpnMenu }
             'warp'    { Show-SysPilotWarpMenu }
             'tunnel'  { Show-SysPilotCfTunnelMenu }
             'dltest'  { Show-SysPilotCfDownloadTest }
@@ -551,4 +677,6 @@ Export-ModuleMember -Function `
     Test-SysPilotCfChallenge, Install-SysPilotCurlCffi, Invoke-SysPilotCfDownload, `
     Get-SysPilotWarpCli, Invoke-SysPilotWarpCli, Get-SysPilotWarpStatus, Install-SysPilotWarp, `
     Show-SysPilotWarpMenu, Get-SysPilotCfTunnels, Start-SysPilotCfQuickTunnel, `
-    Show-SysPilotCfTunnelMenu, Show-SysPilotCfDownloadTest, Show-SysPilotCloudflareMenu
+    Show-SysPilotCfTunnelMenu, Show-SysPilotCfDownloadTest, Show-SysPilotCloudflareMenu, `
+    Get-SysPilotPublicIpInfo, Get-SysPilotWindscribeStatus, Install-SysPilotWindscribe, `
+    Show-SysPilotCheapVpnInfo, Show-SysPilotVpnMenu
