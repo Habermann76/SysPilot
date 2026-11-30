@@ -439,6 +439,8 @@ function Show-SysPilotVpnMenu {
             @{ Label='Meine oeffentliche IP pruefen (Land/ISP)' ; Color='Green'; Tag='ip' }
             @{ Label='WARP-Menue (1.1.1.1: kostenlos, unbegrenzt, Sicherheit)' ; Color='Green'; Tag='warp' }
             @{ Label=$(if($ws.Installed){'Windscribe-App oeffnen (Free: UK/US/10 Laender wahlbar)'}else{'Windscribe Free installieren (UK/US-IP, 10 GB/Monat)'}); Color='Cyan'; Tag='ws' }
+            @{ Label='OpenVPN-Tunnel (.ovpn-Profile: FastestVPN, NordVPN, Surfshark, ...)'; Color='Green'; Tag='ovpn' }
+            @{ Label='VPN-Deals (StackSocial: Lifetime-Guenstig)'; Color='Yellow'; Tag='deals' }
             @{ Label='Guenstige VPN-Alternativen (Mullvad, Proton, ...)' ; Color='Yellow'; Tag='cheap' }
             @{ Label='Zurueck'; Color='DarkGray'; Tag='back' }
         )
@@ -474,6 +476,226 @@ function Show-SysPilotVpnMenu {
                 }
             }
             'cheap' { Show-SysPilotCheapVpnInfo }
+            'ovpn'  { Show-SysPilotOpenVpnMenu }
+            'deals' { Show-SysPilotVpnDealsInfo }
+        }
+    }
+}
+
+# =====================================================================
+# C3) OpenVPN-Client (Community) + VPN-Deals (StackSocial)
+# =====================================================================
+
+function Get-SysPilotOpenVpnExe {
+    <# openvpn.exe (Community-Client) finden. #>
+    $c = Get-Command openvpn.exe -ErrorAction SilentlyContinue
+    if ($c -and $c.Source -match 'openvpn') { return $c.Source }
+    foreach ($p in "$env:ProgramFiles\OpenVPN\bin\openvpn.exe",
+                    "${env:ProgramFiles(x86)}\OpenVPN\bin\openvpn.exe",
+                    "$env:LOCALAPPDATA\Programs\OpenVPN\bin\openvpn.exe") {
+        if (Test-Path $p) { return $p }
+    }
+    return $null
+}
+
+function Get-SysPilotOpenVpnProfileDir {
+    $d = Join-Path $env:LOCALAPPDATA 'SysPilot\openvpn-profiles'
+    if (-not (Test-Path $d)) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
+    return $d
+}
+
+function Get-SysPilotOpenVpnProfiles {
+    <# .ovpn-Profile: SysPilot-Ordner + OpenVPN-Standardordner. #>
+    $dirs = @($(Get-SysPilotOpenVpnProfileDir),
+              "$env:USERPROFILE\OpenVPN\config",
+              "$([Environment]::GetFolderPath('MyDocuments'))\OpenVPN\config")
+    $out = @()
+    foreach ($d in $dirs) {
+        if (Test-Path $d) {
+            $out += Get-ChildItem $d -Filter '*.ovpn' -ErrorAction SilentlyContinue |
+                ForEach-Object { [pscustomobject]@{ Name=$_.BaseName; Path=$_.FullName; Source=$d } }
+        }
+    }
+    return @($out | Sort-Object Name -Unique)
+}
+
+function Install-SysPilotOpenVpn {
+    <# OpenVPN Community-Client per winget installieren. #>
+    $res = @{ Ok=$false; Via=''; Error='' }
+    $w = $null
+    try { $w = Get-SysPilotWingetExe } catch {}
+    if (-not $w) { $w = (Get-Command winget.exe -ErrorAction SilentlyContinue).Source }
+    if (-not $w) { $res.Error = 'winget nicht gefunden'; return $res }
+    try {
+        & $w install --id 'OpenVPNTechnologies.OpenVPN' --exact --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Out-Null
+        Start-Sleep -Seconds 3
+        if (Get-SysPilotOpenVpnExe) { $res.Ok = $true; $res.Via = 'winget' }
+        else { $res.Error = 'winget-Install lief, aber openvpn.exe nicht gefunden' }
+    } catch { $res.Error = $_.Exception.Message }
+    return $res
+}
+
+function Get-SysPilotOpenVpnTunnelState {
+    <# Laufender Tunnel aus State-File (%LOCALAPPDATA%\SysPilot\openvpn-active.json). #>
+    $f = Join-Path $env:LOCALAPPDATA 'SysPilot\openvpn-active.json'
+    if (-not (Test-Path $f)) { return $null }
+    try { return (Get-Content $f -Raw | ConvertFrom-Json) } catch { return $null }
+}
+
+function Start-SysPilotOpenVpnTunnel {
+    <# Startet openvpn.exe mit .ovpn-Profil + Auth-File (Temp, wird beim
+       Disconnect geloescht). Admin noetig (TAP-Adapter) - ohne Admin
+       nur mit laufendem OpenVPNServiceInteractive. #>
+    param([Parameter(Mandatory)][string]$ProfilePath,
+          [Parameter(Mandatory)][string]$User,
+          [Parameter(Mandatory)][string]$Pass,
+          [string]$Name = '')
+    $exe = Get-SysPilotOpenVpnExe
+    if (-not $exe) { return @{ Ok=$false; Error='openvpn.exe nicht gefunden' } }
+    if (-not (Test-SysPilotAdmin)) {
+        $svc = Get-Service 'OpenVPNServiceInteractive' -ErrorAction SilentlyContinue
+        if (-not $svc -or $svc.Status -ne 'Running') {
+            return @{ Ok=$false; Error='Kein Admin - OpenVPNServiceInteractive laeuft nicht. Einmalig als Admin: openvpn.exe --install interactive service, oder SysPilot als Admin starten.' }
+        }
+    }
+    $st = Get-SysPilotOpenVpnTunnelState
+    if ($st -and (Get-Process -Id $st.Pid -ErrorAction SilentlyContinue)) {
+        return @{ Ok=$false; Error="Tunnel laeuft bereits ($($st.Name)) - erst trennen" }
+    }
+    $profDir = Get-SysPilotOpenVpnProfileDir
+    $authFile = Join-Path $profDir ('.auth-' + [Guid]::NewGuid().ToString('N') + '.txt')
+    Set-Content -Path $authFile -Value "$User`n$Pass" -Encoding ASCII
+    $logFile = Join-Path $env:TEMP ("syspilot-openvpn-{0}.log" -f [Guid]::NewGuid().ToString('N'))
+    $args = @('--config', "`"$ProfilePath`"", '--auth-user-pass', "`"$authFile`"", '--log', "`"$logFile`"", '--log-append')
+    try {
+        $p = Start-Process -FilePath $exe -ArgumentList ($args -join ' ') -WindowStyle Hidden -PassThru
+        Start-Sleep -Seconds 6
+        if ($p.HasExited) {
+            $tail = ''
+            if (Test-Path $logFile) { $tail = (Get-Content $logFile -Tail 5 -ErrorAction SilentlyContinue) -join ' | ' }
+            Remove-Item $authFile -Force -ErrorAction SilentlyContinue
+            return @{ Ok=$false; Error="openvpn beendet: $tail" }
+        }
+        $nm = if ($Name) { $Name } else { [IO.Path]::GetFileNameWithoutExtension($ProfilePath) }
+        @{ Pid=$p.Id; Profile=$ProfilePath; Name=$nm; AuthFile=$authFile; Log=$logFile; Started=(Get-Date).ToString('s') } |
+            ConvertTo-Json | Set-Content (Join-Path $env:LOCALAPPDATA 'SysPilot\openvpn-active.json') -Encoding UTF8
+        return @{ Ok=$true; Pid=$p.Id; Log=$logFile; Name=$nm }
+    } catch { Remove-Item $authFile -Force -ErrorAction SilentlyContinue; return @{ Ok=$false; Error=$_.Exception.Message } }
+}
+
+function Stop-SysPilotOpenVpnTunnel {
+    <# Tunnel beenden: Prozess killen + Auth-File + State aufraeumen. #>
+    $st = Get-SysPilotOpenVpnTunnelState
+    if (-not $st) { return @{ Ok=$false; Error='Kein aktiver Tunnel' } }
+    if ($st.Pid) { Stop-Process -Id ([int]$st.Pid) -Force -ErrorAction SilentlyContinue }
+    Start-Sleep -Milliseconds 800
+    # openvpn.exe ggf. nachspaet exits - zusaetzlich alle openvpn-Prozesse
+    # mit unserem Logfile-Namen pruefen
+    Get-Process openvpn -ErrorAction SilentlyContinue | ForEach-Object {
+        try { $cl=(Get-CimInstance Win32_Process -Filter "ProcessId=$($_.Id)" -ErrorAction SilentlyContinue).CommandLine
+              if ($cl -match [regex]::Escape([IO.Path]::GetFileName($st.Log))) { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue } } catch {}
+    }
+    if ($st.AuthFile) { Remove-Item $st.AuthFile -Force -ErrorAction SilentlyContinue }
+    Remove-Item (Join-Path $env:LOCALAPPDATA 'SysPilot\openvpn-active.json') -Force -ErrorAction SilentlyContinue
+    return @{ Ok=$true }
+}
+
+function Show-SysPilotVpnDealsInfo {
+    <# Aktuelle guenstige VPN-Deals auf StackSocial (Stand 11/2026 -
+       Preise/Angebote aendern sich, Link zeigt Live-Auswahl). #>
+    Write-Host ''
+    Write-Host '  === VPN-DEALS (StackSocial, Stand 11/2026) ===' -ForegroundColor Cyan
+    $rows = @(
+        @{ Name='FastestVPN Lifetime (10 Geraete)';  Price='~25 USD einmalig (statt 360 USD/10J)'; Note='LIFETIME - giunstigster echter Deal; OpenVPN-Configs im Account.' },
+        @{ Name='BelkaVPN Lifetime';                  Price='~40 USD einmalig (statt 719 USD)';      Note='LIFETIME, viele Server; menos bekannt,Bewertungen pruefen.' },
+        @{ Name='AdGuard VPN/Lifetime';               Price='~11-40 USD';                            Note='Lifetime/Guenstig, Adblock inklusive; Serverzahl kleiner.' },
+        @{ Name='Surfshark 3-Jahre';                  Price='~84 USD (~2,30 USD/Monat)';             Note='Top-Provider, unbegrenzt Geraete, UK/US/80+ Laender; nur NEW-User.' },
+        @{ Name='NordVPN 2-Jahre';                    Price='~89 USD (~3,70 USD/Monat)';             Note='Marktfuehrer, OpenVPN + Threat Protection; nur NEW-User.' },
+        @{ Name='Seed4.Me Lifetime';                  Price='~120 USD einmalig';                     Note='LIFETIME, viele Laender; nur wenntrusted noetig.' }
+    )
+    foreach ($r in $rows) {
+        Write-Host "  $($r.Name)" -ForegroundColor Green
+        Write-Host "    $($r.Price)" -ForegroundColor White
+        Write-Host "    $($r.Note)" -ForegroundColor DarkGray
+    }
+    Write-Host ''
+    Write-Host '  StackSocial VPN-Uebersicht: stacksocial.com/collections/digital-security-vpns-2' -ForegroundColor Cyan
+    Write-Host '  Tipp: Lifetime-Deals = einmalig zahlen,yearslang nutzen. OpenVPN-Config laedt man' -ForegroundColor DarkGray
+    Write-Host '  nach dem Kauf im Provider-Account (OpenVPN-Section) herunter.' -ForegroundColor DarkGray
+    Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+}
+
+function Show-SysPilotOpenVpnMenu {
+    <# OpenVPN-Client-Menue: Install, Profile, Connect/Disconnect,
+       Log. Braucht .ovpn vom Provider-Account + Login-Daten. #>
+    while ($true) {
+        $exe = Get-SysPilotOpenVpnExe
+        $tun = Get-SysPilotOpenVpnTunnelState
+        $tRunning = $false
+        if ($tun -and $tun.Pid) { $tRunning = [bool](Get-Process -Id ([int]$tun.Pid) -ErrorAction SilentlyContinue) }
+        Write-Host ''
+        Write-Host '  === OPENVPN-CLIENT (Community 2.7) ===' -ForegroundColor Cyan
+        Write-Host ("  openvpn.exe: {0} | Tunnel: {1} {2}" -f $(if($exe){'installiert'}else{'FEHLT'}), $(if($tRunning){"LAEUFT ($($tun.Name))"}else{'getrennt'}), $(if(-not (Test-SysPilotAdmin)){'| ACHTUNG: kein Admin'}else{''})) -ForegroundColor $(if($exe -and $tRunning){'Green'}else{'Yellow'})
+        $profs = @(Get-SysPilotOpenVpnProfiles)
+        Write-Host "  Profile (.ovpn): $($profs.Count) gefunden" -ForegroundColor DarkGray
+        $items = @()
+        if (-not $exe) { $items += @{ Label='OpenVPN installieren (winget)'; Color='Green'; Tag='install' } }
+        if ($exe) {
+            $items += @{ Label='Profile importieren (.ovpn vom Provider-Account)'; Color='Cyan'; Tag='import' }
+            if ($tRunning) { $items += @{ Label="Tunnel trennen ($($tun.Name))"; Color='Red'; Tag='stop' } }
+            elseif ($profs.Count) {
+                $items += @{ Label='Tunnel verbinden (Profil + Login waehlen)'; Color='Green'; Tag='conn' }
+            } else { $items += @{ Label='(kein .ovpn-Profil - erst eines importieren)'; Color='DarkGray'; Tag=$null } }
+            $items += @{ Label='Tunnel-Log anzeigen'; Color='DarkGray'; Tag='log' }
+        }
+        $items += @{ Label='Zurueck'; Color='DarkGray'; Tag='back' }
+        $sel = Show-SysPilotArrowMenu -Items $items -Title 'OpenVPN' -Footer 'Pfeile + Enter, Esc = zurueck'
+        if ($null -eq $sel -or $sel -eq 'back') { return }
+        switch ($sel) {
+            'install' {
+                $r = Install-SysPilotOpenVpn
+                if ($r.Ok) { Write-Host '  [OK] OpenVPN installiert.' -ForegroundColor Green } else { Write-Host "  [FAIL] $($r.Error)" -ForegroundColor Red }
+                Read-SysPilotChoice 'Weiter' | Out-Null
+            }
+            'import' {
+                $p = Read-SysPilotChoice 'Pfad zur .ovpn-Datei (Provider-Download-Ordner)'
+                if ($p -and (Test-Path $p)) {
+                    $dest = Join-Path (Get-SysPilotOpenVpnProfileDir) ([IO.Path]::GetFileName($p))
+                    Copy-Item $p $dest -Force
+                    Write-Host "  [OK] Profil importiert: $dest" -ForegroundColor Green
+                } else { Write-Host '  Datei nicht gefunden.' -ForegroundColor Red }
+                Read-SysPilotChoice 'Weiter' | Out-Null
+            }
+            'conn' {
+                $profs = @(Get-SysPilotOpenVpnProfiles)
+                $mi = @($profs | ForEach-Object { @{ Label="$($_.Name) [$($_.Source -replace [regex]::Escape($env:USERPROFILE),'~')]"; Color='White'; Tag=$_.Path } }) + @{ Label='Abbrechen'; Color='DarkGray'; Tag=$null }
+                $pp = Show-SysPilotArrowMenu -Items $mi -Title 'VPN-Standort (.ovpn)' -Footer 'Enter = Profil'
+                if (-not $pp) { continue }
+                $user = Read-SysPilotChoice 'OpenVPN-Username (Provider-Account)'
+                $pass = Read-SysPilotChoice 'OpenVPN-Passwort'
+                if (-not $user -or -not $pass) { Write-Host '  Abgebrochen.' -ForegroundColor Yellow; continue }
+                $r = Start-SysPilotOpenVpnTunnel -ProfilePath $pp -User $user -Pass $pass
+                if ($r.Ok) {
+                    Write-Host "  [OK] Tunnel startet: $($r.Name)" -ForegroundColor Green
+                    Write-Host '  Initialisierung laeuft ~10-30s - Status oben pruefen, IP-Check im VPN-Menue.' -ForegroundColor DarkGray
+                    Write-Host "  Log: $($r.Log)" -ForegroundColor DarkGray
+                } else { Write-Host "  [FAIL] $($r.Error)" -ForegroundColor Red }
+                Read-SysPilotChoice 'Weiter' | Out-Null
+            }
+            'stop' {
+                $r = Stop-SysPilotOpenVpnTunnel
+                if ($r.Ok) { Write-Host '  [OK] Tunnel getrennt.' -ForegroundColor Green } else { Write-Host "  [FAIL] $($r.Error)" -ForegroundColor Red }
+                Read-SysPilotChoice 'Weiter' | Out-Null
+            }
+            'log' {
+                $tun2 = Get-SysPilotOpenVpnTunnelState
+                $lf = if ($tun2 -and $tun2.Log) { $tun2.Log } else { (Get-ChildItem $env:TEMP -Filter 'syspilot-openvpn-*.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName }
+                if ($lf -and (Test-Path $lf)) {
+                    Write-Host "`n--- $lf ---" -ForegroundColor DarkGray
+                    Get-Content $lf -Tail 15 | ForEach-Object { Write-Host "  $_" -ForegroundColor DarkGray }
+                } else { Write-Host '  Kein Log vorhanden.' -ForegroundColor DarkGray }
+                Read-SysPilotChoice 'Weiter' | Out-Null
+            }
         }
     }
 }
@@ -679,4 +901,7 @@ Export-ModuleMember -Function `
     Show-SysPilotWarpMenu, Get-SysPilotCfTunnels, Start-SysPilotCfQuickTunnel, `
     Show-SysPilotCfTunnelMenu, Show-SysPilotCfDownloadTest, Show-SysPilotCloudflareMenu, `
     Get-SysPilotPublicIpInfo, Get-SysPilotWindscribeStatus, Install-SysPilotWindscribe, `
-    Show-SysPilotCheapVpnInfo, Show-SysPilotVpnMenu
+    Show-SysPilotCheapVpnInfo, Show-SysPilotVpnMenu, `
+    Get-SysPilotOpenVpnExe, Get-SysPilotOpenVpnProfiles, Install-SysPilotOpenVpn, `
+    Get-SysPilotOpenVpnTunnelState, Start-SysPilotOpenVpnTunnel, Stop-SysPilotOpenVpnTunnel, `
+    Show-SysPilotVpnDealsInfo, Show-SysPilotOpenVpnMenu
