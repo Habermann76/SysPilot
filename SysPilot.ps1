@@ -823,6 +823,19 @@ function Invoke-SysPilotTool {
         }
         'mcp'          { Show-SysPilotMcpMenu; return }
         'herbertapi'   { Start-SysPilotHerbertApiServer -Port $ApiPort; return }
+        # On-Demand-Wecker fuer den Idle-Auto-Stopp: startet den
+        # Server falls noetig und kehrt zurueck, sobald er laeuft.
+        'herbertwake'  {
+            Import-Module (Join-Path $script:Root 'modules\AiAssist.psm1') -Force -ErrorAction SilentlyContinue
+            $st = Ensure-SysPilotHerbertApi -TimeoutSec 60
+            if ($st.Running) {
+                try { [void](Invoke-WebRequest -Uri "$($st.Url)/health" -UseBasicParsing -TimeoutSec 5) } catch {}
+                Write-Host "Herbert-API bereit: $($st.Url)" -ForegroundColor Green
+            } else {
+                Write-Host "Herbert-API konnte nicht gestartet werden." -ForegroundColor Red
+            }
+            return
+        }
         'herbertmcp'   { Invoke-SysPilotHerbertMcpStdio; return }
         'herbertapimenu'{ Show-SysPilotHerbertApiMenu; return }
         'yscout'       { Show-SysPilotYoutubeKeyScout; return }

@@ -13538,6 +13538,42 @@ function Stop-SysPilotHerbertApi {
     } catch { return @{ Ok=$false; Message="Stopp fehlgeschlagen: $($_.Exception.Message)" } }
 }
 
+function Get-SysPilotHerbertApiIdleMinutes {
+    <# Idle-Auto-Stopp in Minuten (ai-assist.json: ApiIdleMinutes).
+       Default 30, 0 = deaktiviert (Server laeuft dauerhaft). #>
+    try {
+        $cfg = Read-SysPilotAiAssistConfig
+        if ($cfg.PSObject.Properties['ApiIdleMinutes']) { return [int]$cfg.ApiIdleMinutes }
+    } catch {}
+    return 30
+}
+
+function Set-SysPilotHerbertApiIdleMinutes {
+    param([Parameter(Mandatory)][int]$Minutes)
+    $cfg = Read-SysPilotAiAssistConfig
+    if ($cfg.PSObject.Properties['ApiIdleMinutes']) { $cfg.ApiIdleMinutes = $Minutes }
+    else { $cfg | Add-Member -NotePropertyName ApiIdleMinutes -NotePropertyValue $Minutes -Force }
+    Write-SysPilotAiAssistConfig $cfg
+    return @{ Ok=$true; Minutes=$Minutes }
+}
+
+function Ensure-SysPilotHerbertApi {
+    <# On-Demand-Start: Server laeuft -> Status; sonst starten und
+       auf Port warten. Fuer externe Aufrufer (Claude-Shortcut,
+       -Tool herbertwake), damit der Idle-Stopp nichtstoert. #>
+    param([int]$TimeoutSec = 45)
+    $deadline = (Get-Date).AddSeconds($TimeoutSec)
+    $st = Get-SysPilotHerbertApiStatus
+    while (-not $st.Running -and (Get-Date) -lt $deadline) {
+        if (-not $st.Pid -or -not (Get-Process -Id $st.Pid -ErrorAction SilentlyContinue)) {
+            [void](Start-SysPilotHerbertApi)
+        }
+        Start-Sleep -Milliseconds 700
+        $st = Get-SysPilotHerbertApiStatus
+    }
+    return $st
+}
+
 function Start-SysPilotHerbertApiServer {
     <# Blocking: OpenAI-kompatibler HTTP-Endpoint auf 127.0.0.1.
        Endpunkte: GET /health, GET /v1/models, POST /v1/chat/completions.
@@ -13676,9 +13712,33 @@ function Start-SysPilotHerbertApiServer {
         return $batch
     }
 
+    # ---- Idle-Auto-Stopp: nach ApiIdleMinutes ohne Requests beendet
+    #      sich der Server selbst (Timer stoppt den Listener, der
+    #      blockierende GetContext() wirft, State-File wird unten
+    #      entfernt, Prozess exitet). Laueft parallel zu Anfragen;
+    #      ein aktiver Request (Flight>0) schuetzt vor dem Stopp. ----
+    $idleMinutes = Get-SysPilotHerbertApiIdleMinutes
+    $idleState = @{ Last=(Get-Date); Flight=0; Min=$idleMinutes; Listener=$listener }
+    $idleTimer = $null
+    if ($idleMinutes -gt 0) {
+        $idleTimer = New-Object System.Timers.Timer
+        $idleTimer.Interval = 30000
+        $idleTimer.AutoReset = $true
+        $idleTimer.add_Elapsed({
+            $s = $idleState
+            if ($s.Flight -le 0 -and $s.Min -gt 0 -and ((Get-Date) - $s.Last).TotalMinutes -ge $s.Min) {
+                try { Write-Host "  Herbert-API: idle $($s.Min) Min ohne Requests - stoppe." -ForegroundColor DarkGray } catch {}
+                try { $s.Listener.Stop() } catch {}
+            }
+        }.GetNewClosure())
+        $idleTimer.Start()
+    }
+
     while ($listener.IsListening) {
         $ctx = $null
         try { $ctx = $listener.GetContext() } catch { break }
+        $idleState.Last = Get-Date
+        $idleState.Flight++
         try {
             $path = $ctx.Request.Url.AbsolutePath.TrimEnd('/')
             $method = $ctx.Request.HttpMethod
@@ -13874,9 +13934,11 @@ function Start-SysPilotHerbertApiServer {
         } catch {
             try { & $sendJson $ctx @{ error=@{ message=$_.Exception.Message; type='server_error' } } 500 } catch {}
         } finally {
+            $idleState.Flight--
             try { $ctx.Response.Close() } catch {}
         }
     }
+    if ($idleTimer) { try { $idleTimer.Stop(); $idleTimer.Dispose() } catch {} }
     Remove-Item $script:HerbertApiStatePath -Force -ErrorAction SilentlyContinue
 }
 
@@ -14542,9 +14604,13 @@ function Get-SysPilotClaudeHerbertShortcut {
     $usable = Get-SysPilotHerbertUsableProviders
     $local = @($usable.Usable | Where-Object { $_.Kind -eq 'local' -or $_.BaseUrl -match '127\.0\.0\.1|localhost' } | Select-Object -First 1)
     if ($local) { $model = "herbert/$($local.Name)" }
+    $sp = Get-SysPilotHerbertApiScriptPath
     $body = @"
 @echo off
 title Claude Code via Herbert (SysPilot)
+rem Herbert-API bei Bedarf wecken (Idle-Auto-Stopp): -Tool herbertwake
+rem startet den Server falls noetig und kehrt zurueck, sobald /health ok.
+powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "$sp" -Tool herbertwake
 set ANTHROPIC_BASE_URL=$base
 set ANTHROPIC_AUTH_TOKEN=$key
 set ANTHROPIC_MODEL=$model
@@ -15447,6 +15513,9 @@ function Show-SysPilotHerbertApiMenu {
         $stateCol = if ($st.Running) { 'Green' } else { 'DarkGray' }
         $stateTxt = if ($st.Running) { "LAEUFT - $($st.Url) (PID $($st.Pid), seit $($st.Started))" } else { 'gestoppt' }
         Write-Host "  Status: $stateTxt" -ForegroundColor $stateCol
+        $idleMin = Get-SysPilotHerbertApiIdleMinutes
+        $idleTxt = if ($idleMin -gt 0) { "Idle-Sleep: ${idleMin} Min ohne Requests -> Auto-Stopp (on-demand wake)" } else { 'Idle-Sleep: AUS (laeuft dauerhaft)' }
+        Write-Host "  $idleTxt" -ForegroundColor DarkGray
         Write-Host "  OpenAI-kompatibel: Base URL + /v1/models + /v1/chat/completions" -ForegroundColor DarkGray
         Write-Host "  MCP (stdio): SysPilot.ps1 -Tool herbertmcp" -ForegroundColor DarkGray
         $items = @(
@@ -15461,6 +15530,7 @@ function Show-SysPilotHerbertApiMenu {
             @{ Label='[S] In externe Tools eintragen (Continue, Claude, MCP-Clients)'; Color='Green'; Tag='sync' }
             @{ Label='[T] Provider-Brauchbarkeit anzeigen (lokal tot = raus)'; Color='Cyan'; Tag='usable' }
             @{ Label='[A] Auto-Start mit SysPilot'; Color='Cyan'; Tag='autostart' }
+            @{ Label="[Z] Idle-Auto-Stopp (aktuell: $(if($idleMin -gt 0){"$idleMin Min"}else{'aus'}))"; Color='Cyan'; Tag='idle' }
             @{ Label='[C] Claude-Code-Verknuepfung (Desktop, Anthropic-API)'; Color='Green'; Tag='claude' }
             @{ Label='[V] Continue (VS Code) eintragen'; Color='Green'; Tag='continue' }
             @{ Label='[O] Router-Sync (OmniRoute/FreeLLMAPI/freelm/9router)'; Color='Green'; Tag='omni' }
@@ -15551,6 +15621,15 @@ function Show-SysPilotHerbertApiMenu {
                 $nw = -not $cur
                 Set-SysPilotHerbertApiAutoStart -On $nw | Out-Null
                 Write-Host ("  Auto-Start " + $(if($nw){'AKTIVIERT - Herbert-API startet mit SysPilot'}else{'deaktiviert'})) -ForegroundColor $(if($nw){'Green'}else{'Yellow'})
+                Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            }
+            'idle' {
+                $cur = Get-SysPilotHerbertApiIdleMinutes
+                $inp = Read-SysPilotInput "Idle-Auto-Stopp in Minuten (0 = aus, Enter = $cur behalten)" "$cur" 'Herbert-API'
+                $min = $cur
+                if ($inp -match '^\d+$') { $min = [int]$inp }
+                [void](Set-SysPilotHerbertApiIdleMinutes -Minutes $min)
+                Write-Host ("  Idle-Auto-Stopp: " + $(if($min -gt 0){"$min Min - Server stoppt nach laengerer Ruhe, startet on-demand neu"}else{'AUS - Server laeuft dauerhaft'})) -ForegroundColor $(if($min -gt 0){'Green'}else{'Yellow'})
                 Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
             }
             'claude' {
@@ -15679,6 +15758,7 @@ Export-ModuleMember -Function `
     Get-SysPilotKiActions, Get-SysPilotKiActionProtocol, Invoke-SysPilotKiAction, Get-SysPilotHerbertKnowledge,
     Get-SysPilotHerbertInterests, Set-SysPilotHerbertInterests, Get-SysPilotHerbertInterestTopics, Show-SysPilotHerbertInterestsSetup, `
     Get-SysPilotHerbertApiStatus, Start-SysPilotHerbertApi, Stop-SysPilotHerbertApi, `
+    Ensure-SysPilotHerbertApi, Get-SysPilotHerbertApiIdleMinutes, Set-SysPilotHerbertApiIdleMinutes, `
     Start-SysPilotHerbertApiServer, Invoke-SysPilotHerbertMcpStdio, `
     Get-SysPilotHerbertApiSnippets, Install-SysPilotHerbertMcpConfig, `
     Get-SysPilotHerbertUsableProviders, Set-SysPilotHerbertApiAutoStart, `
