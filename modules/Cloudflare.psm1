@@ -542,6 +542,87 @@ function Get-SysPilotOpenVpnTunnelState {
     try { return (Get-Content $f -Raw | ConvertFrom-Json) } catch { return $null }
 }
 
+# --- OpenVPN-Zugangsdaten (DPAPI, nur dieses Benutzerkonto) ---
+function Get-SysPilotOpenVpnCredsFile {
+    return (Join-Path $env:LOCALAPPDATA 'SysPilot\openvpn-creds.json')
+}
+
+function _Protect-SysPilotLocalSecret {
+    param([Parameter(Mandatory)][string]$Plain)
+    try {
+        Add-Type -AssemblyName System.Security -ErrorAction Stop
+        $bytes = [Text.Encoding]::UTF8.GetBytes($Plain)
+        $enc = [Security.Cryptography.ProtectedData]::Protect($bytes, $null, [Security.Cryptography.DataProtectionScope]::CurrentUser)
+        return ('D1:' + [Convert]::ToBase64String($enc))
+    } catch { return $Plain }
+}
+
+function _Unprotect-SysPilotLocalSecret {
+    param([string]$Cipher)
+    if ([string]::IsNullOrEmpty($Cipher)) { return '' }
+    if ($Cipher.StartsWith('D1:')) {
+        try {
+            Add-Type -AssemblyName System.Security -ErrorAction Stop
+            $enc = [Convert]::FromBase64String($Cipher.Substring(3))
+            $bytes = [Security.Cryptography.ProtectedData]::Unprotect($enc, $null, [Security.Cryptography.DataProtectionScope]::CurrentUser)
+            return [Text.Encoding]::UTF8.GetString($bytes)
+        } catch { return '' }
+    }
+    return $Cipher
+}
+
+function Save-SysPilotOpenVpnCreds {
+    <# Speichert OpenVPN-Login DPAPI-verschluesselt (CurrentUser).
+       Enthaelt User/Pass + zuletzt genutztes Profil. #>
+    param([Parameter(Mandatory)][string]$User,
+          [Parameter(Mandatory)][string]$Pass,
+          [string]$Profile = '', [string]$ProfileName = '')
+    $obj = [ordered]@{
+        User       = _Protect-SysPilotLocalSecret $User
+        Pass       = _Protect-SysPilotLocalSecret $Pass
+        UserName   = $User
+        Profile    = $Profile
+        ProfileName= $ProfileName
+        Saved      = (Get-Date).ToString('s')
+    }
+    $obj | ConvertTo-Json | Set-Content (Get-SysPilotOpenVpnCredsFile) -Encoding UTF8
+    return @{ Ok=$true }
+}
+
+function Get-SysPilotOpenVpnCreds {
+    <# Liest gespeicherte Zugangsdaten (entschluesselt). $null wenn keine. #>
+    $f = Get-SysPilotOpenVpnCredsFile
+    if (-not (Test-Path $f)) { return $null }
+    try {
+        $j = Get-Content $f -Raw | ConvertFrom-Json
+        return @{ User=(_Unprotect-SysPilotLocalSecret $j.User)
+                  Pass=(_Unprotect-SysPilotLocalSecret $j.Pass)
+                  UserName=[string]$j.UserName
+                  Profile=[string]$j.Profile
+                  ProfileName=[string]$j.ProfileName }
+    } catch { return $null }
+}
+
+function Remove-SysPilotOpenVpnCreds {
+    $f = Get-SysPilotOpenVpnCredsFile
+    if (Test-Path $f) { Remove-Item $f -Force }
+    return @{ Ok=$true }
+}
+
+function Resolve-SysPilotOpenVpnProfile {
+    <# Loest ein gespeichertes Profil (Pfad oder Name) gegen die
+       gefundene Profilliste auf. Gibt @{Path;Name} oder $null. #>
+    param([string]$Profile, [string]$ProfileName)
+    $profs = @(Get-SysPilotOpenVpnProfiles)
+    foreach ($cand in @($Profile, $ProfileName)) {
+        if (-not $cand) { continue }
+        $hit = $profs | Where-Object { $_.Path -eq $cand -or $_.Name -eq $cand } | Select-Object -First 1
+        if (-not $hit) { $hit = $profs | Where-Object { $_.Path -like "*$cand*" -or $_.Name -like "*$cand*" } | Select-Object -First 1 }
+        if ($hit) { return @{ Path=$hit.Path; Name=$hit.Name } }
+    }
+    return $null
+}
+
 function Start-SysPilotOpenVpnTunnel {
     <# Startet openvpn.exe mit .ovpn-Profil + Auth-File (Temp, wird beim
        Disconnect geloescht). Admin noetig (TAP-Adapter) - ohne Admin
@@ -566,7 +647,7 @@ function Start-SysPilotOpenVpnTunnel {
     $authFile = Join-Path $profDir ('.auth-' + [Guid]::NewGuid().ToString('N') + '.txt')
     Set-Content -Path $authFile -Value "$User`n$Pass" -Encoding ASCII
     $logFile = Join-Path $env:TEMP ("syspilot-openvpn-{0}.log" -f [Guid]::NewGuid().ToString('N'))
-    $args = @('--config', "`"$ProfilePath`"", '--auth-user-pass', "`"$authFile`"", '--log', "`"$logFile`"", '--log-append')
+    $args = @('--config', "`"$ProfilePath`"", '--auth-user-pass', "`"$authFile`"", '--log', "`"$logFile`"")
     try {
         $p = Start-Process -FilePath $exe -ArgumentList ($args -join ' ') -WindowStyle Hidden -PassThru
         Start-Sleep -Seconds 6
@@ -647,6 +728,7 @@ function Show-SysPilotOpenVpnMenu {
                 $items += @{ Label='Tunnel verbinden (Profil + Login waehlen)'; Color='Green'; Tag='conn' }
             } else { $items += @{ Label='(kein .ovpn-Profil - erst eines importieren)'; Color='DarkGray'; Tag=$null } }
             $items += @{ Label='Tunnel-Log anzeigen'; Color='DarkGray'; Tag='log' }
+            if (Get-SysPilotOpenVpnCreds) { $items += @{ Label='Gespeicherte Zugangsdaten loeschen'; Color='DarkYellow'; Tag='cred-del' } }
         }
         $items += @{ Label='Zurueck'; Color='DarkGray'; Tag='back' }
         $sel = Show-SysPilotArrowMenu -Items $items -Title 'OpenVPN' -Footer 'Pfeile + Enter, Esc = zurueck'
@@ -671,14 +753,31 @@ function Show-SysPilotOpenVpnMenu {
                 $mi = @($profs | ForEach-Object { @{ Label="$($_.Name) [$($_.Source -replace [regex]::Escape($env:USERPROFILE),'~')]"; Color='White'; Tag=$_.Path } }) + @{ Label='Abbrechen'; Color='DarkGray'; Tag=$null }
                 $pp = Show-SysPilotArrowMenu -Items $mi -Title 'VPN-Standort (.ovpn)' -Footer 'Enter = Profil'
                 if (-not $pp) { continue }
-                $user = Read-SysPilotChoice 'OpenVPN-Username (Provider-Account)'
-                $pass = Read-SysPilotChoice 'OpenVPN-Passwort'
-                if (-not $user -or -not $pass) { Write-Host '  Abgebrochen.' -ForegroundColor Yellow; continue }
+                $user = $null; $pass = $null; $wantSave = $false
+                $creds = Get-SysPilotOpenVpnCreds
+                $useSaved = $false
+                if ($creds -and $creds.User -and $creds.Pass) {
+                    $yn = Read-SysPilotChoice "Gespeicherte Zugangsdaten ($($creds.UserName)) nutzen? (Enter = ja, 'n' = neu eingeben)"
+                    $useSaved = ("$yn".Trim() -ne 'n')
+                }
+                if ($useSaved) { $user = $creds.User; $pass = $creds.Pass }
+                else {
+                    $user = Read-SysPilotChoice 'OpenVPN-Username (Provider-Account)'
+                    $pass = Read-SysPilotChoice 'OpenVPN-Passwort'
+                    if (-not $user -or -not $pass) { Write-Host '  Abgebrochen.' -ForegroundColor Yellow; continue }
+                    $sv = Read-SysPilotChoice "Zugangsdaten speichern (DPAPI, nur dein Konto - enables 'vpn-connect')? (Enter = ja, 'n' = nein)"
+                    $wantSave = ("$sv".Trim() -ne 'n')
+                }
                 $r = Start-SysPilotOpenVpnTunnel -ProfilePath $pp -User $user -Pass $pass
                 if ($r.Ok) {
                     Write-Host "  [OK] Tunnel startet: $($r.Name)" -ForegroundColor Green
                     Write-Host '  Initialisierung laeuft ~10-30s - Status oben pruefen, IP-Check im VPN-Menue.' -ForegroundColor DarkGray
                     Write-Host "  Log: $($r.Log)" -ForegroundColor DarkGray
+                    if ($wantSave) {
+                        $pn = [IO.Path]::GetFileNameWithoutExtension($pp)
+                        [void](Save-SysPilotOpenVpnCreds -User $user -Pass $pass -Profile $pp -ProfileName $pn)
+                        Write-Host "  Zugangsdaten gespeichert (DPAPI) - Herbert kann jetzt 'vpn-connect'." -ForegroundColor Green
+                    }
                 } else { Write-Host "  [FAIL] $($r.Error)" -ForegroundColor Red }
                 Read-SysPilotChoice 'Weiter' | Out-Null
             }
@@ -694,6 +793,11 @@ function Show-SysPilotOpenVpnMenu {
                     Write-Host "`n--- $lf ---" -ForegroundColor DarkGray
                     Get-Content $lf -Tail 15 | ForEach-Object { Write-Host "  $_" -ForegroundColor DarkGray }
                 } else { Write-Host '  Kein Log vorhanden.' -ForegroundColor DarkGray }
+                Read-SysPilotChoice 'Weiter' | Out-Null
+            }
+            'cred-del' {
+                Remove-SysPilotOpenVpnCreds | Out-Null
+                Write-Host '  Zugangsdaten geloescht.' -ForegroundColor Green
                 Read-SysPilotChoice 'Weiter' | Out-Null
             }
         }
@@ -904,4 +1008,6 @@ Export-ModuleMember -Function `
     Show-SysPilotCheapVpnInfo, Show-SysPilotVpnMenu, `
     Get-SysPilotOpenVpnExe, Get-SysPilotOpenVpnProfiles, Install-SysPilotOpenVpn, `
     Get-SysPilotOpenVpnTunnelState, Start-SysPilotOpenVpnTunnel, Stop-SysPilotOpenVpnTunnel, `
+    Save-SysPilotOpenVpnCreds, Get-SysPilotOpenVpnCreds, Remove-SysPilotOpenVpnCreds, `
+    Resolve-SysPilotOpenVpnProfile, `
     Show-SysPilotVpnDealsInfo, Show-SysPilotOpenVpnMenu

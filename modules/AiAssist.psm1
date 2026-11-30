@@ -2789,6 +2789,46 @@ function Get-SysPilotKiActions {
         @{ Id='mobile-sideload'; Label='Smartphone/Tablet-Sideload (Android + iOS)'; Risk='low'; NeedsAdmin=$false
            Desc='Gefuehrter Sideload-Assistent: Android via ADB (USB/Wireless Debugging), iPhone/iPad nur ueber AltStore PAL/SideStore (kein direktes APK moeglich - Apple-Signatur 7 Tage). App-Quellen: F-Droid, Obtainium, Aurora Store, APKMirror, TroyPoint.'
            Run={ Show-SysPilotMobileSideload; 'Mobile-Sideload-Guide beendet.' } }
+        @{ Id='vpn-status'; Label='VPN-Status (IP, Land, aktive Tunnel)'; Risk='low'; NeedsAdmin=$false
+           Desc='Zeigt oeffentliche IP + Land/ISP und Status von WARP, Windscribe und dem OpenVPN-Tunnel.'
+           Run={
+               $lines = @()
+               $ip = Get-SysPilotPublicIpInfo
+               if ($ip -and $ip.status -eq 'success') { $lines += "Oeffentliche IP: $($ip.query) - $($ip.city), $($ip.country) ($($ip.countryCode)) | ISP: $($ip.isp)" }
+               else { $lines += 'IP-Info nicht abrufbar.' }
+               $w = Get-SysPilotWarpStatus
+               $lines += "WARP 1.1.1.1: $(if($w.Connected){'VERBUNDEN'}elseif($w.Installed){'installiert, getrennt'}else{'nicht installiert'})"
+               $ws = Get-SysPilotWindscribeStatus
+               $lines += "Windscribe: $(if($ws.Installed){"installiert, App $(if($ws.Running){'laeuft'}else{'aus'})"}else{'nicht installiert'})"
+               $t = Get-SysPilotOpenVpnTunnelState
+               $tRun = $false
+               if ($t -and $t.Pid) { $tRun = [bool](Get-Process -Id ([int]$t.Pid) -ErrorAction SilentlyContinue) }
+               $lines += "OpenVPN-Tunnel: $(if($tRun){"LAEUFT ($($t.Name))"}else{'getrennt'})"
+               $lines -join "`n"
+           } }
+        @{ Id='vpn-connect'; Label='VPN verbinden (OpenVPN, gespeicherte Zugangsdaten)'; Risk='medium'; NeedsAdmin=$false
+           Desc='Startet den OpenVPN-Tunnel mit dem gespeicherten Zugang (DPAPI). Einmalig im VPN-Provider-Menue > OpenVPN-Tunnel > Verbinden Zugangsdaten speichern.'
+           Run={
+               $creds = Get-SysPilotOpenVpnCreds
+               if (-not $creds) { return 'Keine OpenVPN-Zugangsdaten gespeichert. Einmalig: Cloudflare-Manager > VPN-Provider > OpenVPN-Tunnel > Verbinden - Login eingeben und "speichern" waehlen.' }
+               $prof = Resolve-SysPilotOpenVpnProfile -Profile $creds.Profile -ProfileName $creds.ProfileName
+               if (-not $prof) { return "Gespeichertes Profil ('$($creds.ProfileName)') nicht gefunden - einmal im VPN-Menu verbinden." }
+               $r = Start-SysPilotOpenVpnTunnel -ProfilePath $prof.Path -User $creds.User -Pass $creds.Pass -Name $prof.Name
+               if ($r.Ok) { "OpenVPN-Tunnel startet: $($r.Name) - Initialisierung ~10-30s, danach vpn-status fuer die neue IP." } else { "OpenVPN-Fehler: $($r.Error)" }
+           } }
+        @{ Id='vpn-disconnect'; Label='VPN trennen (OpenVPN + WARP)'; Risk='low'; NeedsAdmin=$false
+           Desc='Trennt den OpenVPN-Tunnel und WARP (falls verbunden).'
+           Run={
+               $parts = @()
+               $r = Stop-SysPilotOpenVpnTunnel
+               if ($r.Ok) { $parts += 'OpenVPN-Tunnel getrennt.' }
+               $w = Get-SysPilotWarpStatus
+               if ($w.Connected) { [void](Invoke-SysPilotWarpCli -Args @('disconnect')); $parts += 'WARP getrennt.' }
+               if (-not $parts.Count) { 'Keine aktiven VPN-Verbindungen.' } else { $parts -join ' ' }
+           } }
+        @{ Id='vpn-menu'; Label='VPN-Provider-Menue (WARP, Windscribe, OpenVPN, Deals)'; Risk='low'; NeedsAdmin=$false
+           Desc='Oeffnet das VPN-Menue: oeffentliche IP pruefen, WARP 1.1.1.1, Windscribe Free (UK/US), OpenVPN-Tunnel mit .ovpn-Profilen, guenstige VPN-Deals (StackSocial).'
+           Run={ Show-SysPilotVpnMenu; 'VPN-Provider-Menue geoeffnet.' } }
         @{ Id='extension-policy'; Label='Extension-Policy-Bloecke verwalten (Browser "verwaltet"?)'; Risk='medium'; NeedsAdmin=$false
            Desc='Listet ExtensionSettings-Policies (Sync-Schutz) pro Browser und erklaert den "organisationsverwaltet"-Effekt: gesperrte Browser-Einstellungen (DNS, Cookies, Tracking-Schutz). Erlaubt Aufheben - nur SysPilot-Blocks oder komplette Policy. Sync kann entfernte Extensions erneut installieren.'
            Run={ Show-SysPilotExtensionPolicyManager; 'Policy-Manager beendet.' } }
@@ -3121,6 +3161,13 @@ SECURITY-LAB (Kali WSL + unzensierte Modelle - NUR autorisiert/defensiv):
 - EINSATZ nur fuer: eigene Geraete/Netzwerke, autorisierte Pentests, CTF, Learning. IMMER klaeren, dass nur eigene/erlaubte Ziele getestet werden; bei Angriffen auf fremde Systeme ablehnen und auf legale Uebungsumgebungen verweisen (eigene VM, DVWA, TryHackMe, HackTheBox).
 - Unzensierte Modelle haben weniger Inhaltsfilter, aber Sicherheits- und Rechtshinweise bleiben PFLICHT (Backup, isolierte VM, keine realen Ziele). Modellkunde: 'abliterated' = zensierte Basis ohne Refusal-Training (automatisiert); 'heretic' = ABLITERATION-Tool; 'dolphin' = explizit unzensierte Fine-tunes.
 - Kali in WSL: `wsl -d kali-linux`, Tools via `sudo apt install <tool>` (nmap, metasploit-framework, wireshark ...); GUI-Tools laufen ueber WSLg.
+'@
+        @'
+VPN / IP-STANDORT / GEO-IP:
+- SysPilot > Cloudflare-Manager > VPN-Provider: IP-Check (Land/ISP via ip-api.com), WARP 1.1.1.1 (kostenlos + unbegrenzt, warp-cli), Windscribe Free (10 GB/Monat, 10 Laender inkl. UK+US - Login in der App), OpenVPN-Tunnel (Community-Client 2.7, .ovpn-Profile vom Provider-Account), guenstige Deals (StackSocial: FastestVPN/BelkaVPN Lifetime ~25-40 USD einmalig, Surfshark/NordVPN Jahresabo ~2-4 USD/Monat).
+- UK/US-IP ohne Bezahlung: OpenVPN-Profile 'Grossbritannien'/'USA-*' aus ~/OpenVPN/config (falls Provider-Account existiert) oder Windscribe Free; WARP waehlt das Land NICHT.
+- KiActions: vpn-status (IP+Tunnel-Status), vpn-connect (OpenVPN mit DPAPI-gespeicherten Zugangsdaten - einmalig im VPN-Menu speichern), vpn-disconnect, vpn-menu.
+- Ehrlich bleiben: VPN auf dem PC schuetzt nur PC-Traffic - fuer Geo-Block auf dem TV ein VPN-APK (SquiffNet/VYPN) auf dem TV installieren (TV-Setup). OpenVPN braucht Admin bzw. OpenVPNServiceInteractive.
 '@
         @'
 SYS-PILOT-ENTWICKLUNGSMETHODEN (bewaehrte Patterns, ab 0.9.5.3):
