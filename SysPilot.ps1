@@ -344,6 +344,9 @@ function Show-SysPilotMenu {
         @{ Label = 'HERBERT-EINSTELLUNGEN (KI empfiehlt Tweaks, per Klick anwendbar/rueckgaengig)'; Color = 'Green'; Tag = 'herbertset' }
         @{ Label = 'PILOT HERBERT (schwebender Assistent, rechts positionierbar, Aktionen per Klick)'; Color = 'Green'; Tag = 'herbert' }
         @{ Label = 'HERBERT ERSTEINRICHTUNG (optionale Extras: pwsh7/git/bun/dotnet/WSL + Ueberblick)'; Color = 'Green'; Tag = 'herbertonboard' }
+        @{ Label = 'TV/MOBIL-SETUP (Android TV/Fire TV/Smartphone: ADB, Debloat, Sideload, Launcher)'; Color = 'Green'; Tag = 'tvsetup' }
+        @{ Label = 'SECURITY-LAB (Kali Linux in WSL + unzensierte Modelle)'; Color = 'Yellow'; Tag = 'seclab' }
+        @{ Label = 'RSS-CENTER (Miniflux Self-Host, Feeds, Client-Setup)'; Color = 'Green'; Tag = 'rsscenter' }
         @{ Label = 'NETZWERKADAPTER identifizieren (was ist vgate0?)'; Color = 'Cyan'; Tag = 'adapters' }
         @{ Label = 'AUTOMATIC CHECKUP (Komplett-Scan, Erklaerungen, Reparatur)'; Color = 'Green'; Tag = 'checkup' }
         @{ Label = 'TOOLBOX (alle Werkzeuge nach Kategorien)';     Color = 'Cyan';     Tag = 'toolbox' }
@@ -865,6 +868,30 @@ function Invoke-SysPilotTool {
                 Show-SysPilotHerbertOnboarding
                 Read-SysPilotChoice 'Weiter' | Out-Null
             } else { Write-Host "  [!] Onboarding nicht verfuegbar." -ForegroundColor Yellow }
+            return
+        }
+        'tvsetup' {
+            Import-Module (Join-Path $script:Root 'modules\AiAssist.psm1') -Force -ErrorAction SilentlyContinue
+            if (Get-Command Show-SysPilotTvSetup -ErrorAction SilentlyContinue) { Show-SysPilotTvSetup }
+            else { Write-Host "  [!] TV-Setup nicht verfuegbar." -ForegroundColor Yellow }
+            return
+        }
+        'mobilesideload' {
+            Import-Module (Join-Path $script:Root 'modules\AiAssist.psm1') -Force -ErrorAction SilentlyContinue
+            if (Get-Command Show-SysPilotMobileSideload -ErrorAction SilentlyContinue) { Show-SysPilotMobileSideload }
+            else { Write-Host "  [!] Mobil-Sideload nicht verfuegbar." -ForegroundColor Yellow }
+            return
+        }
+        'seclab' {
+            Import-Module (Join-Path $script:Root 'modules\AiAssist.psm1') -Force -ErrorAction SilentlyContinue
+            if (Get-Command Show-SysPilotSecLabSetup -ErrorAction SilentlyContinue) { Show-SysPilotSecLabSetup }
+            else { Write-Host "  [!] Security-Lab nicht verfuegbar." -ForegroundColor Yellow }
+            return
+        }
+        'rsscenter' {
+            Import-Module (Join-Path $script:Root 'modules\AiAssist.psm1') -Force -ErrorAction SilentlyContinue
+            if (Get-Command Show-SysPilotRssCenter -ErrorAction SilentlyContinue) { Show-SysPilotRssCenter }
+            else { Write-Host "  [!] RSS-Center nicht verfuegbar." -ForegroundColor Yellow }
             return
         }
         'adapters'     { Show-SysPilotNetworkAdapters; return }

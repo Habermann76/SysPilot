@@ -426,6 +426,18 @@ function Get-SysPilotToolbox {
     $tools += @{ Category = 'System optimieren'; Key = 'herbertonboard'; Name = 'Herbert-Ersteinrichtung (Extras)'
         Desc = 'Einmalige Auswahl optionaler Erweiterungen (PowerShell 7, Bun, .NET SDK, WSL Ubuntu) + Ueberblick was Herbert kann - jederzeit wieder aufrufbar.'
         NeedsAdmin = $false; Action = { Start-Process powershell.exe -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path (Split-Path $PSScriptRoot) 'SysPilot.ps1'),'-Tool','herbertonboard') } }
+    $tools += @{ Category = 'System optimieren'; Key = 'tvsetup'; Name = 'TV/Mobil-Setup (Android TV/Fire TV/Smartphone)'
+        Desc = 'ADB-Verbindung (IP/Pairing/Port 5555), CleanYourTV-artiger Debloat via pm disable-user (reversibel), APK-Sideload, Launcher-Vergleich, Fire-TV-Downloader-Codes. Funktioniert fuer TV UND Android-Phone/Tablet.'
+        NeedsAdmin = $false; Action = { Start-Process powershell.exe -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path (Split-Path $PSScriptRoot) 'SysPilot.ps1'),'-Tool','tvsetup') } }
+    $tools += @{ Category = 'System optimieren'; Key = 'mobilesideload'; Name = 'Mobil-Sideload (Smartphone/Tablet)'
+        Desc = 'Apps per ADB auf Android-Smartphones/Tablets sideloaden - QR-Code/Pairing, APK-Install, Paket-Hinweise. iOS ehrlich: nur AltStore PAL moeglich.'
+        NeedsAdmin = $false; Action = { Start-Process powershell.exe -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path (Split-Path $PSScriptRoot) 'SysPilot.ps1'),'-Tool','mobilesideload') } }
+    $tools += @{ Category = 'System optimieren'; Key = 'seclab'; Name = 'Security-Lab (Kali WSL + unzensierte Modelle)'
+        Desc = 'Gefuehrtes Setup fuer Kali Linux in WSL + unzensierte/abliterated/heretic-Modelle (HuggingFace-GGUF-Suche mit Quant-Filtern) - fuer eigene Systeme, autorisierte Tests und Learning.'
+        NeedsAdmin = $false; Action = { Start-Process powershell.exe -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path (Split-Path $PSScriptRoot) 'SysPilot.ps1'),'-Tool','seclab') } }
+    $tools += @{ Category = 'System optimieren'; Key = 'rsscenter'; Name = 'RSS-Center (Miniflux Self-Host)'
+        Desc = 'Kompletter Self-Host-RSS-Stack: Miniflux+Postgres per Docker-Compose, Tailscale-Funnel/Cloudflare-Tunnel, Media-Proxy, Client-Setup fuer Android/iOS/Windows mit QR-Code.'
+        NeedsAdmin = $false; Action = { Start-Process powershell.exe -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path (Split-Path $PSScriptRoot) 'SysPilot.ps1'),'-Tool','rsscenter') } }
 
     # Als Objekte zurueckgeben: Group-Object Category funktioniert nur
     # mit echten Eigenschaften, nicht mit Hashtable-Keys (PS 5.1).
