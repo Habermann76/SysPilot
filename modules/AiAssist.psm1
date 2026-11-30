@@ -11802,6 +11802,36 @@ function Find-SysPilotApkCandidates {
             } catch {}
         }
     } catch {}
+    # --- TechDoctorUK + DocSquiffy: echte JSON-APIs mit direkter
+    # APK-URL (keine Scraper noetig). 10min-Cache, die Kataloge
+    # sind gross (122 + 218 Eintraege).
+    $cache = $script:_apkPortalCache
+    if (-not $cache) { $cache = @{}; $script:_apkPortalCache = $cache }
+    $cut = (Get-Date).AddMinutes(-10)
+    foreach ($src in @(
+        @{ Key='td';  Api='https://techdoctoruk.com/api/apps';
+           Match={ param($i,$t) ($i.name + ' ' + $i.description) -match [regex]::Escape($t) }
+           Map={ param($i) [pscustomobject]@{ Name=$i.name; Desc="$($i.category) - $($i.description)"; ApkUrl=$i.url; PageUrl="https://techdoctoruk.com/app/$($i.id)" } } },
+        @{ Key='ds';  Api='https://www.docsquiffy.com/api/downloads';
+           Match={ param($i,$t) ($i.title + ' ' + $i.description + ' ' + $i.slug) -match [regex]::Escape($t) }
+           Map={ param($i) $sq = if ($i.squiffixCode) { " | Squiffix-Code $($i.squiffixCode)" } else { '' }; [pscustomobject]@{ Name=$i.title; Desc="$($i.category) - $($i.fileSize)$sq"; ApkUrl=$i.fileUrl; PageUrl='https://www.docsquiffy.com/downloads' } } }
+    )) {
+        try {
+            $ck = $src.Key
+            if (-not $cache[$ck] -or $cache[$ck].At -lt $cut) {
+                $cache[$ck] = @{ At=(Get-Date); Data=(Invoke-RestMethod $src.Api -TimeoutSec 25 -Headers @{ 'User-Agent'='SysPilot' }) }
+            }
+            $items = @($cache[$ck].Data | Where-Object { $_.status -ne 'removed' -and (& $src.Match $_ $Term) } |
+                Sort-Object { [int64]($_.downloadCount, $_.downloads | Select-Object -First 1) } -Descending | Select-Object -First 6)
+            foreach ($i in $items) {
+                $m = & $src.Map $i
+                # Nur direkte APK-Downloads - mediafire/& Co. sind
+                # HTML-Seiten, die adb install nicht verarbeiten kann
+                if (-not [string]$m.ApkUrl -or $m.ApkUrl -notmatch '\.apk($|\?)') { continue }
+                $out += [pscustomobject]@{ Name=$m.Name; Source=$(if($ck -eq 'td'){'TechDoctorUK'}else{'DocSquiffy'}); ApkUrl=$m.ApkUrl; PageUrl=$m.PageUrl; Desc=$m.Desc }
+            }
+        } catch {}
+    }
     return @($out | Select-Object -First $Max)
 }
 

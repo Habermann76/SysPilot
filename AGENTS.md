@@ -1107,8 +1107,13 @@ Wenn nein → Lücke schließen, bevor als fertig gilt.
   `/en/packages/<pkg>` → `api/v1/packages/<pkg>` →
   `f-droid.org/repo/<pkg>_<suggestedVersionCode>.apk`) + GitHub
   Releases (`search/repositories` → `releases/latest` → `.apk`-
-  Asset). APKMirror/APKPure/APKCombo sind Cloudflare/JS-gekapselt
-  und werden bewusst NICHT gescrapt — stattdessen `apkurl`
+  Asset) **+ TechDoctorUK (`techdoctoruk.com/api/apps`, 122 Apps,
+  `url`=direkte APK) und DocSquiffy (`docsquiffy.com/api/downloads`,
+  218 Einträge, `fileUrl`=direkte APK, `squiffixCode` im Desc) —
+  beides echte JSON-APIs, 10min-Cache, nur `*.apk`-URLs (mediafire
+  & Co. werden gefiltert)**. APKMirror/APKPure/APKCombo sind
+  Cloudflare/JS-gekapselt und werden bewusst NICHT gescrapt —
+  stattdessen `apkurl`
   (direkte URL → adb install) und `apkfile` (`Get-SysPilotTvLocalApks`
   scannt Downloads/Desktop/Dokumente nach *.apk).
 
