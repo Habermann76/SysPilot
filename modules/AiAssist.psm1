@@ -11614,37 +11614,46 @@ function Connect-SysPilotTvAdb {
         }
         if (-not $adb) { Write-Host '  uebersprungen.' -ForegroundColor DarkGray; return $null }
     }
-    $ip = Read-SysPilotChoice 'TV-IP-Adresse (oder "scan" = Geraete im Netzwerk finden, Enter = abbruch)'
-    if (-not $ip) { return $null }
-    $ip = $ip.Trim()
-    if ($ip -match '^(scan|suchen|find|net)$') {
+    # Methode waehlen: Netzwerk-Scan (empfohlen) oder manuelle IP
+    $methItems = @(
+        @{ Label='Netzwerk scannen (TV/Box/Smartphone automatisch finden)'; Color='Green'; Tag='scan' },
+        @{ Label='IP-Adresse manuell eingeben (z.B. 192.168.1.50)'; Color='Cyan'; Tag='manual' },
+        @{ Label='Abbrechen'; Color='DarkGray'; Tag='back' }
+    )
+    $meth = Show-SysPilotArrowMenu -Items $methItems -Title 'ADB verbinden' -Footer 'Enter = Auswahl, Esc = abbruch'
+    if (-not $meth -or $meth -eq 'back') { return $null }
+    if ($meth -eq 'scan') {
         $found = @(Find-SysPilotAdbDevices)
         if (-not $found.Count) {
-            Write-Host '  Keine ADB-Geraete gefunden.' -ForegroundColor Yellow
-            Write-Host '  Tipp: Am Geraet "USB-Debugging"/"Wireless Debugging" aktivieren (Android TV 11+: Wireless debugging an -> Pairing).' -ForegroundColor DarkGray
-            return $null
+            Write-Host '  Keine ADB-Geraete gefunden - Wireless Debugging/ADB am Geraet pruefen.' -ForegroundColor Yellow
+            Write-Host '  (Android TV 11+: Wireless debugging an -> Pairing noetig)' -ForegroundColor DarkGray
+            Write-Host '  -> versuche manuelle IP-Eingabe ...' -ForegroundColor DarkGray
+        } else {
+            foreach ($f in $found) {
+                $col = if ($f.State -eq 'device') { 'Green' } else { 'Yellow' }
+                $desc = "$($f.Kind) - $($f.Manufacturer) $($f.Model)".Trim()
+                Write-Host ("  {0,-22} [{1}] {2} ({3})" -f $f.Serial, $f.State, $desc, $f.Ip) -ForegroundColor $col
+            }
+            $unauth = @($found | Where-Object State -eq 'unauthorized')
+            if ($unauth.Count) {
+                Write-Host "  'unauthorized' = am Geraet die ADB-Erlaubnis bestaetigen (RSA-Popup), dann erneut scannen." -ForegroundColor Yellow
+            }
+            $okDevs = @($found | Where-Object State -eq 'device')
+            $sel = $null
+            if ($okDevs.Count -eq 1) { $sel = $okDevs[0] }
+            elseif ($okDevs.Count -gt 1) {
+                $mi = @($okDevs | ForEach-Object {
+                    @{ Label="$($_.Serial) - $($_.Kind) ($($_.Manufacturer) $($_.Model))".Trim(); Color='White'; Tag=$_ }
+                }) + @{ Label='Abbrechen'; Color='DarkGray'; Tag=$null }
+                $sel = Show-SysPilotArrowMenu -Items $mi -Title 'ADB-Geraet auswaehlen' -Footer 'Enter = Geraet'
+            }
+            if ($sel) { return @{ Ok=$true; Serial=$sel.Serial; Note="scan: $($sel.Kind)" } }
+            Write-Host '  Keine Auswahl - versuche manuelle IP-Eingabe ...' -ForegroundColor DarkGray
         }
-        foreach ($f in $found) {
-            $col = if ($f.State -eq 'device') { 'Green' } else { 'Yellow' }
-            $desc = "$($f.Kind) - $($f.Manufacturer) $($f.Model)".Trim()
-            Write-Host ("  {0,-22} [{1}] {2} ({3})" -f $f.Serial, $f.State, $desc, $f.Ip) -ForegroundColor $col
-        }
-        $unauth = @($found | Where-Object State -eq 'unauthorized')
-        if ($unauth.Count) {
-            Write-Host "  'unauthorized' = am Geraet die ADB-Erlaubnis bestaetigen (RSA-Popup), dann erneut scannen." -ForegroundColor Yellow
-        }
-        $okDevs = @($found | Where-Object State -eq 'device')
-        $sel = $null
-        if ($okDevs.Count -eq 1) { $sel = $okDevs[0] }
-        elseif ($okDevs.Count -gt 1) {
-            $mi = @($okDevs | ForEach-Object {
-                @{ Label="$($_.Serial) - $($_.Kind) ($($_.Manufacturer) $($_.Model))".Trim(); Color='White'; Tag=$_ }
-            }) + @{ Label='Abbrechen'; Color='DarkGray'; Tag=$null }
-            $sel = Show-SysPilotArrowMenu -Items $mi -Title 'ADB-Geraet auswaehlen' -Footer 'Enter = Geraet'
-        }
-        if (-not $sel) { Write-Host '  Keine Auswahl - bitte IP manuell eingeben.' -ForegroundColor DarkGray; return $null }
-        return @{ Ok=$true; Serial=$sel.Serial; Note="scan: $($sel.Kind)" }
     }
+    $ip = Read-SysPilotChoice 'TV-IP-Adresse (z.B. 192.168.1.50, Enter = abbruch)'
+    if (-not $ip) { return $null }
+    $ip = $ip.Trim()
     Write-Host "  Versuche adb connect ${ip}:5555 ..." -ForegroundColor Cyan
     $r = & $adb connect "${ip}:5555" 2>&1 | Out-String
     Write-Host "  $($r.Trim())" -ForegroundColor DarkGray
@@ -11898,6 +11907,8 @@ try {
     [void]$ps.AddArgument($OutFile); [void]$ps.AddArgument($Label); [void]$ps.AddArgument($q)
     $h = $ps.BeginInvoke()
     $last = $null
+    $lastUi = Get-Date
+    Write-Host "  Download laeuft - Fortschritt unten:" -ForegroundColor DarkCyan
     while (-not $h.IsCompleted) {
         $item = $null
         while ($q.TryDequeue([ref]$item)) { $last = $item }
@@ -11910,6 +11921,12 @@ try {
                 Write-Progress -Activity $Label -Status $st -PercentComplete $pct
             } else {
                 Write-Progress -Activity $Label -Status $st
+            }
+            # Statuszeile zusaetzlich (Write-Progress ist in manchen
+            # Konsolen unsichtbar) - alle 4s eine Zeile
+            if (((Get-Date) - $lastUi).TotalSeconds -gt 4) {
+                $lastUi = Get-Date
+                Write-Host "    >> $st" -ForegroundColor DarkCyan
             }
         }
         Start-Sleep -Milliseconds 300
@@ -11947,12 +11964,25 @@ function Install-SysPilotTvApk {
     Write-Host "  Installiere $sz MB auf dem TV ..." -ForegroundColor Cyan
     Write-Host "  HINWEIS: Am TV kann eine Bestaetigung erscheinen - bitte bestaetigen!" -ForegroundColor Yellow
     $argL = @(); if ($Serial) { $argL += @('-s',$Serial) }
-    $argL += @('install','-r',$tmp)
+    $argL += @('install','-r',"`"$tmp`"")
     $o = ''
     $ok = $false
     for ($attempt = 1; $attempt -le 3; $attempt++) {
         if ($attempt -gt 1) { Write-Host "  Versuch $attempt/3 - Bestaetigung am TV pruefen ..." -ForegroundColor Cyan }
-        $o = & $adb @argL 2>&1 | Out-String
+        # adb install blockiert bis zur TV-Bestaetigung - als Prozess
+        # starten und mit Live-Timer anzeigen
+        $outF = Join-Path $env:TEMP ("syspilot-adb-out-{0}.txt" -f [Guid]::NewGuid().ToString('N'))
+        $errF = Join-Path $env:TEMP ("syspilot-adb-err-{0}.txt" -f [Guid]::NewGuid().ToString('N'))
+        try {
+            $p = Start-Process -FilePath $adb -ArgumentList ($argL -join ' ') -RedirectStandardOutput $outF -RedirectStandardError $errF -NoNewWindow -PassThru
+            $elapsed = 0
+            while (-not $p.WaitForExit(10000)) {
+                $elapsed += 10
+                Write-Host "    Install laeuft seit ${elapsed}s - Bestaetigung am TV abwarten ..." -ForegroundColor DarkCyan
+            }
+            $o = ((Get-Content $outF,$errF -ErrorAction SilentlyContinue) -join "`n")
+        } catch { $o = "Start-Process Fehler: $($_.Exception.Message)" }
+        Remove-Item $outF,$errF -Force -ErrorAction SilentlyContinue
         if ($o -match 'Success') { $ok = $true; break }
         Write-Host "  [!] adb install: $($o.Trim())" -ForegroundColor Yellow
         if ($attempt -lt 3) {
