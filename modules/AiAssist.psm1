@@ -11684,15 +11684,23 @@ function Restore-SysPilotTvDebloat {
 }
 
 function Install-SysPilotTvApk {
-    <# APK auf den TV sideloaden: Download (SmartFile) -> adb install. #>
+    <# APK auf den TV sideloaden: Download (SmartFile) ODER lokale
+       Datei -> adb install. #>
     param([Parameter(Mandatory)][string]$Url, [string]$Serial = '', [string]$Label = 'APK')
     $adb = Get-SysPilotAdbExe
     if (-not $adb) { Write-Host '  adb fehlt.' -ForegroundColor Red; return }
-    $tmp = Join-Path $env:TEMP ('syspilot-tv-' + [IO.Path]::GetFileName($Url))
-    Write-Host "  Lade $Label ..." -ForegroundColor Cyan
-    $r = Invoke-SysPilotSmartFileDownload -Url $Url -OutFile $tmp
-    if (-not $r.Ok -or -not (Test-Path $tmp)) { Write-Host "  Download fehlgeschlagen: $($r.Error)" -ForegroundColor Red; return }
-    $sz = [math]::Round((Get-Item $tmp).Length/1MB,1)
+    $tmp = $null
+    if (Test-Path -LiteralPath $Url -PathType Leaf) {
+        # Lokale Datei (z.B. aus APKMirror/APKCombo heruntergeladen)
+        $tmp = $Url
+        $sz = [math]::Round((Get-Item -LiteralPath $tmp).Length/1MB,1)
+        Write-Host "  Lokale APK: $tmp ($sz MB)" -ForegroundColor Cyan
+    } else {
+        $tmp = Join-Path $env:TEMP ('syspilot-tv-' + [IO.Path]::GetFileName($Url))
+        $r = Invoke-SysPilotSmartFileDownload -Url $Url -OutFile $tmp
+        if (-not $r.Ok -or -not (Test-Path $tmp)) { Write-Host "  Download fehlgeschlagen: $($r.Error)" -ForegroundColor Red; return }
+        $sz = [math]::Round((Get-Item $tmp).Length/1MB,1)
+    }
     Write-Host "  Installiere $sz MB auf dem TV ..." -ForegroundColor Cyan
     $argL = @(); if ($Serial) { $argL += @('-s',$Serial) }
     $argL += @('install','-r',$tmp)
@@ -11745,6 +11753,69 @@ function Get-SysPilotTvLaunchers {
     )
 }
 
+function Find-SysPilotApkCandidates {
+    <# Sucht installierbare APKs ohne Scraper: F-Droid (echte
+       JSON-API, FOSS-only) + GitHub Releases (neueste Version,
+       .apk-Asset). Liefert Kandidaten mit direkter ApkUrl -
+       APKMirror/APKPure/APKCombo sind per Cloudflare/JS gekapselt
+       und werden bewusst NICHT gescrapt. #>
+    param([Parameter(Mandatory)][string]$Term, [int]$Max = 12)
+    $out = @()
+    $ProgressPreference = 'SilentlyContinue'
+    # --- F-Droid (FOSS-Store): Suche -> Package -> API -> APK-URL
+    try {
+        $html = (Invoke-WebRequest ("https://search.f-droid.org/?q=" + [uri]::EscapeDataString($Term)) -UseBasicParsing -TimeoutSec 20 -UserAgent 'Mozilla/5.0').Content
+        $pkgs = @([regex]::Matches($html, '/en/packages/([\w.]+)') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique -First 8)
+        foreach ($pkg in $pkgs) {
+            try {
+                $meta = Invoke-RestMethod "https://f-droid.org/api/v1/packages/$pkg" -TimeoutSec 15
+                $vc = 0L; [void][int64]::TryParse([string]$meta.suggestedVersionCode, [ref]$vc)
+                if ($vc -gt 0) {
+                    $vn = ''
+                    try { $vn = [string]$meta.packages[0].versionName } catch {}
+                    $out += [pscustomobject]@{
+                        Name = ($pkg -split '\.')[-1]; Source = 'F-Droid'
+                        ApkUrl = "https://f-droid.org/repo/${pkg}_${vc}.apk"
+                        PageUrl = "https://f-droid.org/en/packages/$pkg"
+                        Desc = "FOSS v$vn - $pkg"
+                    }
+                }
+            } catch {}
+        }
+    } catch {}
+    # --- GitHub Releases: Repo-Suche -> neueste Version -> .apk-Asset
+    try {
+        $hdr = @{ 'User-Agent' = 'SysPilot' }
+        $repos = Invoke-RestMethod ("https://api.github.com/search/repositories?q=" + [uri]::EscapeDataString($Term) + "&sort=stars&per_page=10") -TimeoutSec 20 -Headers $hdr
+        foreach ($rp in @($repos.items)) {
+            try {
+                $rel = Invoke-RestMethod "https://api.github.com/repos/$($rp.full_name)/releases/latest" -TimeoutSec 15 -Headers $hdr
+                $apk = @(@($rel.assets) | Where-Object { $_.name -match '\.apk$' } | Sort-Object { [int64]$_.size } -Descending | Select-Object -First 1)
+                if ($apk.Count -gt 0) {
+                    $out += [pscustomobject]@{
+                        Name = "$($rp.name) ($($rp.full_name))"; Source = 'GitHub'
+                        ApkUrl = [string]$apk[0].browser_download_url
+                        PageUrl = [string]$rel.html_url
+                        Desc = "Release $($rel.tag_name) - $([math]::Round([int64]$apk[0].size/1MB,1)) MB"
+                    }
+                }
+            } catch {}
+        }
+    } catch {}
+    return @($out | Select-Object -First $Max)
+}
+
+function Get-SysPilotTvLocalApks {
+    <# Findet lokale .apk-Dateien in Downloads/Desktop/Documents -
+       zum Installieren nach dem Download aus APKMirror & Co. #>
+    $dirs = @($env:USERPROFILE + '\Downloads', $env:USERPROFILE + '\Desktop', [Environment]::GetFolderPath('MyDocuments'))
+    $files = @()
+    foreach ($d in $dirs) {
+        if (Test-Path $d) { $files += @(Get-ChildItem -LiteralPath $d -Filter *.apk -File -ErrorAction SilentlyContinue) }
+    }
+    return @($files | Sort-Object LastWriteTime -Descending | Select-Object -First 15)
+}
+
 function Show-SysPilotTvSetup {
     <# TV-Assistent: ADB-Verbindung, Debloat (CleanYourTV-Stil),
        Sideload (APK + Downloader-Codes), App-Katalog, Launcher. #>
@@ -11759,6 +11830,9 @@ function Show-SysPilotTvSetup {
             @{ Label='Debloat: Bloatware deaktivieren (CleanYourTV-Stil, reversibel)'; Color='Yellow'; Tag='debloat' },
             @{ Label='Debloat rueckgaengig machen (pm enable, letztes Backup)'; Color='DarkYellow'; Tag='restore' },
             @{ Label='Apps installieren (KodiRoll, VYPN, SquiffNet, StreamFlix, OTT ...)'; Color='Green'; Tag='apps' },
+            @{ Label='App-Store-Suche (F-Droid + GitHub Releases - echte APK-Downloads)'; Color='Green'; Tag='store' },
+            @{ Label='APK per direkter URL installieren (GitHub, eigener Server, ...)'; Color='Cyan'; Tag='apkurl' },
+            @{ Label='Lokale APK-Datei installieren (Downloads/Desktop - z.B. von APKMirror)'; Color='Magenta'; Tag='apkfile' },
             @{ Label='Launcher waehlen (Projectivy, FLauncher, ATV ...)'; Color='Green'; Tag='launcher' },
             @{ Label='Fire-TV-Sideload: Downloader-Codes erklaert'; Color='Cyan'; Tag='firetv' },
             @{ Label='Smartphone/Tablet (Android + iOS): Sideload-Guide'; Color='Green'; Tag='phone' },
@@ -11809,6 +11883,64 @@ function Show-SysPilotTvSetup {
                     'open' { Start-Process $(if($ap.Url){$ap.Url}else{$ap.Page}) }
                     'qr'    { Show-SysPilotQrCode -Data $(if($u){$u}else{$ap.Page}) -Title $ap.Name }
                 }
+                continue
+            }
+            'store' {
+                $term = Read-SysPilotChoice 'App-Name oder Suchbegriff (z.B. kodi, smarttube, f-droid-app)'
+                if (-not $term) { continue }
+                Write-Host "`n  Suche APKs fuer '$term' (F-Droid + GitHub Releases) ..." -ForegroundColor Cyan
+                $cands = @(Find-SysPilotApkCandidates -Term $term)
+                if (-not $cands.Count) {
+                    Write-Host "  Keine direkten APK-Downloads gefunden." -ForegroundColor Yellow
+                    Write-Host "  Tipp: APKMirror/APKPure sind per Bot-Schutz gekapselt - dort selbst laden," -ForegroundColor DarkGray
+                    Write-Host "  dann hier 'Lokale APK-Datei installieren' oder 'APK per URL'." -ForegroundColor DarkGray
+                    Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+                    continue
+                }
+                $ci = @($cands | ForEach-Object { @{ Label="$($_.Name) [$($_.Source)] - $($_.Desc)"; Color='White'; Tag=$_ } }) + @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
+                $c = Show-SysPilotArrowMenu -Items $ci -Title "APK-Kandidaten ($($cands.Count))" -Footer 'Enter = auswaehlen'
+                if (-not $c) { continue }
+                Write-Host "`n  $($c.Name)" -ForegroundColor Cyan
+                Write-Host "  $($c.Desc)" -ForegroundColor DarkGray
+                $acts = @()
+                if ($devs.Count) { $acts += @{ Label='APK auf TV installieren (adb)' ; Color='Green'; Tag='adbinstall' } }
+                else { $acts += @{ Label='(kein Geraet - erst ADB verbinden)'; Color='DarkGray'; Tag='nodev' } }
+                $acts += @{ Label='Link im Browser oeffnen'; Color='Cyan'; Tag='open' }
+                $acts += @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
+                $act = Show-SysPilotArrowMenu -Items $acts -Title 'Aktion' -Footer 'Enter = Aktion'
+                switch ($act) {
+                    'adbinstall' { Install-SysPilotTvApk -Url $c.ApkUrl -Serial $script:_tvSerial -Label $c.Name }
+                    'nodev'      { Write-Host '  Erst ADB verbinden (Menue > ADB verbinden).' -ForegroundColor Yellow; Read-SysPilotChoice 'Weiter' | Out-Null }
+                    'open'       { Start-Process $c.PageUrl }
+                }
+                continue
+            }
+            'apkurl' {
+                if (-not $devs.Count) { Write-Host '  Erst ADB verbinden.' -ForegroundColor Yellow; Read-SysPilotChoice 'Weiter' | Out-Null; continue }
+                $u = Read-SysPilotChoice 'Direkte APK-URL (muss direkt downloadable sein, z.B. GitHub-Release-Asset)'
+                if ($u -and $u -match '^https?://') {
+                    $lbl = [IO.Path]::GetFileName($u)
+                    Install-SysPilotTvApk -Url $u -Serial $script:_tvSerial -Label $lbl
+                } elseif ($u) { Write-Host '  Keine gueltige http(s)-URL.' -ForegroundColor Yellow; Read-SysPilotChoice 'Weiter' | Out-Null }
+                continue
+            }
+            'apkfile' {
+                if (-not $devs.Count) { Write-Host '  Erst ADB verbinden.' -ForegroundColor Yellow; Read-SysPilotChoice 'Weiter' | Out-Null; continue }
+                $files = @(Get-SysPilotTvLocalApks)
+                if (-not $files.Count) {
+                    Write-Host '  Keine .apk-Dateien in Downloads/Desktop/Dokumente gefunden.' -ForegroundColor Yellow
+                    Write-Host '  APK z.B. von APKMirror herunterladen, dann hier erneut aufrufen.' -ForegroundColor DarkGray
+                    Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+                    continue
+                }
+                $fi = @($files | ForEach-Object { @{ Label="$($_.Name) - $([math]::Round($_.Length/1MB,1)) MB - $($_.LastWriteTime.ToString('dd.MM HH:mm'))"; Color='White'; Tag=$_.FullName } }) + @{ Label='Anderer Pfad eingeben'; Color='Cyan'; Tag='manual' } + @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
+                $f = Show-SysPilotArrowMenu -Items $fi -Title 'Lokale APK-Dateien' -Footer 'Enter = installieren'
+                if (-not $f) { continue }
+                $path = $f
+                if ($f -eq 'manual') { $path = Read-SysPilotChoice 'Vollstaendiger Pfad zur .apk-Datei' }
+                if ($path -and (Test-Path -LiteralPath $path -PathType Leaf)) {
+                    Install-SysPilotTvApk -Url $path -Serial $script:_tvSerial -Label ([IO.Path]::GetFileName($path))
+                } elseif ($path) { Write-Host "  Datei nicht gefunden: $path" -ForegroundColor Red; Read-SysPilotChoice 'Weiter' | Out-Null }
                 continue
             }
             'launcher' {
@@ -15049,7 +15181,7 @@ Export-ModuleMember -Function `
     Get-SysPilotAdbExe, Invoke-SysPilotAdbShell, Connect-SysPilotTvAdb, `
     Get-SysPilotTvPackages, Get-SysPilotTvBloatCandidates, Invoke-SysPilotTvDebloat, `
     Restore-SysPilotTvDebloat, Install-SysPilotTvApk, Get-SysPilotTvApps, `
-    Get-SysPilotTvLaunchers, Show-SysPilotTvSetup, Show-SysPilotSecLabSetup, Show-SysPilotMobileSideload, `
+    Get-SysPilotTvLaunchers, Find-SysPilotApkCandidates, Get-SysPilotTvLocalApks, Show-SysPilotTvSetup, Show-SysPilotSecLabSetup, Show-SysPilotMobileSideload, `
     Show-SysPilotAiOnboarding, Show-SysPilotAiRouterInstallMenu, `
     Show-SysPilotAiQuickKeySetup, Save-SysPilotAiKeyBackup, `
     Get-SysPilotAiKeyBackupDir, Get-SysPilotAiOnboardState, `
