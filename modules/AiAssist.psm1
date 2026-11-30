@@ -11697,9 +11697,10 @@ function Install-SysPilotTvApk {
         Write-Host "  Lokale APK: $tmp ($sz MB)" -ForegroundColor Cyan
     } else {
         $tmp = Join-Path $env:TEMP ('syspilot-tv-' + [IO.Path]::GetFileName($Url))
-        $r = Invoke-SysPilotSmartFileDownload -Url $Url -OutFile $tmp
-        if (-not $r.Ok -or -not (Test-Path $tmp)) { Write-Host "  Download fehlgeschlagen: $($r.Error)" -ForegroundColor Red; return }
+        $ok = Invoke-SysPilotSmartFileDownload -Uri $Url -OutFile $tmp -Label $Label
+        if (-not $ok -or -not (Test-Path $tmp)) { Write-Host "  Download fehlgeschlagen." -ForegroundColor Red; return }
         $sz = [math]::Round((Get-Item $tmp).Length/1MB,1)
+        Write-Host "  Download: $sz MB" -ForegroundColor Cyan
     }
     Write-Host "  Installiere $sz MB auf dem TV ..." -ForegroundColor Cyan
     $argL = @(); if ($Serial) { $argL += @('-s',$Serial) }
