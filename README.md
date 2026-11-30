@@ -4,6 +4,131 @@ Kostenlose, offene Alternative zu Camomile Pro — aber cleverer und mit mehr Fu
 Reines PowerShell, bewusst keine Electron-App: klein und schlank, ohne Telemetrie,
 alles bleibt auf deinem PC.
 
+---
+
+## Was ist SysPilot? — Die Übersicht
+
+SysPilot ist **keine einzelne Funktion, sondern eine komplette
+Windows-System-Suite** — und gleichzeitig ein **vollwertiges
+KI-Werkzeug**. Zwei Produkte in einem: Alles, was man auf dem PC
+einstellen, in Schuss halten, installieren und updaten will —
+plus ein eingebauter KI-Assistent (**Pilot Herbert**), der die
+Suite selbst bedient, Fehler analysiert und dich durch
+Komplexes führt.
+
+### 1. System-Wartung & Performance
+
+- **Autopilot**: schaltet Energiepläne automatisch nach Last, Apps
+  und Temperatur um — erkennt Spiele, Dev-Tools, Browser und
+  Hitze-Notbremse (≥80 °C → Kühl, ≥95 °C → Ruhezustand)
+- **Live-Dashboard**: CPU-Temperatur, CPU/RAM/Disk live, Top-
+  Ressourcen-Fresser mit konkreten Maßnahmen
+- **Prioritäten & Prozess-Steuerung**: wichtige Programme
+  (VS Code, Compiler) bevorzugen, Ballast (Updater, Cloud-Sync)
+  bremsen, Vordergrund-App automatisch pushen
+- **RAM freigeben, Auto-Optimierung** (Ein-Klick mit Backup),
+  Gaming-/Arbeits-/Nacht-Modi, Hitzeschutz, Statistiken
+- **Task-Manager** mit Prozess-Analyse und portables
+  Process-Explorer
+
+### 2. Software-Lifecycle — installieren, updaten, deinstallieren
+
+- **Softwarecenter / Update-Center**: Scan über winget,
+  Chocolatey, Scoop, npm, pip, .NET, PSGallery, WSL-Paketmanager —
+  mit Outdated-Listen, Silent-Updates, Fehlversuch-Retry und
+  Auto-Fix für Paketmanager-Probleme
+- **Megastore**: lokaler App-Index mit **4000+ Apps** aus
+  Paketmanagern, Katalogen, GitHub-Releases und Web-Portalen —
+  suchen, kategorisieren (KI-Kategorisierung per Herbert),
+  installieren
+- **Programm-Katalog** (147 Apps) + **Download-Portale**
+  (17 kuratierte Quellen, Ninite vollautomatisierbar)
+- **CleanSweep**: Deinstallations-Center — Silent/Normal-Modus,
+  Browser-Erweiterungen, Resteverwaltung mit .reg-Backups,
+  verwaiste Ordner, defekte Einträge, Windows-Apps (AppX/MSIX)
+- **Paketmanager-Integration**: 14 Manager in einer Registry —
+  suchen in ALLEN, fehlende installieren inkl. WSL-Distros
+
+### 3. Pilot Herbert — der KI-Assistent (Herzstück)
+
+**„Der eine Herbert"**: Vollbild, schwebendes Fenster und
+Konsolen-Chat sind **derselbe Assistent im selben Prozess** —
+gleiche Funktionen, Statusmeldungen, Denkprozesse und
+Provider-Kette. Dazu:
+
+- **134 KI-Provider** im Katalog: OpenAI, Anthropic-kompatible,
+  ~60 bezahlte OpenAI-Endpunkte, ~25 Free-Router, Keyless-Provider
+  ohne Account, lokale Router (Ollama, LM Studio, llama.cpp,
+  PocketAI) — Auto-Erkennung, Keys DPAPI-verschlüsselt
+- **Smart Routing**: Auto-Kette (Cloud → lokal-Fallback),
+  Best-Model-Selection aus der `/models`-Liste, Rate-Limit-
+  Modellwechsel, Modell- und Provider-Cooldowns, Smart Budget
+  (sparsam/qualitaet/Monats-Limits)
+- **Live-Mitlesen**: Sekunden-Counter, Provider-Trail (welcher
+  Provider/Modell, Timeouts, FAILs, Cooldowns), effektive Route
+  (cloud/lokal), **echtes Modell-Denken** aus Reasoning-Modellen
+  — du siehst, wie Herbert zur Antwort kommt
+- **Voice**: Mikrofon-Diktat (Whisper-STT), Sprachausgabe
+  (offline-TTS oder Provider), Lausch-Modus (Voice-Chat mit
+  Auto-Senden) — in allen Oberflächen
+- **Plan/Act-Protokoll**: Herbert analysiert (`<<<DENK>>>`),
+  schlägt Pläne vor (`<<<VORSCHLAG>>>`), fragt nach (`<<<FRAGE>>>`)
+  und löst Aktionen per Klick aus (`<<<AKTION>>>`) — mit
+  Permissions-Modi (Fragen/Auto-allow/Bypass)
+- **MCP-Client**: bindet MCP-Server (desktop-commander,
+  powershell, github, browseros-neo u.v.m.) automatisch aus
+  vorhandenen Configs ein — Herbert kann Werkzeuge vorschlagen,
+  Ausführung nur per Klick
+- **Herbert-API**: OpenAI- und Anthropic-kompatibler Server
+  (`127.0.0.1:8377/v1`) mit **SSE-Status-Streaming** — externe
+  Tools (VS Code, Cline, Continue, Claude Code) nutzen denselben
+  Herbert; Auto-Sync trägt API-Key + Endpoint in alle Configs ein
+- **Kontext-Assistent in jedem Modul**: Fast jedes Werkzeug hat
+  seinen eigenen Herbert-Chat mit Modul-Kontext, Log-Tail und
+  „Übernehmen"-Buttons für Reparatur-Aktionen
+- **Proaktiv**: Programm-Start-Hinweise, Bord-Ansagen,
+  Log-Fehler-Watcher, KI-Suche/-News/-Intel im Provider-Menü
+
+### 4. Multimedia, RSS & mehr
+
+- **Media-Center-Kategorie**: Kodi, Plex, Jellyfin, Emby, Navidrome,
+  Madsonic u.a. im Katalog
+- **RSS/Miniflux-Stack**: kompletter Self-Host-Reader (Docker,
+  Tailscale-Funnel/Cloudflare-Tunnel, Media-Proxy, 365-Tage-
+  Archiv) + Client-Setup für Android/iOS/Windows mit QR-Code
+- **Security-Lab**: Kali Linux in WSL + unzensierte Modell-Suche
+- **Registry-Tweak-Studio** (35 reversible Tweaks) + **.reg-Galerie**
+  (kuratiert, Risiko-Score, Herbert-Sicherheitsprüfung)
+- **Extension-Manager** für Browser (Chrome/Edge/Firefox)
+- **Hosts-Editor, Windows-Repair, Datenträger-Bereinigung,
+  Speicher-Analyse, Treiber-Werkstatt, PC-Analyse** u.v.m.
+
+### Was SysPilot besonders macht — die Alleinstellungsmerkmale
+
+| Alleinstellungsmerkmal | Warum es einzigartig ist |
+|---|---|
+| **Ein Herbert, eine Wahrheit** | Derselbe Assistent mit demselben State in GUI, Vollbild, Konsole **und** als API-Server für externe Tools — plus SSE-Status-Streaming, damit externe Clients live sehen, was Herbert tut |
+| **KI, die ihre eigenen Fehler visibly ausbügelt** | Provider-Trail zeigt live Versuche/FAILs/Cooldowns; bei Totalsperre Fail-Open, bei 413 Auto-Kürzung, bei Rate-Limits Modellwechsel — und Herbert **meldet sich** („Ich musste N Probleme ausbügeln") |
+| **Reasoning sichtbar** | `[denkt]`-Modelle liefern ihren Denktext live mit; Ranking bevorzugt Denker — Anti-Blackbox |
+| **KI kuratiert den eigenen Katalog** | Megastore-Kategorien, Provider-Intel und Security-Prüfungen von .reg-Dateien laufen über Herbert selbst |
+| **Alles lokal first, Cloud optional** | ProviderMode `local`/`auto`/`cloud` — SysPilot funktioniert komplett offline mit Ollama/llama.cpp, Cloud ist nur das Upgrade |
+| **Ehrlichkeit als Feature** | Alles was nicht messbar ist, steht als „geschätzt/nicht verfügbar" da; KI-Angaben sind gelabelt; nichts wird erfunden |
+| **Open Source, 0 Telemetrie, keine Abo-Falle** | Was Camomile Pro für ~52 €/Jahr verkauft, ist hier kostenlos — plus Dinge, die es dort gar nicht gibt |
+
+> **Ehrlich:** Camomile ist ein fokussiertes Kühl-Tool — für *nur*
+> Energiepläne + Autopilot reicht es. SysPilot deckt das ab **und**
+> ist inzwischen eine komplette Windows-Suite **mit** KI-Assistent.
+> Alles, was Camomile Pro verkauft, ist hier kostenlos dabei.
+
+### Die Releases darunter
+
+Die Versions-Sektionen unten dokumentieren die **Entwicklung** —
+neueste zuerst. Für eine Übersicht „was kann SysPilot heute" ist
+diese Seite hier der richtige Einstieg; die Notes sind für alle,
+die den Fortschritt von Version zu Version verfolgen wollen.
+
+---
+
 ## Version 0.9.5.4 beta
 
 ### Was ist neu? (Der eine Herbert & Provider-Robustheit)
