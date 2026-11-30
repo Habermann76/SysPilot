@@ -689,10 +689,13 @@ function New-SysPilotWireGuardStableConfig {
 
 function Convert-SysPilotVpnProfilesStable {
     <# Batch-Tuning fuer einen Ordner: alle *.ovpn und WireGuard-*.conf
-       bekommen stabile Varianten in <Ordner>\stable\ (gleiches
-       Dateischema, '-stable' im Namen). Gibt Zaehler zurueck. #>
+       bekommen stabile Varianten. Default: <Ordner>\stable\ (Originale
+       bleiben). -InPlace: Originaldateien werden direkt ueberschrieben
+       (einmalig .orig-Backup daneben). Rekursiv, stable-Ordner wird
+       uebersprungen. #>
     param([Parameter(Mandatory)][string]$Folder,
-          [int]$Mtu = 1400, [int]$WgMtu = 1280)
+          [int]$Mtu = 1400, [int]$WgMtu = 1280,
+          [switch]$InPlace)
     if (-not (Test-Path $Folder)) { return @{ Ok=$false; Error='Ordner nicht gefunden'; Ovpn=0; Wg=0; Errors=@() } }
     $destDir = Join-Path $Folder 'stable'
     if (-not (Test-Path $destDir)) { New-Item -ItemType Directory -Force -Path $destDir | Out-Null }
@@ -712,7 +715,14 @@ function Convert-SysPilotVpnProfilesStable {
         try {
             $r = New-SysPilotOpenVpnStableProfile -ProfilePath $f.FullName -Mtu $Mtu
             if ($r.Ok) {
-                Copy-Item $r.Path (Join-Path $destDir (& $uniqName ([IO.Path]::GetFileName($r.Path)))) -Force
+                if ($InPlace) {
+                    $bak = "$($f.FullName).orig"
+                    if (-not (Test-Path $bak)) { Copy-Item $f.FullName $bak }
+                    Copy-Item $r.Path $f.FullName -Force
+                    Remove-Item $r.Path -Force -ErrorAction SilentlyContinue
+                } else {
+                    Copy-Item $r.Path (Join-Path $destDir (& $uniqName ([IO.Path]::GetFileName($r.Path)))) -Force
+                }
                 $res.Ovpn++
             } else { $res.Errors += "$($f.Name): $($r.Error)" }
         } catch { $res.Errors += "$($f.Name): $($_.Exception.Message)" }
@@ -723,7 +733,14 @@ function Convert-SysPilotVpnProfilesStable {
             if (-not (($head -match '^\s*\[Interface\]') -and ($head -match 'PrivateKey'))) { continue }
             $r = New-SysPilotWireGuardStableConfig -ConfigPath $f.FullName -Mtu $WgMtu
             if ($r.Ok) {
-                Copy-Item $r.Path (Join-Path $destDir (& $uniqName ([IO.Path]::GetFileName($r.Path)))) -Force
+                if ($InPlace) {
+                    $bak = "$($f.FullName).orig"
+                    if (-not (Test-Path $bak)) { Copy-Item $f.FullName $bak }
+                    Copy-Item $r.Path $f.FullName -Force
+                    Remove-Item $r.Path -Force -ErrorAction SilentlyContinue
+                } else {
+                    Copy-Item $r.Path (Join-Path $destDir (& $uniqName ([IO.Path]::GetFileName($r.Path)))) -Force
+                }
                 $res.Wg++
             } else { $res.Errors += "$($f.Name): $($r.Error)" }
         } catch { $res.Errors += "$($f.Name): $($_.Exception.Message)" }
@@ -853,7 +870,7 @@ function Show-SysPilotOpenVpnMenu {
             $items += @{ Label='Profil-Tuning: stabile Variante (MTU/MSS/DNS-Fix bei Abbruechen)'; Color='Yellow'; Tag='tune' }
             if (Get-SysPilotOpenVpnCreds) { $items += @{ Label='Gespeicherte Zugangsdaten loeschen'; Color='DarkYellow'; Tag='cred-del' } }
         }
-        $items += @{ Label='Batch-Tuning: ganzer Ordner stable machen (.ovpn + WireGuard .conf)'; Color='Yellow'; Tag='batch' }
+        $items += @{ Label='Batch-Tuning: Ordner stable machen (.ovpn + WireGuard .conf, Ordner oder Originale ersetzen)'; Color='Yellow'; Tag='batch' }
         $items += @{ Label='Zurueck'; Color='DarkGray'; Tag='back' }
         $sel = Show-SysPilotArrowMenu -Items $items -Title 'OpenVPN' -Footer 'Pfeile + Enter, Esc = zurueck'
         if ($null -eq $sel -or $sel -eq 'back') { return }
@@ -947,18 +964,30 @@ function Show-SysPilotOpenVpnMenu {
             }
             'batch' {
                 $def = 'C:\Users\haber\OneDrive\Downsuck\belkavpn'
-                $hint = if (Test-Path $def) { " (Enter = $def)" } else { '' }
+                $alt = "$env:USERPROFILE\OpenVPN\config"
+                $hint = if (Test-Path $def) { " (Enter = $def)" } elseif (Test-Path $alt) { " (Enter = $alt - OpenVPN-GUI-Profile)" } else { '' }
                 $folder = Read-SysPilotChoice "Ordner mit .ovpn/.conf Profilen$hint"
-                if (-not $folder -or -not "$folder".Trim()) { $folder = $def }
+                if (-not $folder -or -not "$folder".Trim()) { $folder = $(if(Test-Path $def){$def}else{$alt}) }
                 $folder = "$folder".Trim().Trim('"')
                 if (-not (Test-Path $folder)) { Write-Host "  Ordner nicht gefunden: $folder" -ForegroundColor Red; Read-SysPilotChoice 'Weiter' | Out-Null; continue }
-                $cntO = @(Get-ChildItem $folder -Filter '*.ovpn' -File -ErrorAction SilentlyContinue).Count
-                $cntW = @(Get-ChildItem $folder -Filter '*.conf' -File -ErrorAction SilentlyContinue | Where-Object { (Get-Content $_.FullName -TotalCount 15 -ErrorAction SilentlyContinue) -match 'PrivateKey' }).Count
-                Write-Host "  Gefunden: $cntO .ovpn + $cntW WireGuard-Configs - erstelle stable-Varianten ..." -ForegroundColor Cyan
-                $r = Convert-SysPilotVpnProfilesStable -Folder $folder
-                Write-Host "  [OK] $($r.Ovpn) OpenVPN + $($r.Wg) WireGuard stable -> $folder\stable\" -ForegroundColor Green
+                $cntO = @(Get-ChildItem $folder -Recurse -Filter '*.ovpn' -File -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notlike '*\stable\*' }).Count
+                $cntW = @(Get-ChildItem $folder -Recurse -Filter '*.conf' -File -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notlike '*\stable\*' -and ((Get-Content $_.FullName -TotalCount 15 -ErrorAction SilentlyContinue) -match 'PrivateKey') }).Count
+                if (-not $cntO -and -not $cntW) { Write-Host "  Keine .ovpn/WireGuard-Profile in $folder" -ForegroundColor Yellow; Read-SysPilotChoice 'Weiter' | Out-Null; continue }
+                Write-Host "  Gefunden: $cntO .ovpn + $cntW WireGuard-Configs" -ForegroundColor Cyan
+                Write-Host '  Modus: Enter = stable-Ordner erstellen | "e" = Originale direkt ersetzen (.orig-Backup)' -ForegroundColor DarkGray
+                $modeIn = Read-SysPilotChoice 'Modus'
+                $inPlace = ("$modeIn".Trim() -match '^(e|ersetzen|inplace)$')
+                if ($inPlace) { Write-Host '  Originale werden ueberschrieben - .orig-Backups werden angelegt.' -ForegroundColor Yellow }
+                $r = Convert-SysPilotVpnProfilesStable -Folder $folder -InPlace:$inPlace
+                if ($inPlace) {
+                    Write-Host "  [OK] $($r.Ovpn) .ovpn + $($r.Wg) .conf IN-PLACE stabilisiert ($folder)" -ForegroundColor Green
+                    Write-Host '  Backups: <name>.orig liegen daneben - loeschen sobald alles stabil laeuft.' -ForegroundColor DarkGray
+                } else {
+                    Write-Host "  [OK] $($r.Ovpn) OpenVPN + $($r.Wg) WireGuard stable -> $folder\stable\" -ForegroundColor Green
+                    Write-Host '  In OpenVPN Connect / WireGuard die Dateien aus dem stable-Ordner importieren.' -ForegroundColor DarkGray
+                }
                 if ($r.Errors.Count) { $r.Errors | Select-Object -First 5 | ForEach-Object { Write-Host "    ! $_" -ForegroundColor DarkYellow } }
-                Write-Host '  In OpenVPN Connect / WireGuard die Dateien aus dem stable-Ordner importieren.' -ForegroundColor DarkGray
+                Write-Host '  HINWEIS WireGuard-App: Tunnel-Configs dort sind DPAPI-verschluesselt - einmalig stable-.conf importieren.' -ForegroundColor DarkYellow
                 Read-SysPilotChoice 'Weiter' | Out-Null
             }
         }
