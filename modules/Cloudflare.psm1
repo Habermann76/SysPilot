@@ -609,6 +609,47 @@ function Remove-SysPilotOpenVpnCreds {
     return @{ Ok=$true }
 }
 
+function New-SysPilotOpenVpnStableProfile {
+    <# Erstellt eine stabilisierte Variante eines .ovpn-Profils:
+       - stripped: alte tun-mtu/mssfix/fragment/DNS/pull-filter-Zeilen
+       - neu:     persist-key/-tun, tun-mtu, mssfix, fragment (UDP),
+                  DNS 1.1.1.1/1.0.0.1 erzwungen (pull-filter ignore DNS)
+       - optional -Tcp: proto udp -> tcp-client (nur wenn der Provider
+         einen TCP-Listener hat - sonst Verbindung unmöglich!)
+       Schreibt <name>-stable[.ovpn] in den SysPilot-Profilordner. #>
+    param([Parameter(Mandatory)][string]$ProfilePath,
+          [int]$Mtu = 1400,
+          [switch]$Tcp)
+    if (-not (Test-Path $ProfilePath)) { return @{ Ok=$false; Error='Profil nicht gefunden' } }
+    $lines = Get-Content $ProfilePath
+    $stripRe = '^(\s*(tun-mtu|mssfix|fragment|sndbuf|rcvbuf|explicit-exit-notify|dhcp-option\s+DNS|pull-filter)\b|\s*proto\s+udp\b|\s*proto\s+tcp)'
+    $kept = @($lines | Where-Object { $_ -notmatch $stripRe })
+    if ($Tcp) {
+        # TCP-Variante: proto tcp-client ergaenzen (Server muss TCP haben!)
+        $kept += 'proto tcp-client'
+    } else {
+        $kept += 'proto udp'
+    }
+    $kept += @(
+        'persist-key',
+        'persist-tun',
+        "tun-mtu $Mtu",
+        "mssfix $($Mtu - 40)",
+        'auth-nocache'
+    )
+    if (-not $Tcp) { $kept += 'fragment 1300' }
+    $kept += @(
+        'pull-filter ignore "dhcp-option DNS"',
+        'dhcp-option DNS 1.1.1.1',
+        'dhcp-option DNS 1.0.0.1'
+    )
+    $base = [IO.Path]::GetFileNameWithoutExtension($ProfilePath)
+    $suffix = if ($Tcp) { '-stable-tcp' } else { '-stable' }
+    $out = Join-Path (Get-SysPilotOpenVpnProfileDir) ($base + $suffix + '.ovpn')
+    Set-Content -Path $out -Value ($kept -join "`r`n") -Encoding ASCII
+    return @{ Ok=$true; Path=$out; Tcp=[bool]$Tcp }
+}
+
 function Resolve-SysPilotOpenVpnProfile {
     <# Loest ein gespeichertes Profil (Pfad oder Name) gegen die
        gefundene Profilliste auf. Gibt @{Path;Name} oder $null. #>
@@ -728,6 +769,7 @@ function Show-SysPilotOpenVpnMenu {
                 $items += @{ Label='Tunnel verbinden (Profil + Login waehlen)'; Color='Green'; Tag='conn' }
             } else { $items += @{ Label='(kein .ovpn-Profil - erst eines importieren)'; Color='DarkGray'; Tag=$null } }
             $items += @{ Label='Tunnel-Log anzeigen'; Color='DarkGray'; Tag='log' }
+            $items += @{ Label='Profil-Tuning: stabile Variante (MTU/MSS/DNS-Fix bei Abbruechen)'; Color='Yellow'; Tag='tune' }
             if (Get-SysPilotOpenVpnCreds) { $items += @{ Label='Gespeicherte Zugangsdaten loeschen'; Color='DarkYellow'; Tag='cred-del' } }
         }
         $items += @{ Label='Zurueck'; Color='DarkGray'; Tag='back' }
@@ -798,6 +840,27 @@ function Show-SysPilotOpenVpnMenu {
             'cred-del' {
                 Remove-SysPilotOpenVpnCreds | Out-Null
                 Write-Host '  Zugangsdaten geloescht.' -ForegroundColor Green
+                Read-SysPilotChoice 'Weiter' | Out-Null
+            }
+            'tune' {
+                $profs = @(Get-SysPilotOpenVpnProfiles)
+                if (-not $profs.Count) { Write-Host '  Keine .ovpn-Profile gefunden.' -ForegroundColor Yellow; Read-SysPilotChoice 'Weiter' | Out-Null; continue }
+                $mi = @($profs | ForEach-Object { @{ Label="$($_.Name) [$($_.Source -replace [regex]::Escape($env:USERPROFILE),'~')]"; Color='White'; Tag=$_.Path } }) + @{ Label='Abbrechen'; Color='DarkGray'; Tag=$null }
+                $pp = Show-SysPilotArrowMenu -Items $mi -Title 'Profil zum Tunen' -Footer 'Enter = Profil'
+                if (-not $pp) { continue }
+                Write-Host ''
+                Write-Host '  MTU senken hilft bei fragmentierten/abgebrochenen Paketen' -ForegroundColor DarkGray
+                Write-Host '  (klassisch auf instabilen Strecken/Freifunk+VPN). Standard 1400.' -ForegroundColor DarkGray
+                $mtuIn = Read-SysPilotChoice 'MTU (Enter = 1400, z.B. 1280 bei extremen Problemen)'
+                $mtu = 1400; if ("$mtuIn".Trim() -match '^\d+$') { $mtu = [int]$mtuIn }
+                $tcpIn = Read-SysPilotChoice "TCP statt UDP? (langsamer, stabiler - NUR wenn Provider TCP-Server hat; Enter = nein, 'j' = ja)"
+                $useTcp = ("$tcpIn".Trim() -match '^(j|ja|y|yes)$')
+                if ($useTcp) { Write-Host '  ACHTUNG: TCP nur wenn der Provider TCP-Listener anbietet!' -ForegroundColor Yellow }
+                $r = New-SysPilotOpenVpnStableProfile -ProfilePath $pp -Mtu $mtu -Tcp:$useTcp
+                if ($r.Ok) {
+                    Write-Host "  [OK] Stabile Variante: $($r.Path)" -ForegroundColor Green
+                    Write-Host '  -> bei Verbinden dieses Profil waehlen (endet auf -stable). TCP-Variante nur mit Provider-TCP-Server.' -ForegroundColor DarkGray
+                } else { Write-Host "  [FAIL] $($r.Error)" -ForegroundColor Red }
                 Read-SysPilotChoice 'Weiter' | Out-Null
             }
         }
@@ -1009,5 +1072,5 @@ Export-ModuleMember -Function `
     Get-SysPilotOpenVpnExe, Get-SysPilotOpenVpnProfiles, Install-SysPilotOpenVpn, `
     Get-SysPilotOpenVpnTunnelState, Start-SysPilotOpenVpnTunnel, Stop-SysPilotOpenVpnTunnel, `
     Save-SysPilotOpenVpnCreds, Get-SysPilotOpenVpnCreds, Remove-SysPilotOpenVpnCreds, `
-    Resolve-SysPilotOpenVpnProfile, `
+    Resolve-SysPilotOpenVpnProfile, New-SysPilotOpenVpnStableProfile, `
     Show-SysPilotVpnDealsInfo, Show-SysPilotOpenVpnMenu
