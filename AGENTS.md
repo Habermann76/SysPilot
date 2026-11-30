@@ -1094,7 +1094,12 @@ Wenn nein → Lücke schließen, bevor als fertig gilt.
   (App Store, kostenlos) → SideStore, Signaturen 7 Tage, kein direktes
   APK möglich. App-Quellen-Katalog mit QR-Code pro Quelle.
 - **ADB-Funktionen sind geräteagnostisch**: `Connect-SysPilotTvAdb`
-  (IP:5555, Android-TV-11+-Pairing), `Install-SysPilotTvApk`,
+  (IP:5555, Android-TV-11+-Pairing, **`scan`** = `Find-SysPilotAdbDevices`:
+  `adb mdns services` für Wireless Debugging + paralleler TCP-Scan
+  Port 5555 im LAN-/24 auf dem Default-Route-Interface; klassifiziert
+  per `Get-SysPilotAdbDeviceKind` → Fire TV/-Stick, Android TV/Box,
+  Tablet, Smartphone), `Install-SysPilotTvApk` (3 Versuche +
+  TV-Bestätigungs-Hint — `adb install` wartet auf den Dialog am TV),
   `Invoke-SysPilotTvDebloat` funktionieren für TV UND Android-Phone/
   Tablet unverändert.
 - **Quellen-Katalog**: F-Droid (`f-droid.org/F-Droid.apk`, nur FOSS),
