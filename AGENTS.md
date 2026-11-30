@@ -1102,6 +1102,15 @@ Wenn nein → Lücke schließen, bevor als fertig gilt.
   ohne Google-Account), APKMirror (signatur-geprüft), APKPure,
   Aptoide, TroyPoint (`troypoint.com` auch als Portal in
   `PortablePortalDefs`, Auto=$false).
+- **`Find-SysPilotApkCandidates`** (TV-Setup-Menü `store`): echte
+  APK-Downloads ohne Scraper — F-Droid (`search.f-droid.org` HTML →
+  `/en/packages/<pkg>` → `api/v1/packages/<pkg>` →
+  `f-droid.org/repo/<pkg>_<suggestedVersionCode>.apk`) + GitHub
+  Releases (`search/repositories` → `releases/latest` → `.apk`-
+  Asset). APKMirror/APKPure/APKCombo sind Cloudflare/JS-gekapselt
+  und werden bewusst NICHT gescrapt — stattdessen `apkurl`
+  (direkte URL → adb install) und `apkfile` (`Get-SysPilotTvLocalApks`
+  scannt Downloads/Desktop/Dokumente nach *.apk).
 
 ### Herbert-Wissen (`Get-SysPilotHerbertKnowledge`)
 - Kuratierte Wissens-Blöcke (TV/Mobil-Sideload, SmartTube-Reihenfolge,
