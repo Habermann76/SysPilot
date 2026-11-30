@@ -3470,6 +3470,7 @@ function Invoke-SysPilotAria2Download {
     $copyErr = $proc.StandardError.BaseStream.CopyToAsync($errFs)
     $sw = [Diagnostics.Stopwatch]::StartNew(); $lastUi=[datetime]::MinValue
     $lastPct = -1; $lastGrow = Get-Date; $stallWarned=$false
+    $lastSize = -1L; $lastChange = Get-Date; $stallSec = 120
     $res = @{ Ok=$false; Path=$null; Error='' }
     try {
         while (-not $proc.HasExited) {
@@ -3496,6 +3497,14 @@ function Invoke-SysPilotAria2Download {
                 if (Test-Path $cand) { $fsize = [Math]::Max($fsize, (Get-Item $cand).Length) }
             }
             if ($fsize -gt 0) { $lastGrow = Get-Date }
+            # Stall-Erkennung: Server liefert endlos 0 Bytes (Haengt
+            # ohne Fehler) -> nach $stallSec ohne Wachstums abbrechen,
+            # damit SmartFileDownload auf Segment-/Einzel-Download
+            # ausweichen kann.
+            if ($fsize -ne $lastSize) { $lastSize = $fsize; $lastChange = Get-Date }
+            if (((Get-Date) - $lastChange).TotalSeconds -gt $stallSec) {
+                throw "aria2-Timeout: kein Datenfluss seit ${stallSec}s"
+            }
         }
         try { $copyOut.Wait(3000) | Out-Null; $copyErr.Wait(3000) | Out-Null } catch {}
         try { $outFs.Flush(); $outFs.Dispose(); $errFs.Flush(); $errFs.Dispose() } catch {}

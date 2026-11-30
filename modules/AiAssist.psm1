@@ -11826,6 +11826,58 @@ function Restore-SysPilotTvDebloat {
     Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
 }
 
+function Invoke-SysPilotTvDownloadWithProgress {
+    <# Startet Invoke-SysPilotSmartFileDownload in einem eigenen
+       Runspace und zeigt den Fortschritt live per Write-Progress
+       (Percent/MB/Geschwindigkeit aus der ProgressQueue).
+       Gibt $true/$false zurueck. #>
+    param([Parameter(Mandatory)][string]$Url,
+          [Parameter(Mandatory)][string]$OutFile,
+          [string]$Label = 'Download')
+    $q = New-Object 'System.Collections.Concurrent.ConcurrentQueue[object]'
+    $code = @'
+param($modDir,$u,$o,$l,$pq)
+Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
+try {
+    $ok = Invoke-SysPilotSmartFileDownload -Uri $u -OutFile $o -Label $l -TimeoutSec 900 -ProgressQueue $pq
+    @{ Ok=[bool]$ok; Err='' }
+} catch { @{ Ok=$false; Err=$_.Exception.Message } }
+'@
+    $modDir = Split-Path $PSCommandPath -Parent
+    $crs = [runspacefactory]::CreateRunspace(); $crs.ApartmentState='STA'; $crs.Open()
+    $ps = [powershell]::Create(); $ps.Runspace=$crs
+    [void]$ps.AddScript($code)
+    [void]$ps.AddArgument($modDir); [void]$ps.AddArgument($Url)
+    [void]$ps.AddArgument($OutFile); [void]$ps.AddArgument($Label); [void]$ps.AddArgument($q)
+    $h = $ps.BeginInvoke()
+    $last = $null
+    while (-not $h.IsCompleted) {
+        $item = $null
+        while ($q.TryDequeue([ref]$item)) { $last = $item }
+        if ($last) {
+            $pct = [int]$last.Pct
+            $st = "$Label - $($last.MBR) MB"
+            if ($last.MBT -gt 0) { $st += " von $($last.MBT) MB" }
+            if ($last.MBS -gt 0) { $st += " ($($last.MBS) MB/s)" }
+            if ($pct -ge 0 -and $pct -le 100) {
+                Write-Progress -Activity $Label -Status $st -PercentComplete $pct
+            } else {
+                Write-Progress -Activity $Label -Status $st
+            }
+        }
+        Start-Sleep -Milliseconds 300
+    }
+    try {
+        $out = @($ps.EndInvoke($h))
+        $res = @($out | Where-Object { $_ -is [hashtable] }) | Select-Object -First 1
+    } catch { $res = @{ Ok=$false; Err=$_.Exception.Message } }
+    try { $ps.Dispose() } catch {}
+    try { $crs.Close(); $crs.Dispose() } catch {}
+    Write-Progress -Activity $Label -Completed
+    if ($res -and $res.Err) { Write-Host "  Download-Fehler: $($res.Err)" -ForegroundColor DarkYellow }
+    return [bool]($res -and $res.Ok)
+}
+
 function Install-SysPilotTvApk {
     <# APK auf den TV sideloaden: Download (SmartFile) ODER lokale
        Datei -> adb install. #>
@@ -11840,7 +11892,7 @@ function Install-SysPilotTvApk {
         Write-Host "  Lokale APK: $tmp ($sz MB)" -ForegroundColor Cyan
     } else {
         $tmp = Join-Path $env:TEMP ('syspilot-tv-' + [IO.Path]::GetFileName($Url))
-        $ok = Invoke-SysPilotSmartFileDownload -Uri $Url -OutFile $tmp -Label $Label
+        $ok = Invoke-SysPilotTvDownloadWithProgress -Url $Url -OutFile $tmp -Label $Label
         if (-not $ok -or -not (Test-Path $tmp)) { Write-Host "  Download fehlgeschlagen." -ForegroundColor Red; return }
         $sz = [math]::Round((Get-Item $tmp).Length/1MB,1)
         Write-Host "  Download: $sz MB" -ForegroundColor Cyan
@@ -15488,7 +15540,7 @@ Export-ModuleMember -Function `
     Get-SysPilotAdbExe, Invoke-SysPilotAdbShell, Connect-SysPilotTvAdb, `
     Get-SysPilotTvPackages, Get-SysPilotTvBloatCandidates, Invoke-SysPilotTvDebloat, `
     Restore-SysPilotTvDebloat, Install-SysPilotTvApk, Get-SysPilotTvApps, `
-    Get-SysPilotTvLaunchers, Find-SysPilotApkCandidates, Get-SysPilotApkPortalCatalog, Get-SysPilotTvLocalApks, Find-SysPilotAdbDevices, Get-SysPilotAdbDeviceKind, Show-SysPilotTvSetup, Show-SysPilotSecLabSetup, Show-SysPilotMobileSideload, `
+    Get-SysPilotTvLaunchers, Find-SysPilotApkCandidates, Get-SysPilotApkPortalCatalog, Get-SysPilotTvLocalApks, Find-SysPilotAdbDevices, Get-SysPilotAdbDeviceKind, Invoke-SysPilotTvDownloadWithProgress, Show-SysPilotTvSetup, Show-SysPilotSecLabSetup, Show-SysPilotMobileSideload, `
     Show-SysPilotAiOnboarding, Show-SysPilotAiRouterInstallMenu, `
     Show-SysPilotAiQuickKeySetup, Save-SysPilotAiKeyBackup, `
     Get-SysPilotAiKeyBackupDir, Get-SysPilotAiOnboardState, `
