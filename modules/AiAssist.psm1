@@ -11846,6 +11846,48 @@ function Get-SysPilotTvLocalApks {
     return @($files | Sort-Object LastWriteTime -Descending | Select-Object -First 15)
 }
 
+function Get-SysPilotApkPortalCatalog {
+    <# Normalisierte Liste ALLE Portal-Apps (TechDoctorUK +
+       DocSquiffy) mit Kategorie/Downloads - fuer den Katalog-
+       Browser im TV-Setup. Nutzt denselben 10min-Cache wie
+       Find-SysPilotApkCandidates. #>
+    $cache = $script:_apkPortalCache
+    if (-not $cache) { $cache = @{}; $script:_apkPortalCache = $cache }
+    $cut = (Get-Date).AddMinutes(-10)
+    $out = @()
+    try {
+        if (-not $cache['td'] -or $cache['td'].At -lt $cut) {
+            $cache['td'] = @{ At=(Get-Date); Data=(Invoke-RestMethod 'https://techdoctoruk.com/api/apps' -TimeoutSec 25 -Headers @{ 'User-Agent'='SysPilot' }) }
+        }
+        foreach ($i in @($cache['td'].Data)) {
+            $u = [string]$i.url
+            if ($u -notmatch '\.apk($|\?)') { continue }
+            $out += [pscustomobject]@{ Name=[string]$i.name; Source='TechDoctorUK'; ApkUrl=$u
+                PageUrl="https://techdoctoruk.com/app/$($i.id)"
+                Desc="$($i.category) - $($i.description)"; Category=[string]$i.category
+                Downloads=[int64](@($i.downloads) | Select-Object -First 1) }
+        }
+    } catch {}
+    try {
+        if (-not $cache['ds'] -or $cache['ds'].At -lt $cut) {
+            $cache['ds'] = @{ At=(Get-Date); Data=(Invoke-RestMethod 'https://www.docsquiffy.com/api/downloads' -TimeoutSec 25 -Headers @{ 'User-Agent'='SysPilot' }) }
+        }
+        foreach ($i in @($cache['ds'].Data)) {
+            if ($i.status -eq 'removed') { continue }
+            $u = [string]$i.fileUrl
+            if ($u -notmatch '\.apk($|\?)') { continue }
+            $sq = if ($i.squiffixCode) { " | Squiffix $($i.squiffixCode)" } else { '' }
+            $cat = [string](@($i.categories) | Select-Object -First 1)
+            if (-not $cat) { $cat = [string]$i.category }
+            $out += [pscustomobject]@{ Name=[string]$i.title; Source='DocSquiffy'; ApkUrl=$u
+                PageUrl='https://www.docsquiffy.com/downloads'
+                Desc="$cat - $($i.fileSize)$sq"; Category=$cat
+                Downloads=[int64]$i.downloadCount }
+        }
+    } catch {}
+    return @($out)
+}
+
 function Show-SysPilotTvSetup {
     <# TV-Assistent: ADB-Verbindung, Debloat (CleanYourTV-Stil),
        Sideload (APK + Downloader-Codes), App-Katalog, Launcher. #>
@@ -11860,7 +11902,8 @@ function Show-SysPilotTvSetup {
             @{ Label='Debloat: Bloatware deaktivieren (CleanYourTV-Stil, reversibel)'; Color='Yellow'; Tag='debloat' },
             @{ Label='Debloat rueckgaengig machen (pm enable, letztes Backup)'; Color='DarkYellow'; Tag='restore' },
             @{ Label='Apps installieren (KodiRoll, VYPN, SquiffNet, StreamFlix, OTT ...)'; Color='Green'; Tag='apps' },
-            @{ Label='App-Store-Suche (F-Droid + GitHub Releases - echte APK-Downloads)'; Color='Green'; Tag='store' },
+            @{ Label='App-Store-Suche (F-Droid + GitHub + TechDoctorUK + DocSquiffy)'; Color='Green'; Tag='store' },
+            @{ Label='App-Katalog durchstöbern (340+ Apps nach Kategorie)'; Color='Green'; Tag='browse' },
             @{ Label='APK per direkter URL installieren (GitHub, eigener Server, ...)'; Color='Cyan'; Tag='apkurl' },
             @{ Label='Lokale APK-Datei installieren (Downloads/Desktop - z.B. von APKMirror)'; Color='Magenta'; Tag='apkfile' },
             @{ Label='Launcher waehlen (Projectivy, FLauncher, ATV ...)'; Color='Green'; Tag='launcher' },
@@ -11971,6 +12014,47 @@ function Show-SysPilotTvSetup {
                 if ($path -and (Test-Path -LiteralPath $path -PathType Leaf)) {
                     Install-SysPilotTvApk -Url $path -Serial $script:_tvSerial -Label ([IO.Path]::GetFileName($path))
                 } elseif ($path) { Write-Host "  Datei nicht gefunden: $path" -ForegroundColor Red; Read-SysPilotChoice 'Weiter' | Out-Null }
+                continue
+            }
+            'browse' {
+                Write-Host "`n  Lade App-Kataloge (TechDoctorUK + DocSquiffy) ..." -ForegroundColor Cyan
+                $cat = @(Get-SysPilotApkPortalCatalog)
+                if (-not $cat.Count) {
+                    Write-Host "  Kataloge gerade nicht erreichbar - bitte spaeter erneut." -ForegroundColor Yellow
+                    Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+                    continue
+                }
+                # Kategorien ueber beide Portale hinweg
+                $cats = @($cat | Group-Object { if ($_.Category) { $_.Category } else { 'Sonstige' } } |
+                    Sort-Object Count -Descending |
+                    ForEach-Object { @{ Label="$($_.Name) ($($_.Count))"; Color='Cyan'; Tag=$_.Name } })
+                $cats += @{ Label="Alle Apps ($($cat.Count))"; Color='White'; Tag='*' }
+                $cats += @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
+                $cn = Show-SysPilotArrowMenu -Items $cats -Title "App-Katalog ($($cat.Count) Apps)" -Footer 'Enter = Kategorie'
+                if (-not $cn) { continue }
+                $list = if ($cn -eq '*') { $cat } else { @($cat | Where-Object { $_.Category -eq $cn }) }
+                $list = @($list | Sort-Object Downloads -Descending | Select-Object -First 80)
+                $ai = @($list | ForEach-Object {
+                    $dl = if ($_.Downloads -gt 0) { " - $($_.Downloads.ToString('N0')) DLs" } else { '' }
+                    @{ Label="$($_.Name) [$($_.Source)]$dl"; Color='White'; Tag=$_ }
+                }) + @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
+                $a = Show-SysPilotArrowMenu -Items $ai -Title "Apps in '$cn' ($($list.Count)$(if($cat.Count -gt 80 -and $cn -ne '*'){' von '+'$($cat | Where-Object {$_.Category -eq $cn}).Count'}else{''}))" -Footer 'Enter = auswaehlen'
+                if (-not $a) { continue }
+                Write-Host "`n  $($a.Name) [$($a.Source)]" -ForegroundColor Cyan
+                Write-Host "  $($a.Desc)" -ForegroundColor DarkGray
+                $acts = @()
+                if ($devs.Count) { $acts += @{ Label='APK auf TV installieren (adb)' ; Color='Green'; Tag='adbinstall' } }
+                else { $acts += @{ Label='(kein Geraet - erst ADB verbinden)'; Color='DarkGray'; Tag='nodev' } }
+                $acts += @{ Label='Link im Browser oeffnen'; Color='Cyan'; Tag='open' }
+                $acts += @{ Label='QR-Code anzeigen'; Color='Magenta'; Tag='qr' }
+                $acts += @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
+                $act = Show-SysPilotArrowMenu -Items $acts -Title 'Aktion' -Footer 'Enter = Aktion'
+                switch ($act) {
+                    'adbinstall' { Install-SysPilotTvApk -Url $a.ApkUrl -Serial $script:_tvSerial -Label "$($a.Name) ($($a.Source))" }
+                    'nodev'      { Write-Host '  Erst ADB verbinden (Menue > ADB verbinden).' -ForegroundColor Yellow; Read-SysPilotChoice 'Weiter' | Out-Null }
+                    'open'       { Start-Process $a.PageUrl }
+                    'qr'         { Show-SysPilotQrCode -Data $a.PageUrl -Title $a.Name }
+                }
                 continue
             }
             'launcher' {
@@ -15211,7 +15295,7 @@ Export-ModuleMember -Function `
     Get-SysPilotAdbExe, Invoke-SysPilotAdbShell, Connect-SysPilotTvAdb, `
     Get-SysPilotTvPackages, Get-SysPilotTvBloatCandidates, Invoke-SysPilotTvDebloat, `
     Restore-SysPilotTvDebloat, Install-SysPilotTvApk, Get-SysPilotTvApps, `
-    Get-SysPilotTvLaunchers, Find-SysPilotApkCandidates, Get-SysPilotTvLocalApks, Show-SysPilotTvSetup, Show-SysPilotSecLabSetup, Show-SysPilotMobileSideload, `
+    Get-SysPilotTvLaunchers, Find-SysPilotApkCandidates, Get-SysPilotApkPortalCatalog, Get-SysPilotTvLocalApks, Show-SysPilotTvSetup, Show-SysPilotSecLabSetup, Show-SysPilotMobileSideload, `
     Show-SysPilotAiOnboarding, Show-SysPilotAiRouterInstallMenu, `
     Show-SysPilotAiQuickKeySetup, Save-SysPilotAiKeyBackup, `
     Get-SysPilotAiKeyBackupDir, Get-SysPilotAiOnboardState, `
