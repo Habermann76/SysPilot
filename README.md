@@ -937,3 +937,7 @@ modules\            PowerPlans, Priorities, Startup, Bloatware, Services,
 backup\             Automatische Sicherungen
 logs\               Protokoll aller Aktionen
 ```
+
+---
+
+**Über den Autor** → [PERSONAL.md](PERSONAL.md)
