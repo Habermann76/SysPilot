@@ -2813,6 +2813,10 @@ function Get-SysPilotKiActions {
                if (-not $creds) { return 'Keine OpenVPN-Zugangsdaten gespeichert. Einmalig: Cloudflare-Manager > VPN-Provider > OpenVPN-Tunnel > Verbinden - Login eingeben und "speichern" waehlen.' }
                $prof = Resolve-SysPilotOpenVpnProfile -Profile $creds.Profile -ProfileName $creds.ProfileName
                if (-not $prof) { return "Gespeichertes Profil ('$($creds.ProfileName)') nicht gefunden - einmal im VPN-Menu verbinden." }
+               # Pre-Flight: ohne Internet ist ein Connect sinnlos
+               if (Get-Command Test-SysPilotInternet -ErrorAction SilentlyContinue) {
+                   if (-not (Test-SysPilotInternet)) { return 'Keine Internetverbindung - OpenVPN-Connect nicht sinnvoll. WLAN/Netz pruefen.' }
+               }
                $r = Start-SysPilotOpenVpnTunnel -ProfilePath $prof.Path -User $creds.User -Pass $creds.Pass -Name $prof.Name
                if ($r.Ok) { "OpenVPN-Tunnel startet: $($r.Name) - Initialisierung ~10-30s, danach vpn-status fuer die neue IP." } else { "OpenVPN-Fehler: $($r.Error)" }
            } }

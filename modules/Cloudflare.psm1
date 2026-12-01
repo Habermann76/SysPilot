@@ -894,6 +894,22 @@ function Show-SysPilotOpenVpnMenu {
                 $mi = @($profs | ForEach-Object { @{ Label="$($_.Name) [$($_.Source -replace [regex]::Escape($env:USERPROFILE),'~')]"; Color='White'; Tag=$_.Path } }) + @{ Label='Abbrechen'; Color='DarkGray'; Tag=$null }
                 $pp = Show-SysPilotArrowMenu -Items $mi -Title 'VPN-Standort (.ovpn)' -Footer 'Enter = Profil'
                 if (-not $pp) { continue }
+                # Pre-Flight: ohne Internet waere ein Connect sinnlos -
+                # kurz warten (Hotspot-Aussetzer), dann abbrechen.
+                if (Get-Command Test-SysPilotInternet -ErrorAction SilentlyContinue) {
+                    if (-not (Test-SysPilotInternet)) {
+                        Write-Host '  [!] Keine Internetverbindung - warte kurz auf Wiederkehr ...' -ForegroundColor Yellow
+                        if (Get-Command Wait-SysPilotInternet -ErrorAction SilentlyContinue) {
+                            [void](Wait-SysPilotInternet -MaxSec 25 -PollSec 4 -Label 'VPN-Connect')
+                        }
+                        $script:_netOkCache = $null
+                        if (-not (Test-SysPilotInternet)) {
+                            Write-Host '  [FAIL] Immer noch offline - Connect abgebrochen. Netz pruefen (WLAN/Hotspot).' -ForegroundColor Red
+                            Read-SysPilotChoice 'Weiter' | Out-Null
+                            continue
+                        }
+                    }
+                }
                 $user = $null; $pass = $null; $wantSave = $false
                 $creds = Get-SysPilotOpenVpnCreds
                 $useSaved = $false
@@ -909,11 +925,36 @@ function Show-SysPilotOpenVpnMenu {
                     $sv = Read-SysPilotChoice "Zugangsdaten speichern (DPAPI, nur dein Konto - enables 'vpn-connect')? (Enter = ja, 'n' = nein)"
                     $wantSave = ("$sv".Trim() -ne 'n')
                 }
+                # Referenz-IP VOR dem Connect (direkte Leitung), um nach
+                # ~25s zu erkennen ob der Tunnel wirklich Traffic zieht.
+                $ipBefore = $null
+                if (Get-Command Get-SysPilotPublicIpInfo -ErrorAction SilentlyContinue) {
+                    try { $ipBefore = (Get-SysPilotPublicIpInfo).query } catch {}
+                }
                 $r = Start-SysPilotOpenVpnTunnel -ProfilePath $pp -User $user -Pass $pass
                 if ($r.Ok) {
                     Write-Host "  [OK] Tunnel startet: $($r.Name)" -ForegroundColor Green
                     Write-Host '  Initialisierung laeuft ~10-30s - Status oben pruefen, IP-Check im VPN-Menue.' -ForegroundColor DarkGray
                     Write-Host "  Log: $($r.Log)" -ForegroundColor DarkGray
+                    # Post-Check: oeffentliche IP vergleichen - unveraendert
+                    # = Tunnel zieht keinen Traffic (Auth-Fehler, Provider
+                    # down, oder Netz blockiert VPN-Ports).
+                    Start-Sleep -Seconds 25
+                    $t2 = Get-SysPilotOpenVpnTunnelState
+                    if ($t2 -and $t2.Pid -and (Get-Process -Id ([int]$t2.Pid) -ErrorAction SilentlyContinue)) {
+                        try {
+                            $ipAfter = (Get-SysPilotPublicIpInfo).query
+                            if ($ipBefore -and $ipAfter -and $ipAfter -eq $ipBefore) {
+                                Write-Host "  [!] Tunnel-Prozess laeuft, aber oeffentliche IP unveraendert ($ipAfter)." -ForegroundColor Yellow
+                                Write-Host '      -> Auth fehlgeschlagen? Provider-Server down? Oder Netz blockiert VPN-Ports (z.B. Freifunk-Knoten).' -ForegroundColor Yellow
+                                Write-Host '      -> Log pruefen: VPN-Provider > OpenVPN-Tunnel > Log' -ForegroundColor DarkGray
+                            } elseif ($ipAfter) {
+                                Write-Host "  [OK] Neue oeffentliche IP: $ipAfter - VPN aktiv." -ForegroundColor Green
+                            }
+                        } catch {}
+                    } else {
+                        Write-Host '  [!] Tunnel-Prozess nicht mehr aktiv - Connect fehlgeschlagen. Log pruefen.' -ForegroundColor Red
+                    }
                     if ($wantSave) {
                         $pn = [IO.Path]::GetFileNameWithoutExtension($pp)
                         [void](Save-SysPilotOpenVpnCreds -User $user -Pass $pass -Profile $pp -ProfileName $pn)
