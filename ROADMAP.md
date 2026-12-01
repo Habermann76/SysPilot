@@ -1,5 +1,32 @@
 # SysPilot — Roadmap
 
+## Version 0.9.5.6
+
+- ✅ **VPN-Fleet ausgebaut**: ProtonVPN Free (Opal-Gruppe 87600,
+  9 TCP-Configs, unlimited, live getestet); Notfall-Fleet
+  (Gruppe 93959, 13 oeffentliche telexy.net-TCP-Configs,
+  untrusted — Notfall-only); VPN-Recherche (Free-TCP-Optionen
+  erschoepft, FastestVPN-Lifetime-Deal notiert)
+- ✅ **TV-VPN per ADB**: OpenVPN for Android auf Sony Bravia
+  installiert + 24 Profile importiert; ADB-Fallen dokumentiert
+  (Push-Limit, Sleep-Drops, MediaStore-Import-Intent)
+- ✅ **Laptop-Configs**: 24+13 .ovpn in OpenVPN-GUI-Ordner,
+  28 Proton-WireGuard-Configs generiert
+- ✅ **Opal-RPC**: `ovpn-client.get_group_list / get_config_list
+  / set_group / set_config / remove_group` — Gruppenverwaltung
+  ohne UI-Upload
+- ✅ **Notfall-Fleet-Automation**: `Get-SysPilotPublicVpnServers`
+  (telexy-API), `Save-SysPilotPublicVpnFleet` (Download + Laptop
+  + TV-ADB), `Show-SysPilotPublicVpnFleetMenu` im VPN-Menue
+- ✅ **Zubehoer-Shopping**: `Invoke-SysPilotShopResearch` +
+  `Show-SysPilotZubehoerMenu` (TV-Setup-Menue) — Fernbedienung
+  (Air-Mouse/Gyro/Tastatur/BT/Akku), USB-Stick, WLAN-Adapter,
+  Opal-Zubehoer/Deals, eigene Suche; verifizierte Shop-SUCHlinks
+  (idealo, HardwareSchotte, geizhals, Amazon, AliExpress, Temu)
+  + Pflicht-Risiko-Hinweis
+- ✅ Herbert-Wissen: kompletter VPN/Opal/ADB/Shopping-Block
+- ✅ `version.txt` = 0.9.5.6
+
 ## Version 0.9.5.5
 
 - ✅ **Herbert-API Idle-Lifecycle**: Auto-Stopp nach

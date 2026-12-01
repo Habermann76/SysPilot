@@ -1,4 +1,4 @@
-# SysPilot 0.9.5.5 beta — Dein intelligenter PC-Autopilot
+# SysPilot 0.9.5.6 beta — Dein intelligenter PC-Autopilot
 
 Kostenlose, offene Alternative zu Camomile Pro — aber cleverer und mit mehr Funktionen.
 Reines PowerShell, bewusst keine Electron-App: klein und schlank, ohne Telemetrie,
@@ -128,6 +128,30 @@ diese Seite hier der richtige Einstieg; die Notes sind für alle,
 die den Fortschritt von Version zu Version verfolgen wollen.
 
 ---
+
+## Version 0.9.5.6 beta
+
+### Was ist neu? (VPN-Fleet, TV-VPN, Notfall-Fleet, Zubehoer-Shopping)
+
+- **ProtonVPN Free auf dem Opal**: 9 TCP-Configs als neue Gruppe
+  (group_id 87600) — unbegrenzt, kein Abo, kein Passwort-Churn;
+  live getestet und laeuft im Freifunk
+- **TV-VPN per ADB**: Sony Bravia hat OpenVPN for Android +
+  37 Profile (Proton, vpnjantit, VPNBook, Notfall-Fleet)
+- **Notfall-Fleet**: 13 oeffentliche TCP-VPN-Configs
+  (telexy.net/VPNGate, untrusted — ehrlich als Notfall markiert)
+  auf Opal + Laptop + TV; VPN-Menue > „Notfall-Fleet" listet,
+  refreshed und verteilt automatisch
+- **Opal-RPC erweitert**: Gruppen per RPC verwalten
+  (`set_group`/`remove_group`/`get_config_list`)
+- **Zubehoer-Shopping (Herbert)**: TV-Setup-Menue recherchiert
+  Fernbedienungen (Air-Mouse/Gyro/Tastatur/BT/Akku), USB-Sticks,
+  WLAN-Adapter und Opal-Deals — mit klickbaren verifizierten
+  Shop-Links (idealo, HardwareSchotte, geizhals, Amazon,
+  AliExpress, Temu) und Pflicht-Risiko-Hinweis
+  (No-Name vs. Amazon-Dropshipping)
+
+Ausfuehrliche Session-Doku: `release-notes.md`
 
 ## Version 0.9.5.5 beta
 

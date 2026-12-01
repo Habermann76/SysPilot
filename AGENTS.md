@@ -97,7 +97,26 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
 - Nicht verwenden: Simultanes $args +=-Füllen
 
 ## Aktuelle Version
-- **0.9.5.5** ist der aktuelle Stand (neu: **Herbert-API
+- **0.9.5.6** ist der aktuelle Stand (neu: **VPN-Fleet** —
+  ProtonVPN-Free-Gruppe 87600 (9 TCP-Configs, unlimited, kein
+  Churn), Notfall-Fleet-Gruppe 93959 (13 oeffentliche
+  TCP-Configs von telexy.net/VPNGate, untrusted — nur Notfall),
+  neue RPC-Funktionen `ovpn-client.get_group_list /
+  get_config_list / set_group / set_config / remove_group`,
+  `Get-SysPilotPublicVpnServers` + `Save-SysPilotPublicVpnFleet`
+  + `Show-SysPilotPublicVpnFleetMenu` (VPN-Menue > Notfall-Fleet);
+  **TV-VPN per ADB** — OpenVPN for Android auf Bravia,
+  MediaStore-Import-Intent `application/x-openvpn-profile`
+  + `-f 0x1` (FLAG_GRANT_READ_URI_PERMISSION Pflicht);
+  **Zubehoer-Shopping** — `Show-SysPilotZubehoerMenu` im
+  TV-Setup-Menue (Fernbedienung Air-Mouse/Gyro/Tastatur/BT/Akku,
+  USB-Stick, WLAN-Adapter, Opal-Zubehoer/Deals, eigene Suche),
+  `Invoke-SysPilotShopResearch` mit verifizierten
+  Shop-SUCHlinks (idealo, HardwareSchotte, geizhals, Amazon,
+  AliExpress, Temu — keine Deep-Links) + Pflicht-Risiko-Hinweis
+  (No-Name vs. Amazon-Dropshipping); **Herbert-Wissen** um
+  VPN/Opal/ADB/Shopping ergaenzt);
+- **0.9.5.5** (Vorversion; neu: **Herbert-API
   Idle-Lifecycle** — Auto-Stopp nach `ApiIdleMinutes` (Default
   30, ai-assist.json, 0=aus), `-Tool herbertwake` als
   On-Demand-Wecker, Claude-Shortcut enthält Wake-Aufruf;
