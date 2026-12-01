@@ -11958,6 +11958,8 @@ try {
     $last = $null
     $lastUi = Get-Date
     Write-Host "  Download laeuft - Fortschritt unten:" -ForegroundColor DarkCyan
+    $barOn = $true
+    try { if (-not [Console]::TreatControlCAsInput.IsPresent) {} } catch {}
     while (-not $h.IsCompleted) {
         $item = $null
         while ($q.TryDequeue([ref]$item)) { $last = $item }
@@ -11968,18 +11970,24 @@ try {
             if ($last.MBS -gt 0) { $st += " ($($last.MBS) MB/s)" }
             if ($pct -ge 0 -and $pct -le 100) {
                 Write-Progress -Activity $Label -Status $st -PercentComplete $pct
+                # Text-Balken: Zeile live ueberschreiben (\r), 20 Segmente
+                $filled = [math]::Round($pct / 5)
+                $bar = ('#' * $filled) + ('.' * (20 - $filled))
+                $line = "    [$bar] $pct% - $st"
+                if ($line.Length -gt 110) { $line = $line.Substring(0,110) }
+                Write-Host ("`r" + $line.PadRight(110)) -ForegroundColor DarkCyan -NoNewline
+                $barOn = $true
             } else {
                 Write-Progress -Activity $Label -Status $st
             }
-            # Statuszeile zusaetzlich (Write-Progress ist in manchen
-            # Konsolen unsichtbar) - alle 4s eine Zeile
-            if (((Get-Date) - $lastUi).TotalSeconds -gt 4) {
+            if (((Get-Date) - $lastUi).TotalSeconds -gt 30) {
                 $lastUi = Get-Date
-                Write-Host "    >> $st" -ForegroundColor DarkCyan
+                Write-Host "`n    >> $st" -ForegroundColor DarkGray
             }
         }
         Start-Sleep -Milliseconds 300
     }
+    if ($barOn) { Write-Host '' }
     try {
         $out = @($ps.EndInvoke($h))
         $res = @($out | Where-Object { $_ -is [hashtable] }) | Select-Object -First 1
