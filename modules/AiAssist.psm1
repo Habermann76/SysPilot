@@ -3205,6 +3205,7 @@ VPN / OPAL-ROUTER / FREIFUNK (wichtig wenn VPN-Probleme kommen):
 - TV-VPN per ADB (Sony Bravia 4K VH2, 192.168.8.120, Android 12/Google TV): 'OpenVPN for Android' 0.7.69 (F-Droid de.blinkt.openvpn) installiert + 24 Profile importiert (9 Proton, 5 vpnjantit, 10 vpnbook-TCP443). Configs auf dem Geraet: /sdcard/Download/OpenVPN/. WICHTIG ADB-FALLEN: (1) adb push bricht bei >~300KB ab ('failed to read copy response: EOF' - Dateien landen trotzdem teils, IMMER Groesse pruefen!) -> Workaround: Downloader-App (com.esaba.downloader, bereits installiert) laedt APK direkt aus dem Netz; (2) TV schläft ein -> ADB droppt, Abhilfe 'input keyevent KEYCODE_WAKEUP' + settings stay_on_while_plugged_in=7, wifi_sleep_policy=2; (3) .ovpn-Import per file:// schlägt fehl (EACCES/Deprecated) -> MediaStore-IDs via 'content query --uri content://media/external/file' + 'am start -a android.intent.action.VIEW -d content://media/external/file/<id> -t application/x-openvpn-profile -f 0x1 de.blinkt.openvpn' (FLAG_GRANT_READ_URI_PERMISSION=0x1 ist PFLICHT, sonst 'no access'), dann ConfigConverter > 'Profil hinzufuegen' oben rechts (tap 1872 48) - pro Datei ein Intent, per uiautomator dump + input tap scriptbar; (4) MANAGE_EXTERNAL_STORAGE per 'cmd appops set de.blinkt.openvpn MANAGE_EXTERNAL_STORAGE allow'.
 - Laptop-OpenVPN: OpenVPN GUI Config-Ordner C:\Users\haber\OpenVPN\config enthält jetzt auch proton-*/vpnbook-*-tcp443/gr7.vpnjantit-tcp-*.ovpn; OpenVPN Connect separat installiert (eigene Profil-Verwaltung). WireGuard-Tunnel (dpapi) in C:\Program Files\WireGuard\Data\Configurations - Import nur ueber WG-GUI ('Import tunnel(s) from file', Mehrfachauswahl moeglich).
 - NOTFALL-FLEET (oeffentliche TCP-VPNs, UNTRUSTED): Opal-Gruppe 'Notfall Fleet' (group_id 93959, 13 Configs: de/fr/gb/hu/it/nl/no/pl/se/us, client_id 88533-88545, alle proto tcp, cert-auth ohne Passwort, work_mode legacy). Quelle: telexy.net API /api/v1/vpn?transport=tcp (VPNGate-Daten) - KEINE No-Logs-Garantie, Server churned staendig, NUR Notfall, nicht fuer Banking/Logins. Refresh-Flow: SysPilot VPN-Menue > 'Notfall-Fleet' bzw. KiAction-Funktionen Get-SysPilotPublicVpnServers/Save-SysPilotPublicVpnFleet (Cloudflare.psm1) - laedt Top-N best-per-country, verteilt auf %LOCALAPPDATA%\SysPilot\public-vpn\*.ovpn + Laptop-Config-Ordner + TV per ADB (/sdcard/Download/OpenVPN + MediaStore-Import). Opal-Upload nur per Web-UI: Gruppe oeffnen > 'Select a file to upload' > .zip mit allen Configs (Akzeptanz: .zip/.tar/.gz/.conf/.txt/.ovpn) > Apply; danach Gruppe ggf. per ovpn-client.set_group umbenennen (group_name/group_id/work_mode/auth_type) und Leichen-Gruppen per ovpn-client.remove_group {group_id} loeschen. RPC-Funktionen die es gibt: ovpn-client.get_group_list, ovpn-client.get_config_list {group_id}, ovpn-client.set_group, ovpn-client.set_config, ovpn-client.remove_group. Status 2 beim Tunnel = verbindet/timeoutet (Public-Server oft tot, am 01.12. waren 3/3 getestete bei status 2 ohne ipv4 - beim Ausfall einfach anderen Config aus der Gruppe waehlen). TV-Import-Intents: 'am start -a android.intent.action.VIEW -d content://media/external/file/<id> -t application/x-openvpn-profile -f 0x1 de.blinkt.openvpn' (FLAG_GRANT_READ_URI_PERMISSION noetig, sonst 'no access'), dann 'input tap 1872 48' = 'Profil hinzufuegen'.
+- ZUBEHOER-SHOPPING (TV-Setup-Menue > 'Zubehoer-Shopping' bzw. Show-SysPilotZubehoerMenu, intern Invoke-SysPilotShopResearch): Herbert recherchiert Fernbedienungen (Air-Mouse/Gyro/Tastatur/Bluetooth/auf ladbarer Akku - Wunsch-Ausstattung des Users), USB-Sticks, WLAN-USB-Adapter und GL.iNet-Opal-Zubehoer/Router-Deals. Auswertung MIT Preis-Spanne + KLICKBAREN verifizierten Shop-SUCHlinks (nur Such-URLs - Produkt-Deep-Links sind nicht erratbar und 404-en): idealo.de/preisvergleich/Suche/?q=, hardwareschotte.de/suche/?q=, geizhals.de/?fs=, amazon.de/s?k=, aliexpress.com/wholesale?SearchText=, temu.com/search_result.html?search_key=. 'Eigene Suche' deckt beliebige Artikel ab. USB-Stick-Recherche mit Geraete-Erkennung bleibt Show-SysPilotTvUsbAdvice (ruft denselben Flow auf).
 '@
         @'
 BROWSER "VERWALTET" / EXTENSION-POLICY (Chrome, Edge, Brave, Vivaldi, Chromium):
@@ -12329,6 +12330,74 @@ function Get-SysPilotApkPortalCatalog {
     return @($out)
 }
 
+function Invoke-SysPilotShopResearch {
+    <# Gemeinsamer Herbert-Shopping-Flow: recherchiert per KI
+       kompatibles/guenstiges Zubehoer und bietet verifizierte
+       Shop-Suchlinks (idealo, HardwareSchotte, geizhals, Amazon,
+       AliExpress, Temu) klickbar an. Nur Such-Seiten-URLs -
+       Produkt-Deep-Links sind nicht erratbar (404). #>
+    param(
+        [Parameter(Mandatory)][string]$Title,
+        [Parameter(Mandatory)][string]$Task,
+        [string]$Context = '',
+        [string]$System = 'Du bist ein Shopping-/Hardware-Experte. Antworte knapp, konkret und praktisch auf Deutsch.'
+    )
+    Write-Host "`n  $Title" -ForegroundColor Cyan
+    Write-Host '  Herbert recherchiert Angebote ...' -ForegroundColor DarkCyan
+    $prompt = @"
+$Task
+Antworte KURZ und KONKRET in diesem Format:
+1) Empfehlung: was genau kaufen (Typ, wichtige Specs/Ausstattung)
+2) Worauf achten (Kompatibilitaet, Stolperfallen, No-Name vs. Markenkauf)
+3) 2-4 konkrete Kauf-Optionen MIT Preis-Spanne (EUR/USD) und Shop-Suchlinks - NUR mit diesen verifizierten URL-Formaten (andere schlagen 404):
+   - idealo:     https://www.idealo.de/preisvergleich/Suche/?q=<Suchbegriff>
+   - HardwareSchotte: https://www.hardwareschotte.de/suche/?q=<Suchbegriff>
+   - geizhals:   https://geizhals.de/?fs=<Suchbegriff>
+   - Amazon.de:  https://www.amazon.de/s?k=<Suchbegriff>
+   - AliExpress: https://www.aliexpress.com/wholesale?SearchText=<Suchbegriff>
+   - Temu:       https://www.temu.com/search_result.html?search_key=<Suchbegriff>
+   WICHTIG: NUR Such-Seiten-URLs verwenden (Format oben exakt). KEINE Produkt-Deep-Links erfinden - Offers-IDs/Produkt-Slugs sind nicht erratbar und fuehren zu 404.
+$Context
+Nutze dein Wissen - bei Unsicherheit sage das klar und nenne die wahrscheinlichste Variante.
+"@
+    try {
+        if (-not (Test-SysPilotInternet)) {
+            Write-Host '  Internet nicht erreichbar - warte kurz auf Wiederkehr ...' -ForegroundColor Yellow
+            [void](Wait-SysPilotInternet -MaxSec 25 -Label 'Herbert')
+        }
+    } catch {}
+    $r = Invoke-SysPilotAiChat -Prompt $prompt -System $System -TimeoutSec 180 -Role 'plan'
+    if (-not ($r.Ok -and $r.Text)) {
+        try {
+            if (-not (Test-SysPilotInternet)) {
+                Write-Host '  Internet ist WEG - Herbert konnte deshalb nicht antworten.' -ForegroundColor Red
+                Write-Host '  (Verbindung pruefen - z.B. VPN-Tunnel/Netzwerk.)' -ForegroundColor DarkGray
+                Read-SysPilotChoice 'Weiter' | Out-Null
+                return
+            }
+        } catch {}
+    }
+    if ($r.Ok -and $r.Text) {
+        Write-Host ''
+        Write-Host $r.Text -ForegroundColor White
+        Write-Host ''
+        Write-Host "  (Quelle: $($r.Provider) / $($r.Model))" -ForegroundColor DarkGray
+        $urls = @([regex]::Matches($r.Text, 'https?://[^\s\)\]>"'']+') | ForEach-Object { $_.Value.TrimEnd('.',';',',') } | Select-Object -Unique)
+        $links = @($urls | Where-Object { $_ -match 'idealo|hardwareschotte|amazon|geizhals|aliexpress|temu|mindfactory|alternate|cyberport' })
+        if ($links.Count -gt 0) {
+            $li = @($links | ForEach-Object {
+                $short = if ($_.Length -gt 80) { $_.Substring(0,77) + '...' } else { $_ }
+                @{ Label=$short; Color='Cyan'; Tag=$_ }
+            }) + @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
+            $pick = Show-SysPilotArrowMenu -Items $li -Title 'Shop-Link oeffnen' -Footer 'Klick/Enter = im Browser oeffnen'
+            if ($pick) { Start-Process $pick }
+        }
+    } else {
+        Write-Host "  Herbert nicht erreichbar: $($r.Error)" -ForegroundColor Yellow
+    }
+    Read-SysPilotChoice 'Weiter' | Out-Null
+}
+
 function Show-SysPilotTvUsbAdvice {
     <# Herbert recherchiert kompatibles USB-Zubehoer (Sticks, OTG-Kabel,
        ExFAT-Hubs) fuer das per ADB verbundene TV/Box/Handy. #>
@@ -12347,63 +12416,81 @@ function Show-SysPilotTvUsbAdvice {
     }
     $devTxt = "$mfr $model".Trim()
     if ($kind) { $devTxt += " ($kind)" }
-    Write-Host "`n  Geraet: $devTxt" -ForegroundColor Cyan
-    Write-Host '  Herbert recherchiert kompatible USB-Sticks / OTG-Zubehoer ...' -ForegroundColor DarkCyan
-    $prompt = @"
+    $task = @"
 Recherchiere fuer das Android-Geraet '$devTxt' kompatibles USB-Zubehoer.
 Kontext: Der Nutzer will APKs/Medien auf das Geraet bringen (Sideload per ADB laeuft, aber der interne Speicher ist oft voll - z.B. INSTALL_FAILED_INSUFFICIENT_STORAGE).
-Antworte KURZ und KONKRET in diesem Format:
 1) USB-Stick-Empfehlung: Dateisystem (exFAT/NTFS - was das Geraet lesen kann), Kapazitaet-Sinn (32/64/128GB), spezifische Modelle/Serien die bekanntermassen funktionieren (z.B. SanDisk Extreme, Samsung BAR Plus, Kingston DataTraveler)
 2) OTG-Kabel/HUB falls noetig (USB-C auf USB-A bzw. Micro-USB je nach Geraet)
 3) Wichtige Hinweise: exFAT vs NTFS Formatierung unter Windows, 'USB-Speicher' in den TV-Einstellungen aktivieren falls noetig, LG/Sony-spezifische Einschraenkungen (z.B. nur FAT32 bei aelteren Sony-Modellen)
-4) 2-3 konkrete Kauf-Optionen mit Links zu Preisvergleichs-Seiten - NUR mit diesen verifizierten URL-Formaten (andere schlagen 404):
-   - idealo:    https://www.idealo.de/preisvergleich/Suche/?q=<Suchbegriff>
-   - HardwareSchotte: https://www.hardwareschotte.de/suche/?q=<Suchbegriff>
-   - geizhals:  https://geizhals.de/?fs=<Suchbegriff>
-   - Optional Amazon.de: https://www.amazon.de/s?k=<Suchbegriff>
-   WICHTIG: NUR Such-Seiten-URLs verwenden (Format oben exakt). KEINE Produkt-Deep-Links erfinden - Offers-IDs/Produkt-Slugs sind nicht erratbar und fuehren zu 404.
-Nutze dein Wissen ueber das Geraet - bei Unsicherheit sage das klar und nenne die wahrscheinlichste Variante.
+4) 2-3 konkrete Kauf-Optionen mit Preis-Spanne und Shop-Suchlinks
 "@
-    # Internet-Check vor dem KI-Call (Instabilitaet unter Freifunk/Hotspot)
-    try {
-        if (-not (Test-SysPilotInternet)) {
-            Write-Host '  Internet nicht erreichbar - warte kurz auf Wiederkehr ...' -ForegroundColor Yellow
-            [void](Wait-SysPilotInternet -MaxSec 25 -Label 'Herbert')
-        }
-    } catch {}
-    $r = Invoke-SysPilotAiChat -Prompt $prompt -System 'Du bist ein Hardware-Experte fuer Android-TV/Zubehoer. Antworte knapp, konkret und praktisch auf Deutsch.' -TimeoutSec 180 -Role 'plan'
-    if (-not ($r.Ok -and $r.Text)) {
-        # Fehler einordnen: Internet weg? Oder Provider-Problem?
-        try {
-            if (-not (Test-SysPilotInternet)) {
-                Write-Host '  Internet ist WEG - Herbert konnte deshalb nicht antworten.' -ForegroundColor Red
-                Write-Host '  (Verbindung pruefen - z.B. VPN-Tunnel/Netzwerk.)' -ForegroundColor DarkGray
-                Read-SysPilotChoice 'Weiter' | Out-Null
-                return
+    Invoke-SysPilotShopResearch -Title "Geraet: $devTxt" -Task $task
+}
+
+function Show-SysPilotZubehoerMenu {
+    <# Shopping-Assistent (Herbert): Fernbedienungen, USB-Sticks,
+       WLAN-Adapter, Opal-Zubehoer/Deals - mit verifizierten
+       Shop-Suchlinks (idealo, HardwareSchotte, geizhals, Amazon,
+       AliExpress, Temu). #>
+    while ($true) {
+        Write-Host ''
+        Write-Host '  === ZUBEHOER-SHOPPING (Herbert) ===' -ForegroundColor Cyan
+        Write-Host '  TVs: Sony Bravia 4K VH2 + Fire TV Stick | Router: GL.iNet Opal' -ForegroundColor DarkGray
+        $items = @(
+            @{ Label='Fernbedienung (Air Mouse, Gyro, Tastatur, BT, Akku)' ; Color='Green'; Tag='remote' }
+            @{ Label='USB-Stick fuer TV/Handy (exFAT, 32-128GB)' ; Color='Green'; Tag='usb' }
+            @{ Label='WLAN-USB-Adapter (5GHz/WiFi-6 fuer PC/Laptop)' ; Color='Cyan'; Tag='wlan' }
+            @{ Label='Opal-Zubehoer & Router-Deals (GL.iNet Opal)' ; Color='Yellow'; Tag='opal' }
+            @{ Label='Eigene Suche (Beliebiger Artikel)' ; Color='Magenta'; Tag='custom' }
+            @{ Label='Zurueck'; Color='DarkGray'; Tag='back' }
+        )
+        $sel = Show-SysPilotArrowMenu -Items $items -Title 'Zubehoer-Shopping' -Footer 'Pfeile + Enter, Esc = zurueck'
+        if ($null -eq $sel -or $sel -eq 'back') { return }
+        switch ($sel) {
+            'remote' {
+                $task = @"
+Recherchiere Fernbedienungen fuer Smart-TV/Android-TV (Sony Bravia, Fire TV Stick).
+GEWUENSCHT vom Nutzer: Air-Mouse-Funktion (Mauszeiger per Bewegungssteuerung/Gyro-Sensor), integrierte Tastatur (QWERTZ), Bluetooth (nicht nur IR), aufladbarer Akku (USB-C) statt Batterien, optional Sprachsteuerung/Backlit-Tasten.
+1) Empfehlung: welche Kategorie (z.B. Mini-Keyboard mit Air-Mouse, vollwertige Fernbedienung,universelle BT-Fernbedienung) und warum
+2) Worauf achten: Kompatibilitaet mit Sony Bravia + Fire TV, IR-Lernfunktion, Reichweite, Akku-Laufzeit, No-Name vs. Markenkauf (z.B. Logitech, Rii, Backports, WeChip)
+3) 3-4 konkrete Kauf-Optionen MIT Preis-Spanne (EUR) und Shop-Suchlinks
+"@
+                Invoke-SysPilotShopResearch -Title 'Fernbedienung (Air Mouse/Keyboard/BT/Akku)' -Task $task
             }
-        } catch {}
-    }
-    if ($r.Ok -and $r.Text) {
-        Write-Host ''
-        Write-Host $r.Text -ForegroundColor White
-        Write-Host ''
-        Write-Host "  (Quelle: $($r.Provider) / $($r.Model))" -ForegroundColor DarkGray
-        # Preisvergleichs-Links extrahieren und klickbar anbieten
-        $urls = @([regex]::Matches($r.Text, 'https?://[^\s\)\]>"'']+') | ForEach-Object { $_.Value.TrimEnd('.',';',',') } | Select-Object -Unique)
-        $links = @($urls | Where-Object { $_ -match 'idealo|hardwareschotte|amazon|geizhals|mindfactory|alternate|cyberport' })
-        if ($links.Count -gt 0) {
-            $li = @($links | ForEach-Object {
-                $short = if ($_.Length -gt 80) { $_.Substring(0,77) + '...' } else { $_ }
-                @{ Label=$short; Color='Cyan'; Tag=$_ }
-            }) + @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
-            $pick = Show-SysPilotArrowMenu -Items $li -Title 'Preisvergleich-Link oeffnen' -Footer 'Klick/Enter = im Browser oeffnen'
-            if ($pick) { Start-Process $pick }
+            'usb' { Show-SysPilotTvUsbAdvice }
+            'wlan' {
+                $task = @"
+Recherchiere USB-WLAN-Adapter fuer PC/Laptop (Windows 11).
+GEWUENSCHT: moderne Standards (WiFi 5/6, dual-band 2.4+5GHz), hohe Datenrate, externe Antenne falls moeglich, klein/ unobtraeubar fuer den Laptop, gute Treiber-Verfuegbarkeit unter Windows.
+1) Empfehlung: USB-WLAN-Adapter-Kategorie und warum (z.B. AX1800/AXE3000 vs. older AC-Modelle)
+2) Worauf achten: Treiber unter Windows 11, 5GHz-Netz-Erkennung, Groesse, No-Name-Chips (Realtek/Ralink/MediaTek)
+3) 3-4 konkrete Kauf-Optionen MIT Preis-Spanne (EUR) und Shop-Suchlinks
+"@
+                Invoke-SysPilotShopResearch -Title 'WLAN-USB-Adapter (5GHz/WiFi-6)' -Task $task
+            }
+            'opal' {
+                $task = @"
+Recherchiere Zubehoer und guenstige Angebote fuer den GL.iNet Opal (Reise-Router, WiFi 6, USB-C).
+KONTEXT: Der Nutzer nutzt den Opal als VPN-Router (OpenVPN/WireGuard-Clients, SSH/Telnet moeglich) - Gesucht: kompatibles Zubehoer (USB-C-Kabel/Hub falls Ports belegt, Schutzhuelle, Desk-Mount, externe Antenne falls das Modell es unterstuetzt) UND aktuelle guenstige Deals/Angebote fuer den Opal selbst oder aehnliche GL.iNet-Reise-Router (z.B. Beryl AX, Slate, Mudi, Puli).
+1) Empfehlung: welches Zubehoer ist wirklich nuetzlich, welches nicht
+2) Deals: aktuelle Guenstig-Angebote (Preis + Shop)
+3) 3-4 konkrete Kauf-Optionen MIT Preis-Spanne und Shop-Suchlinks
+"@
+                Invoke-SysPilotShopResearch -Title 'Opal-Zubehoer & Router-Deals' -Task $task
+            }
+            'custom' {
+                $q = Read-SysPilotChoice 'Wonach suchen? (z.B. "USB-C Hub für Opal", "Fernbedienung Fire TV", "NVMe Gehäuse")'
+                if (-not $q) { continue }
+                $task = @"
+Recherchiere Kauf-Optionen fuer: '$q' (Kontext Nutzer-Setup: GL.iNet Opal VPN-Router, Sony Bravia TV, Fire TV Stick, Windows-11-Laptop).
+1) Empfehlung: was genau kaufen und warum
+2) Worauf achten: Kompatibilitaet mit dem Setup, wichtige Specs, No-Name vs. Markenkauf
+3) 3-4 konkrete Kauf-Optionen MIT Preis-Spanne (EUR) und Shop-Suchlinks
+"@
+                Invoke-SysPilotShopResearch -Title "Suche: $q" -Task $task
+            }
         }
-    } else {
-        Write-Host "  Herbert nicht erreichbar: $($r.Error)" -ForegroundColor Yellow
-        Write-Host '  Tipp: Kurze Facts - die meisten Android TVs lesen exFAT; bei Sony/LG aelterer Baujahre oft nur FAT32 -> Stick mit 32GB+ exFAT formatieren.' -ForegroundColor DarkGray
     }
-    Read-SysPilotChoice 'Weiter' | Out-Null
 }
 
 function Show-SysPilotTvSetup {
@@ -12428,6 +12515,7 @@ function Show-SysPilotTvSetup {
             @{ Label='Fire-TV-Sideload: Downloader-Codes erklaert'; Color='Cyan'; Tag='firetv' },
             @{ Label='Smartphone/Tablet (Android + iOS): Sideload-Guide'; Color='Green'; Tag='phone' },
             @{ Label='USB-Stick/Zubehoer fuer TV recherchieren (Herbert)'; Color='Magenta'; Tag='usb' },
+            @{ Label='Zubehoer-Shopping (Herbert): Fernbedienung, WLAN-Adapter, Opal-Deals'; Color='Magenta'; Tag='shop' },
             @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
         )
         $sel = Show-SysPilotArrowMenu -Items $items -Title 'TV-Setup (Android TV / Fire TV / Smartphone)' -Footer 'Enter = Aktion, Esc = zurueck'
@@ -12616,6 +12704,10 @@ function Show-SysPilotTvSetup {
             }
             'usb' {
                 Show-SysPilotTvUsbAdvice -Serial $script:_tvSerial
+                continue
+            }
+            'shop' {
+                Show-SysPilotZubehoerMenu
                 continue
             }
         }
@@ -15897,7 +15989,7 @@ Export-ModuleMember -Function `
     Get-SysPilotAdbExe, Invoke-SysPilotAdbShell, Connect-SysPilotTvAdb, `
     Get-SysPilotTvPackages, Get-SysPilotTvBloatCandidates, Invoke-SysPilotTvDebloat, `
     Restore-SysPilotTvDebloat, Install-SysPilotTvApk, Get-SysPilotTvApps, `
-    Get-SysPilotTvLaunchers, Find-SysPilotApkCandidates, Get-SysPilotApkPortalCatalog, Get-SysPilotTvLocalApks, Find-SysPilotAdbDevices, Get-SysPilotAdbDeviceKind, Invoke-SysPilotTvDownloadWithProgress, Show-SysPilotTvSetup, Show-SysPilotSecLabSetup, Show-SysPilotMobileSideload, `
+    Get-SysPilotTvLaunchers, Find-SysPilotApkCandidates, Get-SysPilotApkPortalCatalog, Get-SysPilotTvLocalApks, Find-SysPilotAdbDevices, Get-SysPilotAdbDeviceKind, Invoke-SysPilotTvDownloadWithProgress, Show-SysPilotTvSetup, Show-SysPilotSecLabSetup, Show-SysPilotMobileSideload, Invoke-SysPilotShopResearch, Show-SysPilotZubehoerMenu, `
     Show-SysPilotAiOnboarding, Show-SysPilotAiRouterInstallMenu, `
     Show-SysPilotAiQuickKeySetup, Save-SysPilotAiKeyBackup, `
     Get-SysPilotAiKeyBackupDir, Get-SysPilotAiOnboardState, `
