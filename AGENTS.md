@@ -1330,3 +1330,38 @@ Wenn GitHub MCP nicht funktioniert, nicht abbrechen: `scripts\github-fallback.ps
   `_sync_installed.ps1` oder einzelne `Copy-Item`; bei Devin-Sessions
   ohne Admin Rechte ueber `Start-Process -Verb RunAs` eskalieren
   (UAC-Prompt) - oder Devin selbst elevated starten.
+
+## VPN / Opal-Router / Freifunk (verbindlich, Stand 0.9.5.5)
+- **BEFUND (real beobachtet, 2026-02)**: Freifunk-Knoten (Gluon) koennen
+  saemtliches VPN-UDP blockieren — OpenVPN UDP 1194 und WireGuard UDP
+  51820 zeigen `rx_bytes=0` bei wachsendem `tx_bytes`. Kein MTU-, kein
+  Auth-Problem: Pakete bekommen schlicht keine Antwort. Cloudflare WARP
+  (WG, UDP 2408) ebenfalls tot. **TCP 443 kommt fast immer durch.**
+- **Loesung**: VPNBook (kostenlos, kein Account) OpenVPN TCP 443, auf
+  dem GL.iNet Opal als Gruppe `VPNBook` importiert; Tunnel `Primary
+  Tunnel` (tunnel_id 10) via `vpn-client.set_tunnel` umgeschaltet.
+  Gruppenzugang via `ovpn-client.set_group {group_id,group_name,
+  username,password}` — die Parameternamen sind exakt so, sonst
+  "parameter missing".
+- **VPNBook-Passwort rotiert ~woechentlich** — niemals raten:
+  `Get-SysPilotVpnBookCredentials` scraped das aktuelle Passwort live
+  von vpnbook.com/freevpn/openvpn; `Update-SysPilotOpalVpnBookAuth
+  -Reconnect` updatet die Opal-Gruppe und verbindet den Tunnel neu.
+- **Watchdog** `Watch-SysPilotOpalVpnFailover` (Cloudflare.psm1):
+  prueft rx_bytes + Exit-IP-Land; bei Block rotiert
+  `Get-SysPilotOpalVpnCandidates` automatisch — TCP-Configs ZUERST
+  (proto-Feld aus ovpn-client.get_config_list, DE-Namen zuerst), dann
+  UDP; nach erschoepfter Rotation einmal Passwort-Refresh, dann Tunnel
+  aus. Zugang DPAPI in `%LOCALAPPDATA%\SysPilot\opal-auth.json`.
+- **Opal-Fakten**: JSON-RPC `http://<opal>/rpc` (challenge → openssl
+  passwd → sha256 → sid; `Invoke-SysPilotOpalRpc` kapselt das).
+  `ovpn-client.get_group_list` liefert username/password IM KLARTEXT.
+  Freifunk-Knoten ist NICHT remote rebootbar (Gluon-Design, kein
+  Client-Admin). `repeater.connect` wechselt den Uplink-SSID.
+- **Diagnose-Schnelltest**: `rx=0` + `tx>0` = UDP blockiert → TCP-
+  Transport waehlen, nicht an MTU/Passwort schrauben. WireGuard-Apps
+  (SquiffNet o.ae.) sind UDP → im Freifunk nutzlos; APK-RE lohnt nur
+  bei TCP/maskiertem Transport.
+- **Herbert**: KiActions `vpn-fix` (Watchdog -Once) und
+  `vpnbook-refresh` (Passwort + Reconnect, Risk=medium); Wissensblock
+  „VPN / OPAL-ROUTER / FREIFUNK" in `Get-SysPilotHerbertKnowledge`.

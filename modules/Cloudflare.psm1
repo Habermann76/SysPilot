@@ -864,6 +864,63 @@ function Get-SysPilotOpalVpnStatus {
     } catch { return @() }
 }
 
+function Get-SysPilotOpalOvpnGroups {
+    <# Alle OpenVPN-Gruppen auf dem Opal (ovpn-client.get_group_list). #>
+    try {
+        $l = Invoke-SysPilotOpalRpc -Namespace 'ovpn-client' -Func 'get_group_list' -Args @{}
+        return @($l.groups)
+    } catch { return @() }
+}
+
+function Get-SysPilotVpnBookCredentials {
+    <# Scraped die aktuellen VPNBook-Zugangsdaten von vpnbook.com.
+       Kostenloser Dienst - das Passwort wechselt alle ~1-2 Wochen,
+       deshalb nicht hardcoden sondern live aus der Seite ziehen.
+       HTML-Muster: <label ...>Password</label> ... <code ...>PW</code> #>
+    $urls = @('https://www.vpnbook.com/freevpn/openvpn',
+              'https://www.vpnbook.com/freevpn')
+    foreach ($u in $urls) {
+        try {
+            $html = (Invoke-WebRequest -Uri $u -UseBasicParsing -TimeoutSec 20).Content
+            if ($html -match '(?s)>Password</label>.*?<code[^>]*>([^<]+)</code>') {
+                $pw = "$($Matches[1])".Trim()
+                if ($pw -and $pw -notmatch '\s') {
+                    return @{ Ok=$true; User='vpnbook'; Password=$pw; Source=$u }
+                }
+            }
+        } catch {}
+    }
+    return @{ Ok=$false; Error='VPNBook-Passwort nicht auf vpnbook.com gefunden' }
+}
+
+function Update-SysPilotOpalVpnBookAuth {
+    <# Aktualisiert Username/Passwort der VPNBook-Gruppe auf dem Opal
+       (scraped live von vpnbook.com - das Passwort rotiert ~woechentlich).
+       -Reconnect: laeuft der Tunnel ueber diese Gruppe, wird er danach
+       neu verbunden, damit die neuen Creds sofort greifen. #>
+    param([switch]$Reconnect)
+    $cred = Get-SysPilotVpnBookCredentials
+    if (-not $cred.Ok) { return @{ Ok=$false; Error=$cred.Error } }
+    $g = @(Get-SysPilotOpalOvpnGroups | Where-Object { "$($_.group_name)" -match 'vpnbook' } | Select-Object -First 1)
+    if (-not $g) { return @{ Ok=$false; Error='Keine VPNBook-Gruppe auf dem Opal (erst .ovpn-Config importieren)' } }
+    [void](Invoke-SysPilotOpalRpc -Namespace 'ovpn-client' -Func 'set_group' -Args @{
+        group_id=[int]$g.group_id; group_name=[string]$g.group_name
+        username=$cred.User; password=$cred.Password })
+    $recon = $false
+    if ($Reconnect) {
+        try {
+            $tun = @((Get-SysPilotOpalVpnStatus) | Where-Object { $_.enabled }) | Select-Object -First 1
+            if ($tun -and [int]$tun.group_id -eq [int]$g.group_id -and $tun.client_id) {
+                [void](Set-SysPilotOpalVpnPeer -Cand @{ Kind='openvpn'; GroupId=[int]$g.group_id
+                    ClientId=[int]$tun.client_id; PeerId=0; Name=[string]$tun.peer_name })
+                $recon = $true
+            }
+        } catch {}
+    }
+    return @{ Ok=$true; Group=[string]$g.group_name; GroupId=[int]$g.group_id
+              User=$cred.User; Reconnect=$recon }
+}
+
 function Get-SysPilotOpalVpnCandidates {
     <# Alle Configs derselben Art/Land-Klasse wie der aktive Tunnel,
        sortiert: aktueller zuerst, dann Rest des Landes. #>
@@ -877,7 +934,8 @@ function Get-SysPilotOpalVpnCandidates {
             foreach ($c in @($list.clients)) {
                 if ((Get-SysPilotOpenVpnExpectedCountry ([string]$c.name)) -eq $expected) {
                     $cands += @{ Kind='openvpn'; GroupId=[int]$Tunnel.group_id
-                                ClientId=[int]$c.client_id; PeerId=0; Name=[string]$c.name }
+                                ClientId=[int]$c.client_id; PeerId=0; Name=[string]$c.name
+                                Proto=[string]$c.proto }
                 }
             }
         } elseif ($Tunnel.type -eq 'wireguard') {
@@ -886,14 +944,45 @@ function Get-SysPilotOpalVpnCandidates {
             foreach ($p in @($list.peers)) {
                 if ((Get-SysPilotOpenVpnExpectedCountry ([string]$p.name)) -eq $expected) {
                     $cands += @{ Kind='wireguard'; GroupId=[int]$Tunnel.group_id
-                                ClientId=0; PeerId=[int]$p.peer_id; Name=[string]$p.name }
+                                ClientId=0; PeerId=[int]$p.peer_id; Name=[string]$p.name
+                                Proto='udp' }
                 }
             }
         }
     } catch {}
-    # aktuellen an den Anfang
+    # Fallback-Stufe: OpenVPN-TCP-Configs aus ALLEN Gruppen. TCP 443
+    # kommt durch restriktive Netze (z.B. Freifunk-Knoten blockiert
+    # saemtliches VPN-UDP - real beobachtet 2026-02). DE-Namen zuerst.
+    $tcpAll = @()
+    try {
+        $have = @{}
+        foreach ($c in $cands) { $have["$($c.Kind)|$($c.GroupId)|$($c.ClientId)|$($c.PeerId)"] = $true }
+        foreach ($g in @(Get-SysPilotOpalOvpnGroups)) {
+            try {
+                $gl = Invoke-SysPilotOpalRpc -Namespace 'ovpn-client' -Func 'get_config_list' `
+                        -Args @{ group_id=[int]$g.group_id }
+                foreach ($c in @($gl.clients)) {
+                    if ([string]$c.proto -ne 'tcp') { continue }
+                    $key = "openvpn|$($g.group_id)|$($c.client_id)|0"
+                    if ($have.ContainsKey($key)) { continue }
+                    $have[$key] = $true
+                    $nm = [string]$c.name
+                    $de = ($nm -match '(^|[^a-z])(de|germany|deutschland)([^a-z]|$)')
+                    $tcpAll += @{ Kind='openvpn'; GroupId=[int]$g.group_id
+                                ClientId=[int]$c.client_id; PeerId=0; Name=$nm
+                                Proto='tcp'; DeRank=$(if($de){0}else{1}) }
+                }
+            } catch {}
+        }
+        $tcpAll = @($tcpAll | Sort-Object DeRank, Name | ForEach-Object {
+            @{ Kind='openvpn'; GroupId=$_.GroupId; ClientId=$_.ClientId; PeerId=0; Name=$_.Name; Proto='tcp' } })
+    } catch {}
+    # Reihenfolge: TCP (kommt durch fast alles) -> UDP (schneller, wenn Netz es lässt)
+    $udpCands = @($cands | Where-Object { $_.Proto -ne 'tcp' })
+    $cands = @(@($cands | Where-Object { $_.Proto -eq 'tcp' }) + $tcpAll + $udpCands)
+    # aktuellen an den Anfang (Sort-Object ist stabil -> TCP-first bleibt)
     $curId = if ($Tunnel.type -eq 'openvpn') { [int]$Tunnel.client_id } else { [int]$Tunnel.peer_id }
-    $cands = @($cands | Sort-Object { if ($_.ClientId -eq $curId -or $_.PeerId -eq $curId) {0} else {1} }, Name)
+    $cands = @($cands | Sort-Object { if ($_.ClientId -eq $curId -or $_.PeerId -eq $curId) {0} else {1} })
     return $cands
 }
 
@@ -921,12 +1010,16 @@ function Watch-SysPilotOpalVpnFailover {
         if (-not $tun) { $res.Detail = 'Kein aktiver Tunnel auf dem Opal.'; return $res }
         $res.Detail = "Tunnel: $($tun.peer_name) ($($tun.type))"
         $cands = @(Get-SysPilotOpalVpnCandidates -Tunnel $tun)
-        if ($cands.Count -lt 2) { $res.Detail += ' - kein alternativer Server im selben Land (Rotation sinnlos).'; $res.Ok=$true; return $res }
+        # <2 Kandidaten = keine Alternativen - Watchdog laeuft trotzdem
+        # weiter (Health-Check), Rotations-Zweig behandelt den
+        # Single-Config-Fall (VPNBook-Passwort-Refresh als einzige
+        # sinnvolle "Alternative").
+        $canRotate = ($cands.Count -ge 2)
         $expected = Get-SysPilotOpenVpnExpectedCountry ([string]$tun.peer_name)
         $idx = 0
         # -Once (Herbert): Grace umgehen - sofort rotieren wenn tot
         $lastSwitch = if ($Once) { (Get-Date).AddSeconds(-9999) } else { Get-Date }
-        $rot = 0; $announced = $false; $okN = 0
+        $rot = 0; $announced = $false; $okN = 0; $pwRetried = $false
         while ($true) {
             if (-not $Once -and [Console]::KeyAvailable) {
                 $k = [Console]::ReadKey($true)
@@ -951,6 +1044,7 @@ function Watch-SysPilotOpalVpnFailover {
             }
             if ($healthy) {
                 $res.Ok = $true; $res.Action = 'healthy'; $okN++
+                $pwRetried = $false  #healthy -> Refresh-Budget zuruecksetzen
                 if (-not $announced) { $res.Detail = "OK: $($tun.peer_name), rx=$rx B" + $(if($expected){", Land $expected"}) ; $announced=$true }
                 if ($okN % 10 -eq 0) { Write-Host "  [OK] Tunnel gesund: $($tun.peer_name) (rx=$rx B)" -ForegroundColor Green }
                 if ($Once) { return $res }
@@ -960,7 +1054,24 @@ function Watch-SysPilotOpalVpnFailover {
                 if ($Once) { $res.Detail = "Verbindet noch (rx=$rx, Grace ${GraceSec}s)"; return $res }
                 continue
             }
-            # tot -> rotieren
+            # tot -> rotieren (oder bei Einzel-Config: Passwort-Refresh)
+            if (-not $canRotate) {
+                if (-not $pwRetried) {
+                    $pwRetried = $true
+                    Write-Host '  [*] Keine Alternativen - versuche VPNBook-Passwort-Refresh ...' -ForegroundColor Cyan
+                    try {
+                        $pw = Update-SysPilotOpalVpnBookAuth -Reconnect
+                        if ($pw.Ok) {
+                            Write-Host "  [OK] VPNBook-Credentials aktualisiert ($($pw.User)) - Tunnel neu verbunden." -ForegroundColor Green
+                            $lastSwitch = Get-Date
+                            continue
+                        }
+                        Write-Host "  [i] Passwort-Refresh nicht moeglich: $($pw.Error)" -ForegroundColor DarkYellow
+                    } catch { Write-Host "  [i] Passwort-Refresh fehlgeschlagen: $($_.Exception.Message)" -ForegroundColor DarkYellow }
+                }
+                if ($Once) { $res.Detail = 'Tunnel tot, keine Alternativen, Passwort-Refresh bereits versucht.'; return $res }
+                continue
+            }
             $idx = ($idx + 1) % $cands.Count
             $next = $cands[$idx]
             $rot++
@@ -968,6 +1079,22 @@ function Watch-SysPilotOpalVpnFailover {
             try { [void](Set-SysPilotOpalVpnPeer -Cand $next) } catch { $res.Detail = "Rotate fehlgeschlagen: $($_.Exception.Message)"; if($Once){return $res} }
             $lastSwitch = Get-Date
             if ($rot -ge $MaxRotations) {
+                # Ein letzter Rettungsversuch: VPNBook-Passwort rotiert
+                # ~woechentlich - live von vpnbook.com scrapen, Gruppe
+                # updaten, Tunnel neu verbinden, Rotation neu starten.
+                if (-not $pwRetried) {
+                    $pwRetried = $true
+                    Write-Host '  [*] Alle Configs durch - versuche VPNBook-Passwort-Refresh ...' -ForegroundColor Cyan
+                    try {
+                        $pw = Update-SysPilotOpalVpnBookAuth -Reconnect
+                        if ($pw.Ok) {
+                            Write-Host "  [OK] VPNBook-Credentials aktualisiert ($($pw.Group), User $($pw.User)) - Rotation geht weiter." -ForegroundColor Green
+                            $rot = 0; $lastSwitch = Get-Date
+                            continue
+                        }
+                        Write-Host "  [i] Passwort-Refresh nicht moeglich: $($pw.Error)" -ForegroundColor DarkYellow
+                    } catch { Write-Host "  [i] Passwort-Refresh fehlgeschlagen: $($_.Exception.Message)" -ForegroundColor DarkYellow }
+                }
                 Write-Host '  [FAIL] Alle Configs durch - Tunnel wird deaktiviert (Netz blockiert vermutlich VPN-Ports).' -ForegroundColor Red
                 try { Invoke-SysPilotOpalRpc -Namespace 'vpn-client' -Func 'set_tunnel' -Args @{ tunnel_id=10; enabled=$false } | Out-Null } catch {}
                 $res.Action='exhausted'; $res.Rotations=$rot; $res.Detail='Alle Kandidaten ohne Traffic - Tunnel aus.'; return $res
@@ -1103,7 +1230,8 @@ function Show-SysPilotOpenVpnMenu {
             if (Get-SysPilotOpenVpnCreds) { $items += @{ Label='Gespeicherte Zugangsdaten loeschen'; Color='DarkYellow'; Tag='cred-del' } }
         }
         $items += @{ Label='Batch-Tuning: Ordner stable machen (.ovpn + WireGuard .conf, Ordner oder Originale ersetzen)'; Color='Yellow'; Tag='batch' }
-        $items += @{ Label='Opal-Watchdog: Router-VPN automatisch reparieren (rotierende Configs)'; Color='Magenta'; Tag='opalwd' }
+        $items += @{ Label='Opal-Watchdog: Router-VPN automatisch reparieren (TCP-Fallback + Config-Rotation)'; Color='Magenta'; Tag='opalwd' }
+        $items += @{ Label='VPNBook-Passwort aktualisieren (Opal, scraped von vpnbook.com - rotiert ~woechentlich)'; Color='Cyan'; Tag='vbpw' }
         $items += @{ Label='Zurueck'; Color='DarkGray'; Tag='back' }
         $sel = Show-SysPilotArrowMenu -Items $items -Title 'OpenVPN' -Footer 'Pfeile + Enter, Esc = zurueck'
         if ($null -eq $sel -or $sel -eq 'back') { return }
@@ -1275,10 +1403,25 @@ function Show-SysPilotOpenVpnMenu {
                     Write-Host '  Zugang gespeichert.' -ForegroundColor Green
                 }
                 Write-Host '  Watchdog laeuft - prueft alle 45s ob der Tunnel Daten zieht.' -ForegroundColor Cyan
-                Write-Host '  Bei Block (z.B. Freifunk filtert VPN-UDP) rotiert er automatisch durch' -ForegroundColor DarkGray
-                Write-Host '  die Configs desselben Landes. Esc = beenden.' -ForegroundColor DarkGray
+                Write-Host '  Bei Block (z.B. Freifunk filtert VPN-UDP) rotiert er automatisch: erst' -ForegroundColor DarkGray
+                Write-Host '  TCP-Configs (Port 443 kommt fast immer durch), dann UDP. Nach erschoepfter' -ForegroundColor DarkGray
+                Write-Host '  Rotation versucht er einmal das VPNBook-Passwort zu erneuern ( scraped' -ForegroundColor DarkGray
+                Write-Host '  live von vpnbook.com). Esc = beenden.' -ForegroundColor DarkGray
                 $r = Watch-SysPilotOpalVpnFailover -IntervalSec 45 -GraceSec 100 -MaxRotations 12
                 Write-Host "  [$((Get-Date).ToString('HH:mm:ss'))] $($r.Action) - $($r.Detail)" -ForegroundColor DarkGray
+                Read-SysPilotChoice 'Weiter' | Out-Null
+            }
+            'vbpw' {
+                if (-not (Get-SysPilotOpalAuth)) {
+                    Write-Host '  Kein Opal-Zugang konfiguriert - erst Opal-Watchdog einrichten.' -ForegroundColor Yellow
+                    Read-SysPilotChoice 'Weiter' | Out-Null; continue
+                }
+                Write-Host '  Lade aktuelles VPNBook-Passwort von vpnbook.com ...' -ForegroundColor Cyan
+                $r = Update-SysPilotOpalVpnBookAuth -Reconnect
+                if ($r.Ok) {
+                    Write-Host "  [OK] $($r.Group) aktualisiert (User $($r.User))" -ForegroundColor Green
+                    if ($r.Reconnect) { Write-Host '  Tunnel wird neu verbunden - neue Creds greifen.' -ForegroundColor DarkGray }
+                } else { Write-Host "  [FAIL] $($r.Error)" -ForegroundColor Red }
                 Read-SysPilotChoice 'Weiter' | Out-Null
             }
         }
@@ -1495,5 +1638,7 @@ Export-ModuleMember -Function `
     New-SysPilotWireGuardStableConfig, Convert-SysPilotVpnProfilesStable, `
     Get-SysPilotOpalAuthFile, Save-SysPilotOpalAuth, Get-SysPilotOpalAuth, `
     Invoke-SysPilotOpalRpc, Get-SysPilotOpalVpnStatus, Get-SysPilotOpalVpnCandidates, `
+    Get-SysPilotOpalOvpnGroups, Get-SysPilotVpnBookCredentials, `
+    Update-SysPilotOpalVpnBookAuth, `
     Set-SysPilotOpalVpnPeer, Watch-SysPilotOpalVpnFailover, `
     Show-SysPilotVpnDealsInfo, Show-SysPilotOpenVpnMenu

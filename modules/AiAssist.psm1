@@ -2869,11 +2869,18 @@ function Get-SysPilotKiActions {
                if (-not $parts.Count) { 'Keine aktiven VPN-Verbindungen.' } else { $parts -join ' ' }
            } }
         @{ Id='vpn-fix'; Label='Opal-VPN reparieren (Tunnel-Check + Config-Rotation)'; Risk='low'; NeedsAdmin=$false
-           Desc='Prueft den Router-VPN-Tunnel (GL.iNet Opal): zieht er Daten (rx_bytes) und stimmt die Exit-IP mit dem erwarteten Land ueberein? Bei Block (z.B. Freifunk-Knoten filtert VPN-UDP) rotiert er automatisch durch die Configs desselben Landes. Zugang wird einmalig DPAPI-gespeichert.'
+           Desc='Prueft den Router-VPN-Tunnel (GL.iNet Opal): zieht er Daten (rx_bytes) und stimmt die Exit-IP mit dem erwarteten Land ueberein? Bei Block (z.B. Freifunk-Knoten filtert VPN-UDP) rotiert er automatisch - TCP-Configs (Port 443) zuerst, dann UDP - und versucht einmal das VPNBook-Passwort zu erneuern (rotiert ~woechentlich, wird live von vpnbook.com gescraped). Zugang wird einmalig DPAPI-gespeichert.'
            Run={
                if (-not (Get-SysPilotOpalAuth)) { return 'Opal-Zugang fehlt - einmalig im VPN-Menue > OpenVPN-Tunnel > Opal-Watchdog einrichten (Passwort wird DPAPI-verschluesselt gespeichert).' }
                $r = Watch-SysPilotOpalVpnFailover -IntervalSec 45 -GraceSec 100 -MaxRotations 3 -Once
                "$($r.Action) - $($r.Detail)"
+           } }
+        @{ Id='vpnbook-refresh'; Label='VPNBook-Passwort erneuern (Opal-Gruppe updaten + neu verbinden)'; Risk='medium'; NeedsAdmin=$false
+           Desc='VPNBook ist der TCP-443-Fallback fuer Netze die VPN-UDP blockieren (z.B. Freifunk). Sein Passwort wechselt ~woechentlich - bei "authentication failed" oder totem Tunnel: SysPilot scraped das aktuelle Passwort von vpnbook.com und aktualisiert die Gruppe auf dem Opal, dann wird der Tunnel neu verbunden. Nur sinnvoll wenn eine VPNBook-Gruppe auf dem Opal existiert.'
+           Run={
+               if (-not (Get-SysPilotOpalAuth)) { return 'Opal-Zugang fehlt - einmalig im VPN-Menue > OpenVPN-Tunnel > Opal-Watchdog einrichten.' }
+               $r = Update-SysPilotOpalVpnBookAuth -Reconnect
+               if ($r.Ok) { "OK: $($r.Group) aktualisiert (User $($r.User))" + $(if($r.Reconnect){', Tunnel neu verbunden'}else{''}) } else { "Fehlgeschlagen: $($r.Error)" }
            } }
         @{ Id='vpn-menu'; Label='VPN-Provider-Menue (WARP, Windscribe, OpenVPN, Deals)'; Risk='low'; NeedsAdmin=$false
            Desc='Oeffnet das VPN-Menue: oeffentliche IP pruefen, WARP 1.1.1.1, Windscribe Free (UK/US), OpenVPN-Tunnel mit .ovpn-Profilen, guenstige VPN-Deals (StackSocial).'
@@ -3172,6 +3179,17 @@ API-KEYS / PROVIDER-SETUP (PROAKTIV - Herbert schlaegt das von selbst vor):
 - Bei neuen/Trend-Providern (z.B. in YouTube-Videos oder News erwaehnt): erst pruefen ob ein OpenAI-kompatibler /v1-Endpoint existiert, dann ueber QuickKeySetup 'Eigener Endpoint' eintragen. Nie Keys erfinden - nur echte, gepruefte Endpunkte.
 - VIDEO-TIPPS (immer Platzen frei lassen!): Zu drei Themen gibt es kuratierte YouTube-Vorschlaege via 'ki-video-tips' bzw. KI-News & Intel-Menue > [V]: (1) 'keys' = Anleitungen wie man KOSTENLOSE API-Keys fuer Provider bekommt (Groq, Gemini, OpenRouter u.a.), (2) 'local' = wie man KI-Modelle lokal laufen laesst (Ollama, GGUF, llama.cpp), (3) 'news' = KI-News-Videos. HALTE IMMER EINEN VORSCHLAGS-PLATZ FREI: wenn der User nach API-Keys, Providers, lokalen Modellen oder KI-News fragt (oder wenn ein Key-Setup ansteht), schlage passendes Video-Tutorial als naechsten Schritt vor - als <<<VORSCHLAG ki-video-tips>>>-Aktion. Videos sind 24h gecacht, Aufruf ist schnell. Nach einem Video kann der Key direkt hier in SysPilot eingetragen werden.
 - Hilfs-Aktionen: 'ki-setup' (kompletter Assistent), 'ki-keys-import' (Key-Dateien suchen+importieren), 'ki-key-setup' (direkte Key-Eingabe), 'ki-video-tips' (YouTube-Tutorial-Vorschlaege).
+'@
+        @'
+VPN / OPAL-ROUTER / FREIFUNK (wichtig wenn VPN-Probleme kommen):
+- Setup des Users: GL.iNet Opal (192.168.8.1) als VPN-Router im Haus; Uplink = Freifunk-Knoten (freifunk-myk.de offiziell, owe.freifunk-myk.de inoffizieller Repeater dazwischen). LAPTOP hat oft eigenen WLAN (Hotspot) - dann ist der Opal nur fuer andere Geraete zustaendig.
+- KRITISCHER BEFUND (real beobachtet): Freifunk-Knoten koennen saemtliches VPN-UDP blockieren (OpenVPN UDP 1194 UND WireGuard UDP 51820 - rx_bytes bleibt 0, tx waechst). Das ist KEIN MTU-Problem und KEIN Auth-Problem - Pakete bekommen schlicht keine Antwort. Cloudflare WARP (WG, UDP 2408) ist genauso tot. TCP 443 dagegen kommt fast immer durch.
+- LOESUNG: VPNBook (kostenlos, kein Account) OpenVPN TCP 443 - auf dem Opal als Gruppe 'VPNBook' importiert, Tunnel 'Primary Tunnel' (tunnel_id 10) darauf geschaltet. Funktioniert im Freifunk.
+- VPNBook-Passwort ROERIERT ~woechentlich! Wenn Tunnel ploetzlich tot trotz TCP: KiAction 'vpnbook-refresh' (scraped aktuelles Passwort von vpnbook.com, updatet Opal-Gruppe, verbindet neu) oder VPN-Menue > 'VPNBook-Passwort aktualisieren'. Nie alte Passwoerter raten.
+- Opal-Watchdog (KiAction 'vpn-fix' oder VPN-Menue > Opal-Watchdog): prueft alle 45s rx_bytes + Exit-IP-Land; bei Block rotiert er automatisch - TCP-Configs ZUERST (Port 443), dann UDP; nach erschoepfter Rotation automatisch VPNBook-Passwort-Refresh. Esc beendet.
+- Opal-Fakten: RPC unter http://<opal>/rpc (challenge->openssl passwd->sha256 Login, SysPilot macht das DPAPI-gespeichert); Access über WLAN des Opal selbst (SSID GL-SFT1200-e4d). Freifunk-Knoten kann man NICHT remote rebooten (Gluon-Design, kein Client-Admin). repeater.connect-RPC wechselt Uplink-SSID.
+- UDP-Diagnose-Schnelltest: wenn rx_bytes=0 bei wachsenden tx_bytes -> UDP blockiert, NICHT am Passwort/MTU schrauben. Loesung = TCP-Transport (OpenVPN tcp-client, oder Provider mit VLESS/Trojan auf 443).
+- Streaming-Eignung VPNBook: kostenlos+shared -> okay fuer Mediatheken/Joyn, grenzwertig fuer 4K. WireGuard-Apps (SquiffNet etc.) sind UDP -> im Freifunk nutzlos; APK-RE loehnt sich nur wenn App TCP/maskierten Transport nutzt.
 '@
         @'
 BROWSER "VERWALTET" / EXTENSION-POLICY (Chrome, Edge, Brave, Vivaldi, Chromium):
