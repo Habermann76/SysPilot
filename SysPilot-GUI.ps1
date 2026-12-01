@@ -2417,6 +2417,26 @@ function Show-SysPilotToolboxWindow {
     $panel.Children.Add($hint) | Out-Null
 
     $tools = Get-SysPilotToolbox
+    # Button-Style mit Hover-Markierung wie in der Haupt-GUI
+    $btnStyle = New-Object System.Windows.Style ([System.Windows.Controls.Button])
+    $baseSetters = @(
+        @([System.Windows.Controls.Control]::BackgroundProperty, (& $bc '#FF2D2D44')),
+        @([System.Windows.Controls.Control]::ForegroundProperty, (& $bc '#FFE0E0E0')),
+        @([System.Windows.Controls.Control]::BorderBrushProperty, (& $bc '#FF4A4A6A')),
+        @([System.Windows.Controls.Control]::BorderThicknessProperty, ([System.Windows.Thickness]::new(1))),
+        @([System.Windows.Controls.Control]::PaddingProperty, ([System.Windows.Thickness]::new(10,6,10,6))),
+        @([System.Windows.Controls.Control]::FontSizeProperty, [double]13),
+        @([System.Windows.Controls.Button]::CursorProperty, [System.Windows.Input.Cursors]::Hand)
+    )
+    foreach ($sp in $baseSetters) {
+        [void]$btnStyle.Setters.Add((New-Object System.Windows.Setter($sp[0], $sp[1])))
+    }
+    $hoverTrigger = New-Object System.Windows.Trigger
+    $hoverTrigger.Property = [System.Windows.Controls.Button]::IsMouseOverProperty
+    $hoverTrigger.Value = $true
+    [void]$hoverTrigger.Setters.Add((New-Object System.Windows.Setter([System.Windows.Controls.Control]::BackgroundProperty, (& $bc '#FF3D3D5C'))))
+    [void]$hoverTrigger.Setters.Add((New-Object System.Windows.Setter([System.Windows.Controls.Control]::BorderBrushProperty, (& $bc '#FF4FC3F7'))))
+    [void]$btnStyle.Triggers.Add($hoverTrigger)
     foreach ($cat in ($tools | Group-Object Category)) {
         $catHead = New-Object System.Windows.Controls.TextBlock
         $catHead.Text = $cat.Name
@@ -2431,11 +2451,8 @@ function Show-SysPilotToolboxWindow {
             $btn.Content = $t.Name + $(if ($t.NeedsAdmin) { ' [Admin]' } else { '' })
             $btn.ToolTip = $t.Desc
             $btn.Tag = $t.Key
-            $btn.Margin = '3'; $btn.Padding = '10,6'
-            $btn.Background = & $bc '#FF2D2D44'
-            $btn.Foreground = & $bc '#FFE0E0E0'
-            $btn.BorderBrush = & $bc '#FF4A4A6A'
-            $btn.Cursor = 'Hand'
+            $btn.Margin = '3'
+            $btn.Style = $btnStyle
             $needsAdmin = [bool]$t.NeedsAdmin
             $btn.Add_Click({
                 param($s, $e)
