@@ -542,6 +542,42 @@ function Get-SysPilotOpenVpnTunnelState {
     try { return (Get-Content $f -Raw | ConvertFrom-Json) } catch { return $null }
 }
 
+function Get-SysPilotOpenVpnExpectedCountry {
+    <# Leitet aus dem Profilnamen (z.B. 'Grossbritannien-10', 'USA-8',
+       'Schweiz-2') den erwarteten ISO-Laendercode ab. Gibt $null
+       zurueck wenn kein Land erkannt wird. #>
+    param([string]$ProfileName)
+    if (-not $ProfileName) { return $null }
+    $n = $ProfileName.ToLower()
+    # Laendername -> ISO-Code (laengere Namen zuerst fuer korrekte Treffer)
+    $map = [ordered]@{
+        'grossbritannien'='GB'; 'vereinigte staaten'='US'; 'vereinigte-staaten'='US'
+        'suedafrika'='ZA'; 'neuseeland'='NZ'; 'saudi-arabien'='SA'; 'vereinigte arabische emirate'='AE'
+        'niederlande'='NL'; 'oesterreich'='AT'; 'schweiz'='CH'; 'schweden'='SE'
+        'norwegen'='NO'; 'daenemark'='DK'; 'finnland'='FI'; 'irland'='IE'
+        'portugal'='PT'; 'ungarn'='HU'; 'rumaenien'='RO'; 'bulgarien'='BG'
+        'serbien'='RS'; 'ukraine'='UA'; 'russland'='RU'; 'tuerkei'='TR'
+        'israel'='IL'; 'aegypten'='EG'; 'nigeria'='NG'; 'kenia'='KE'
+        'marokko'='MA'; 'albanien'='AL'; 'moldau'='MD'; 'letland'='LV'
+        'litauen'='LT'; 'estland'='EE'; 'georgien'='GE'; 'armenien'='AM'
+        'aserbaidschan'='AZ'; 'kasachstan'='KZ'; 'usbekistan'='UZ'
+        'suedkorea'='KR'; 'hongkong'='HK'; 'singapur'='SG'; 'malaysien'='MY'
+        'philippinen'='PH'; 'indonesien'='ID'; 'thailand'='TH'; 'vietnames'='VN'
+        'sri lanka'='LK'; 'pakistan'='PK'; 'bangladesch'='BD'
+        'argentinien'='AR'; 'kolumbien'='CO'; 'venezuelanisch'='VE'; 'venezuala'='VE'
+        'griechenland'='GR'; 'italien'='IT'; 'spanien'='ES'
+        'polen'='PL'; 'tschechien'='CZ'; 'slowakei'='SK'; 'kroatien'='HR'
+        'slowenien'='SI'; 'bosnien'='BA'; 'mazedonien'='MK'; 'weissrussland'='BY'
+        'brasilien'='BR'; 'chile'='CL'; 'mexiko'='MX'; 'kanada'='CA'
+        'australien'='AU'; 'japan'='JP'; 'china'='CN'; 'indien'='IN'; 'laos'='LA'
+        'belgien'='BE'; 'frankreich'='FR'; 'deutschland'='DE'; 'uk'='GB'; 'usa'='US'
+    }
+    foreach ($k in $map.Keys) {
+        if ($n -match [regex]::Escape($k)) { return $map[$k] }
+    }
+    return $null
+}
+
 # --- OpenVPN-Zugangsdaten (DPAPI, nur dieses Benutzerkonto) ---
 function Get-SysPilotOpenVpnCredsFile {
     return (Join-Path $env:LOCALAPPDATA 'SysPilot\openvpn-creds.json')
@@ -1238,7 +1274,8 @@ Export-ModuleMember -Function `
     Get-SysPilotPublicIpInfo, Get-SysPilotWindscribeStatus, Install-SysPilotWindscribe, `
     Show-SysPilotCheapVpnInfo, Show-SysPilotVpnMenu, `
     Get-SysPilotOpenVpnExe, Get-SysPilotOpenVpnProfiles, Install-SysPilotOpenVpn, `
-    Get-SysPilotOpenVpnTunnelState, Start-SysPilotOpenVpnTunnel, Stop-SysPilotOpenVpnTunnel, `
+    Get-SysPilotOpenVpnTunnelState, Get-SysPilotOpenVpnExpectedCountry, `
+    Start-SysPilotOpenVpnTunnel, Stop-SysPilotOpenVpnTunnel, `
     Save-SysPilotOpenVpnCreds, Get-SysPilotOpenVpnCreds, Remove-SysPilotOpenVpnCreds, `
     Resolve-SysPilotOpenVpnProfile, New-SysPilotOpenVpnStableProfile, `
     New-SysPilotWireGuardStableConfig, Convert-SysPilotVpnProfilesStable, `

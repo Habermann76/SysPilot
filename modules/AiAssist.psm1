@@ -2793,6 +2793,10 @@ function Get-SysPilotKiActions {
            Desc='Zeigt oeffentliche IP + Land/ISP und Status von WARP, Windscribe und dem OpenVPN-Tunnel.'
            Run={
                $lines = @()
+               # Internet-Grundlage zuerst - ohne sie ist alles andere Moot
+               if (Get-Command Test-SysPilotInternet -ErrorAction SilentlyContinue) {
+                   $lines += "Internet: $(if(Test-SysPilotInternet){'OK'}else{'OFFLINE - VPN-Checks nicht aussagekraeftig'})"
+               }
                $ip = Get-SysPilotPublicIpInfo
                if ($ip -and $ip.status -eq 'success') { $lines += "Oeffentliche IP: $($ip.query) - $($ip.city), $($ip.country) ($($ip.countryCode)) | ISP: $($ip.isp)" }
                else { $lines += 'IP-Info nicht abrufbar.' }
@@ -2804,6 +2808,19 @@ function Get-SysPilotKiActions {
                $tRun = $false
                if ($t -and $t.Pid) { $tRun = [bool](Get-Process -Id ([int]$t.Pid) -ErrorAction SilentlyContinue) }
                $lines += "OpenVPN-Tunnel: $(if($tRun){"LAEUFT ($($t.Name))"}else{'getrennt'})"
+               # Diagnose: Tunnel-Prozess laeuft, aber Exit-IP liegt im
+               # falschen Land = Traffic geht NICHT durch den Tunnel
+               # (Auth-Fehler, Provider down, oder Netz blockiert VPN-UDP).
+               if ($tRun -and $ip -and $ip.status -eq 'success') {
+                   $expect = Get-SysPilotOpenVpnExpectedCountry -ProfileName $t.Name
+                   if ($expect -and $ip.countryCode -and $ip.countryCode -ne $expect) {
+                       $lines += "ACHTUNG: Tunnel '$($t.Name)' laeuft, aber Exit-IP ist $($ip.countryCode) (erwartet: $expect)."
+                       $lines += '  -> Traffic umgeht den Tunnel: Auth-Fehler, Provider-Server down oder Netz blockiert VPN-Ports.'
+                       $lines += '  -> Log: VPN-Provider > OpenVPN-Tunnel > Log; oder anderes Profil/server probieren.'
+                   } elseif ($expect -and $ip.countryCode -eq $expect) {
+                       $lines += "Tunnel aktiv: Exit-IP im erwarteten Land ($($ip.countryCode))."
+                   }
+               }
                $lines -join "`n"
            } }
         @{ Id='vpn-connect'; Label='VPN verbinden (OpenVPN, gespeicherte Zugangsdaten)'; Risk='medium'; NeedsAdmin=$false
@@ -2818,7 +2835,28 @@ function Get-SysPilotKiActions {
                    if (-not (Test-SysPilotInternet)) { return 'Keine Internetverbindung - OpenVPN-Connect nicht sinnvoll. WLAN/Netz pruefen.' }
                }
                $r = Start-SysPilotOpenVpnTunnel -ProfilePath $prof.Path -User $creds.User -Pass $creds.Pass -Name $prof.Name
-               if ($r.Ok) { "OpenVPN-Tunnel startet: $($r.Name) - Initialisierung ~10-30s, danach vpn-status fuer die neue IP." } else { "OpenVPN-Fehler: $($r.Error)" }
+               if ($r.Ok) {
+                   Start-Sleep -Seconds 18
+                   # Post-Check: zieht der Tunnel wirklich Traffic?
+                   # Exit-IP-Land mit erwarteten Profil-Land vergleichen.
+                   $t2 = Get-SysPilotOpenVpnTunnelState
+                   $alive = $t2 -and $t2.Pid -and (Get-Process -Id ([int]$t2.Pid) -ErrorAction SilentlyContinue)
+                   if (-not $alive) { return "OpenVPN-Start ohne Fehler, aber Prozess beendet sich - Connect fehlgeschlagen. Log: VPN-Provider > OpenVPN-Tunnel > Log" }
+                   $msg = "OpenVPN-Tunnel gestartet: $($r.Name)"
+                   try {
+                       $ip = Get-SysPilotPublicIpInfo
+                       if ($ip -and $ip.status -eq 'success') {
+                           $exp = Get-SysPilotOpenVpnExpectedCountry -ProfileName $prof.Name
+                           if ($exp -and $ip.countryCode -and $ip.countryCode -ne $exp) {
+                               $msg += " - ACHTUNG: Exit-IP ist $($ip.countryCode) ($($ip.country)), erwartet $exp - Traffic umgeht den Tunnel (Auth/Provider/netzseitige VPN-Blockade?)"
+                           } else {
+                               $msg += " - Exit-IP: $($ip.query) ($($ip.countryCode))"
+                           }
+                       }
+                   } catch {}
+                   return $msg
+               }
+               return "OpenVPN-Fehler: $($r.Error)"
            } }
         @{ Id='vpn-disconnect'; Label='VPN trennen (OpenVPN + WARP)'; Risk='low'; NeedsAdmin=$false
            Desc='Trennt den OpenVPN-Tunnel und WARP (falls verbunden).'
