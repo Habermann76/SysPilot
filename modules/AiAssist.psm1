@@ -3248,7 +3248,7 @@ function Invoke-SysPilotAiChat {
         [string]$System = 'Du bist Pilot Herbert, der Bord-Assistent von SysPilot (Flug 667), einem Windows-Wartungs-Tool. Antworte knapp und konkret auf Deutsch, wenn nicht anders gewuenscht.',
         [string]$ProviderName = '',
         [string]$Model = '',
-        [int]$TimeoutSec = 90,
+        [int]$TimeoutSec = 150,
         [object[]]$History = @(),
         [object[]]$McpToolDefs = @(),
         [object[]]$Images = @(),
@@ -3447,8 +3447,8 @@ function Invoke-SysPilotAiChat {
             $lk = $p.BaseUrl.ToLower().TrimEnd('/')
             if ($latMap.ContainsKey($lk) -and ((Get-Date) - [datetime]$latMap[$lk].At).TotalDays -lt 14) {
                 $lm = [double]$latMap[$lk].Ms
-                if ($lm -gt 30000) { $effTimeout = [Math]::Min($TimeoutSec, 180) }
-                elseif ($lm -gt 15000) { $effTimeout = [Math]::Min($TimeoutSec, 210) }
+                if ($lm -gt 30000) { $effTimeout = [Math]::Min($TimeoutSec, 300) }
+                elseif ($lm -gt 15000) { $effTimeout = [Math]::Min($TimeoutSec, 330) }
             }
         } catch {}
         # Plan-Rolle: PlanModel nur bei "seinem" Provider nutzen -
@@ -4078,7 +4078,7 @@ function Show-SysPilotAiChat {
         try { $knowTxt = Get-SysPilotHerbertKnowledge } catch {}
         $sysFull = 'Du bist Pilot Herbert, der Bord-Assistent von SysPilot (Flug 667), einem Windows-Wartungs-Tool. Antworte knapp und konkret auf Deutsch, wenn nicht anders gewuenscht.'
         if ($knowTxt) { $sysFull += "`n`nHERBERT-WISSEN:`n$knowTxt" }
-        $r = Invoke-SysPilotAiChat -Prompt $q -History $history -System $sysFull -TimeoutSec 240 -OnTry $onTry -OnStatus $onStatus
+        $r = Invoke-SysPilotAiChat -Prompt $q -History $history -System $sysFull -TimeoutSec 300 -OnTry $onTry -OnStatus $onStatus
         if (-not $r.Ok) {
             Write-Host "  [!] $($r.Error)" -ForegroundColor Red
             Write-Host '  Tipp: SysPilot -> KI-Assistenz -> Provider einrichten' -ForegroundColor DarkYellow
@@ -6537,7 +6537,7 @@ function Show-SysPilotAiVoiceChat {
         Write-Host "  Du: $q" -ForegroundColor Cyan
         if ($q -match '^/(quit|exit)') { return }
         if ($q -match '^/clear') { $history = @(); Write-Host '  Verlauf geloescht.' -ForegroundColor DarkGray; continue }
-        $r = Invoke-SysPilotAiChat -Prompt $q -History $history -TimeoutSec 240
+        $r = Invoke-SysPilotAiChat -Prompt $q -History $history -TimeoutSec 300
         if (-not $r.Ok) { Write-Host "  [!] $($r.Error)" -ForegroundColor Red; continue }
         $history += @{ role='user'; content=$q }
         $history += @{ role='assistant'; content=$r.Text }
@@ -9435,7 +9435,7 @@ function Show-SysPilotHerbertAssistant {
                         }
                     } catch {}
                 }
-                Invoke-SysPilotAiChat -Prompt $prompt -System $sysPrompt -History $hist -McpToolDefs $defs -Images $chatImgs -ProviderName $provName -Model $modelSel -TimeoutSec 240 -OnTry $onTry -OnStatus $onStatus
+                Invoke-SysPilotAiChat -Prompt $prompt -System $sysPrompt -History $hist -McpToolDefs $defs -Images $chatImgs -ProviderName $provName -Model $modelSel -TimeoutSec 300 -OnTry $onTry -OnStatus $onStatus
             })
             $st.async=$st.ps.BeginInvoke()
             $poll.Start()
