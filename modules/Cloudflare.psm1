@@ -441,6 +441,7 @@ function Show-SysPilotVpnMenu {
             @{ Label=$(if($ws.Installed){'Windscribe-App oeffnen (Free: UK/US/10 Laender wahlbar)'}else{'Windscribe Free installieren (UK/US-IP, 10 GB/Monat)'}); Color='Cyan'; Tag='ws' }
             @{ Label='OpenVPN-Tunnel (.ovpn-Profile: FastestVPN, NordVPN, Surfshark, ...)'; Color='Green'; Tag='ovpn' }
             @{ Label='Notfall-Fleet (oeffentliche TCP-VPNs: Opal + Laptop + TV)'; Color='Yellow'; Tag='fleet' }
+            @{ Label='Speedtest durch Opal-Tunnel (Ookla, Interface-Metrik-Trick)'; Color='Cyan'; Tag='speedtest' }
             @{ Label='VPN-Deals (StackSocial: Lifetime-Guenstig)'; Color='Yellow'; Tag='deals' }
             @{ Label='Guenstige VPN-Alternativen (Mullvad, Proton, ...)' ; Color='Yellow'; Tag='cheap' }
             @{ Label='Zurueck'; Color='DarkGray'; Tag='back' }
@@ -479,6 +480,20 @@ function Show-SysPilotVpnMenu {
             'cheap' { Show-SysPilotCheapVpnInfo }
             'ovpn'  { Show-SysPilotOpenVpnMenu }
             'fleet' { Show-SysPilotPublicVpnFleetMenu }
+            'speedtest' {
+                Write-Host '  Speedtest laeuft - Interface-Metrik wird kurz umgeleitet ...' -ForegroundColor DarkCyan
+                $st = Invoke-SysPilotOpalSpeedtest
+                Write-Host ''
+                if ($st.Ok) {
+                    Write-Host '  === SPEEDTEST DURCH OPAL-TUNNEL ===' -ForegroundColor Cyan
+                    if ($st.Server) { Write-Host "  Server: $($st.Server)" -ForegroundColor White }
+                    Write-Host ("  Ping: {0} ms | Down: {1} Mbps | Up: {2} Mbps | Loss: {3}%" -f $st.PingMs,$st.DownMbps,$st.UpMbps,$st.Loss) -ForegroundColor Green
+                    if ($st.Detail) { Write-Host "  ($($st.Detail))" -ForegroundColor DarkGray }
+                } else {
+                    Write-Host "  Speedtest fehlgeschlagen: $($st.Detail)" -ForegroundColor Red
+                }
+                Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            }
             'deals' { Show-SysPilotVpnDealsInfo }
         }
     }
@@ -1412,6 +1427,87 @@ function Show-SysPilotPublicVpnFleetMenu {
     }
 }
 
+function Get-SysPilotSpeedtestCli {
+    <# Ookla speedtest.exe finden (winget-Links, Program Files, scoop). #>
+    $c = Get-Command speedtest.exe -ErrorAction SilentlyContinue
+    if ($c) { return $c.Source }
+    foreach ($p in "$env:LOCALAPPDATA\Microsoft\WinGet\Links\speedtest.exe",
+                    'C:\Program Files\speedtest\speedtest.exe',
+                    "$env:USERPROFILE\scoop\shims\speedtest.exe") {
+        if (Test-Path $p) { return $p }
+    }
+    return $null
+}
+
+function Install-SysPilotSpeedtest {
+    <# Ookla Speedtest CLI per winget installieren. #>
+    $wg = Get-Command winget.exe -ErrorAction SilentlyContinue
+    if (-not $wg) { return @{ Ok=$false; Exe=''; Error='winget nicht gefunden' } }
+    & $wg.Source install --id Ookla.Speedtest.CLI --accept-package-agreements --accept-source-agreements -h --silent 2>&1 | Out-Null
+    $exe = Get-SysPilotSpeedtestCli
+    return @{ Ok=[bool]$exe; Exe=$exe; Error=$(if (-not $exe) { 'Installation fehlgeschlagen' } else { '' }) }
+}
+
+function Invoke-SysPilotOpalSpeedtest {
+    <# Speedtest durch den Opal-Tunnel: misst den kompletten Pfad
+       LAN -> Opal -> VPN-Tunnel -> Internet statt nur der direkten
+       WLAN-Route. Dazu wird temporär die Interface-Metrik des
+       Opal-Zugangs (Route zu <Opal-IP>) auf 10 gesetzt und die
+       übrigen Default-Route-Interfaces auf 50 — IMMER in finally
+       zurückgesetzt. Braucht Admin-Rechte. #>
+    param([string]$Router = '')
+    $res = @{ Ok=$false; PingMs=$null; DownMbps=$null; UpMbps=$null; Loss=$null; Server=''; Detail='' }
+    $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    if (-not $isAdmin) { $res.Detail = 'Admin-Rechte noetig (Interface-Metrik)'; return $res }
+    if (-not $Router) {
+        $auth = Get-SysPilotOpalAuth
+        $Router = if ($auth -and $auth.Host) { $auth.Host } else { '192.168.8.1' }
+    }
+    $routes = @(Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue |
+               Where-Object { $_.NextHop -and $_.State -eq 'Alive' })
+    if (-not $routes.Count) { $res.Detail = 'Keine Default-Routen gefunden'; return $res }
+    $opalRoute = @($routes | Where-Object { $_.NextHop -eq $Router } | Select-Object -First 1)
+    if (-not $opalRoute.Count) { $res.Detail = "Keine Route zum Opal ($Router) - Opal-Uplink aktiv?"; return $res }
+    $opalIdx = [int]$opalRoute[0].InterfaceIndex
+    $others = @($routes | Where-Object { $_.InterfaceIndex -ne $opalIdx } | Select-Object -ExpandProperty InterfaceIndex -Unique)
+    $saved = @{}
+    try {
+        foreach ($i in (@($opalIdx) + $others)) {
+            $m = Get-NetIPInterface -InterfaceIndex $i -AddressFamily IPv4 -ErrorAction SilentlyContinue
+            if ($m) { $saved[$i] = $m.InterfaceMetric }
+        }
+        Set-NetIPInterface -InterfaceIndex $opalIdx -InterfaceMetric 10 -ErrorAction Stop
+        foreach ($i in $others) { Set-NetIPInterface -InterfaceIndex $i -InterfaceMetric 50 -ErrorAction SilentlyContinue }
+        Start-Sleep -Seconds 2
+        try {
+            $tun = @(Get-SysPilotOpalVpnStatus | Where-Object { $_.enabled }) | Select-Object -First 1
+            if ($tun) { $res.Detail = "Tunnel: $($tun.peer_name) (group $($tun.group_id))" }
+        } catch {}
+        $exe = Get-SysPilotSpeedtestCli
+        if (-not $exe) {
+            $inst = Install-SysPilotSpeedtest
+            $exe = $inst.Exe
+            if (-not $exe) { $res.Detail = "speedtest.exe nicht installationsbar ($($inst.Error))"; return $res }
+        }
+        $json = & $exe --format=json --accept-license --accept-gdpr 2>$null | Out-String
+        $j = $json | ConvertFrom-Json
+        if ($j.download -and $j.upload) {
+            $res.Ok = $true
+            $res.DownMbps = [math]::Round($j.download.bandwidth * 8 / 1e6, 2)
+            $res.UpMbps = [math]::Round($j.upload.bandwidth * 8 / 1e6, 2)
+            $res.PingMs = [math]::Round($j.ping.latency, 1)
+            $res.Loss = [math]::Round($j.packetLoss, 2)
+            if ($j.server) { $res.Server = "$($j.server.name) - $($j.server.sponsor) ($($j.server.country))" }
+        } else { $res.Detail = 'speedtest lieferte kein JSON' }
+    } catch { $res.Detail = "Fehler: $($_.Exception.Message)" }
+    finally {
+        foreach ($k in $saved.Keys) {
+            try { Set-NetIPInterface -InterfaceIndex $k -InterfaceMetric $saved[$k] -ErrorAction SilentlyContinue } catch {}
+        }
+    }
+    return $res
+}
+
 function Show-SysPilotVpnDealsInfo {
     <# Aktuelle guenstige VPN-Deals auf StackSocial (Stand 11/2026 -
        Preise/Angebote aendern sich, Link zeigt Live-Auswahl). #>
@@ -1878,4 +1974,5 @@ Export-ModuleMember -Function `
     Set-SysPilotOpalVpnPeer, Watch-SysPilotOpalVpnFailover, `
     Show-SysPilotVpnDealsInfo, Show-SysPilotOpenVpnMenu, `
     Get-SysPilotPublicVpnServers, Save-SysPilotPublicVpnFleet, `
-    Show-SysPilotPublicVpnFleetMenu
+    Show-SysPilotPublicVpnFleetMenu, Get-SysPilotSpeedtestCli, `
+    Install-SysPilotSpeedtest, Invoke-SysPilotOpalSpeedtest
