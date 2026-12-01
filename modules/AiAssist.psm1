@@ -12300,13 +12300,13 @@ function Show-SysPilotTvUsbAdvice {
     }
     $devTxt = "$mfr $model".Trim()
     if ($kind) { $devTxt += " ($kind)" }
-    Write-Host "`n  Gerät: $devTxt" -ForegroundColor Cyan
+    Write-Host "`n  Geraet: $devTxt" -ForegroundColor Cyan
     Write-Host '  Herbert recherchiert kompatible USB-Sticks / OTG-Zubehoer ...' -ForegroundColor DarkCyan
     $prompt = @"
 Recherchiere fuer das Android-Geraet '$devTxt' kompatibles USB-Zubehoer.
 Kontext: Der Nutzer will APKs/Medien auf das Geraet bringen (Sideload per ADB laeuft, aber der interne Speicher ist oft voll - z.B. INSTALL_FAILED_INSUFFICIENT_STORAGE).
 Antworte KURZ und KONKRET in diesem Format:
-1) USB-Stick-Empfehlung: Dateisystem (exFAT/NTFS - was das Geraet lesen kann), Kapazitaet-Sinn (32/64/128GB),specific Modelle/Serien die bekanntermassen funktionieren (z.B. SanDisk Extreme, Samsung BAR Plus, Kingston DataTraveler)
+1) USB-Stick-Empfehlung: Dateisystem (exFAT/NTFS - was das Geraet lesen kann), Kapazitaet-Sinn (32/64/128GB), spezifische Modelle/Serien die bekanntermassen funktionieren (z.B. SanDisk Extreme, Samsung BAR Plus, Kingston DataTraveler)
 2) OTG-Kabel/HUB falls noetig (USB-C auf USB-A bzw. Micro-USB je nach Geraet)
 3) Wichtige Hinweise: exFAT vs NTFS Formatierung unter Windows, 'USB-Speicher' in den TV-Einstellungen aktivieren falls noetig, LG/Sony-spezifische Einschraenkungen (z.B. nur FAT32 bei aelteren Sony-Modellen)
 4) 2-3 konkrete Kauf-Optionen mit Links zu Preisvergleichs-Seiten - NUR mit diesen verifizierten URL-Formaten (andere schlagen 404):
