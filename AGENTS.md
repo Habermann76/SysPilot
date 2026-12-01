@@ -1347,9 +1347,10 @@ Wenn GitHub MCP nicht funktioniert, nicht abbrechen: `scripts\github-fallback.ps
   Gruppenzugang via `ovpn-client.set_group {group_id,group_name,
   username,password}` — die Parameternamen sind exakt so, sonst
   "parameter missing".
-- **VPNBook-Fleet**: 10 TCP-443-Configs in Gruppe 11824 —
-  vpnbook-de20/de220, fr200/fr231, uk205/uk68, us16/us178, ca149/ca196
-  (Download: vpnbook.com/api/openvpn?hostname=<host>&protocol=tcp443&ip=<ip>).
+- **VPNBook-Fleet**: 20 TCP-Configs in Gruppe 11824 — je 10x TCP 443
+  UND TCP 80 fuer de20/de220, fr200/fr231, uk205/uk68, us16/us178,
+  ca149/ca196 (Download: vpnbook.com/api/openvpn?hostname=<host>&
+  protocol=tcp443|tcp80&ip=<ip>).
   `ovpn-client.add_config` hat kein stabiles Params-Schema → Import
   zuverlaessig nur ueber UI-Upload (Browser-Injection via DataTransfer
   funktioniert, siehe BrowserOS-neo run + input[type=file]).
