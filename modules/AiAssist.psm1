@@ -1,4 +1,4 @@
-# =====================================================================
+﻿# =====================================================================
 # AiAssist.psm1 - KI-Assistenz fuer SysPilot
 # OpenAI-kompatible Provider: lokale Router (Ollama, LM Studio,
 # FreeLLMAPI, OmniRoute) + kostenlose Cloud-Tiers mit eigenem API-Key
@@ -3205,7 +3205,7 @@ VPN / OPAL-ROUTER / FREIFUNK (wichtig wenn VPN-Probleme kommen):
 - TV-VPN per ADB (Sony Bravia 4K VH2, 192.168.8.120, Android 12/Google TV): 'OpenVPN for Android' 0.7.69 (F-Droid de.blinkt.openvpn) installiert + 24 Profile importiert (9 Proton, 5 vpnjantit, 10 vpnbook-TCP443). Configs auf dem Geraet: /sdcard/Download/OpenVPN/. WICHTIG ADB-FALLEN: (1) adb push bricht bei >~300KB ab ('failed to read copy response: EOF' - Dateien landen trotzdem teils, IMMER Groesse pruefen!) -> Workaround: Downloader-App (com.esaba.downloader, bereits installiert) laedt APK direkt aus dem Netz; (2) TV schläft ein -> ADB droppt, Abhilfe 'input keyevent KEYCODE_WAKEUP' + settings stay_on_while_plugged_in=7, wifi_sleep_policy=2; (3) .ovpn-Import per file:// schlägt fehl (EACCES/Deprecated) -> MediaStore-IDs via 'content query --uri content://media/external/file' + 'am start -a android.intent.action.VIEW -d content://media/external/file/<id> -t application/x-openvpn-profile -f 0x1 de.blinkt.openvpn' (FLAG_GRANT_READ_URI_PERMISSION=0x1 ist PFLICHT, sonst 'no access'), dann ConfigConverter > 'Profil hinzufuegen' oben rechts (tap 1872 48) - pro Datei ein Intent, per uiautomator dump + input tap scriptbar; (4) MANAGE_EXTERNAL_STORAGE per 'cmd appops set de.blinkt.openvpn MANAGE_EXTERNAL_STORAGE allow'.
 - Laptop-OpenVPN: OpenVPN GUI Config-Ordner C:\Users\haber\OpenVPN\config enthält jetzt auch proton-*/vpnbook-*-tcp443/gr7.vpnjantit-tcp-*.ovpn; OpenVPN Connect separat installiert (eigene Profil-Verwaltung). WireGuard-Tunnel (dpapi) in C:\Program Files\WireGuard\Data\Configurations - Import nur ueber WG-GUI ('Import tunnel(s) from file', Mehrfachauswahl moeglich).
 - NOTFALL-FLEET (oeffentliche TCP-VPNs, UNTRUSTED): Opal-Gruppe 'Notfall Fleet' (group_id 93959, 13 Configs: de/fr/gb/hu/it/nl/no/pl/se/us, client_id 88533-88545, alle proto tcp, cert-auth ohne Passwort, work_mode legacy). Quelle: telexy.net API /api/v1/vpn?transport=tcp (VPNGate-Daten) - KEINE No-Logs-Garantie, Server churned staendig, NUR Notfall, nicht fuer Banking/Logins. Refresh-Flow: SysPilot VPN-Menue > 'Notfall-Fleet' bzw. KiAction-Funktionen Get-SysPilotPublicVpnServers/Save-SysPilotPublicVpnFleet (Cloudflare.psm1) - laedt Top-N best-per-country, verteilt auf %LOCALAPPDATA%\SysPilot\public-vpn\*.ovpn + Laptop-Config-Ordner + TV per ADB (/sdcard/Download/OpenVPN + MediaStore-Import). Opal-Upload nur per Web-UI: Gruppe oeffnen > 'Select a file to upload' > .zip mit allen Configs (Akzeptanz: .zip/.tar/.gz/.conf/.txt/.ovpn) > Apply; danach Gruppe ggf. per ovpn-client.set_group umbenennen (group_name/group_id/work_mode/auth_type) und Leichen-Gruppen per ovpn-client.remove_group {group_id} loeschen. RPC-Funktionen die es gibt: ovpn-client.get_group_list, ovpn-client.get_config_list {group_id}, ovpn-client.set_group, ovpn-client.set_config, ovpn-client.remove_group. Status 2 beim Tunnel = verbindet/timeoutet (Public-Server oft tot, am 01.12. waren 3/3 getestete bei status 2 ohne ipv4 - beim Ausfall einfach anderen Config aus der Gruppe waehlen). TV-Import-Intents: 'am start -a android.intent.action.VIEW -d content://media/external/file/<id> -t application/x-openvpn-profile -f 0x1 de.blinkt.openvpn' (FLAG_GRANT_READ_URI_PERMISSION noetig, sonst 'no access'), dann 'input tap 1872 48' = 'Profil hinzufuegen'.
-- ZUBEHOER-SHOPPING (TV-Setup-Menue > 'Zubehoer-Shopping' bzw. Show-SysPilotZubehoerMenu, intern Invoke-SysPilotShopResearch): Herbert recherchiert Fernbedienungen (Air-Mouse/Gyro/Tastatur/Bluetooth/auf ladbarer Akku - Wunsch-Ausstattung des Users), USB-Sticks, WLAN-USB-Adapter und GL.iNet-Opal-Zubehoer/Router-Deals. Auswertung MIT Preis-Spanne + KLICKBAREN verifizierten Shop-SUCHlinks (nur Such-URLs - Produkt-Deep-Links sind nicht erratbar und 404-en): idealo.de/preisvergleich/Suche/?q=, hardwareschotte.de/suche/?q=, geizhals.de/?fs=, amazon.de/s?k=, aliexpress.com/wholesale?SearchText=, temu.com/search_result.html?search_key=. 'Eigene Suche' deckt beliebige Artikel ab. USB-Stick-Recherche mit Geraete-Erkennung bleibt Show-SysPilotTvUsbAdvice (ruft denselben Flow auf).
+- ZUBEHOER-SHOPPING (TV-Setup-Menue > 'Zubehoer-Shopping' bzw. Show-SysPilotZubehoerMenu, intern Invoke-SysPilotShopResearch): Herbert recherchiert Fernbedienungen (Air-Mouse/Gyro/Tastatur/Bluetooth/auf ladbarer Akku - Wunsch-Ausstattung des Users), USB-Sticks, WLAN-USB-Adapter und GL.iNet-Opal-Zubehoer/Router-Deals. Auswertung MIT Preis-Spanne + KLICKBAREN verifizierten Shop-SUCHlinks (nur Such-URLs - Produkt-Deep-Links sind nicht erratbar und 404-en): idealo.de/preisvergleich/Suche/?q=, hardwareschotte.de/suche/?q=, geizhals.de/?fs=, amazon.de/s?k=, aliexpress.com/wholesale?SearchText=, temu.com/search_result.html?search_key=.Jede Antwort enthaelt einen RISIKO-HINWEIS (No-Name-Ware auf Temu/AliExpress riskant bei Elektronik/Akku/Funk - Markenkauf oft sinnvoll; Amazon verkauft oft denselben Artikel teurer = Dropshipping, guenstiger auf Temu/AliExpress ist normal). 'Eigene Suche' deckt beliebige Artikel ab. USB-Stick-Recherche mit Geraete-Erkennung bleibt Show-SysPilotTvUsbAdvice (ruft denselben Flow auf).
 '@
         @'
 BROWSER "VERWALTET" / EXTENSION-POLICY (Chrome, Edge, Brave, Vivaldi, Chromium):
@@ -12349,7 +12349,8 @@ $Task
 Antworte KURZ und KONKRET in diesem Format:
 1) Empfehlung: was genau kaufen (Typ, wichtige Specs/Ausstattung)
 2) Worauf achten (Kompatibilitaet, Stolperfallen, No-Name vs. Markenkauf)
-3) 2-4 konkrete Kauf-Optionen MIT Preis-Spanne (EUR/USD) und Shop-Suchlinks - NUR mit diesen verifizierten URL-Formaten (andere schlagen 404):
+3) RISIKO-HINWEIS (IMMER nötig, 1-2 Saetze): No-Name-Ware auf Temu/AliExpress ist risikoreich (Qualitaet, fehlende Garantie, lange/lange Retouren) - bei Elektronik/Geraeten mit Akku oder Funk ist ein Markenkauf (Logitech, Anker, UGREEN u.ae.) meist die bessere Wahl. Amazon verkauft oft DENSELBEN Artikel teurer (Dropshipping/Umverpackung) - wenn AliExpress/Temu deutlich guenstiger, ist das normal, nicht automatisch schlechter; entscheidend sind Bewertungen und ein moeglicher Rueckgabe-Weg.
+4) 2-4 konkrete Kauf-Optionen MIT Preis-Spanne (EUR/USD) und Shop-Suchlinks - NUR mit diesen verifizierten URL-Formaten (andere schlagen 404):
    - idealo:     https://www.idealo.de/preisvergleich/Suche/?q=<Suchbegriff>
    - HardwareSchotte: https://www.hardwareschotte.de/suche/?q=<Suchbegriff>
    - geizhals:   https://geizhals.de/?fs=<Suchbegriff>
@@ -12453,7 +12454,7 @@ Recherchiere Fernbedienungen fuer Smart-TV/Android-TV (Sony Bravia, Fire TV Stic
 GEWUENSCHT vom Nutzer: Air-Mouse-Funktion (Mauszeiger per Bewegungssteuerung/Gyro-Sensor), integrierte Tastatur (QWERTZ), Bluetooth (nicht nur IR), aufladbarer Akku (USB-C) statt Batterien, optional Sprachsteuerung/Backlit-Tasten.
 1) Empfehlung: welche Kategorie (z.B. Mini-Keyboard mit Air-Mouse, vollwertige Fernbedienung,universelle BT-Fernbedienung) und warum
 2) Worauf achten: Kompatibilitaet mit Sony Bravia + Fire TV, IR-Lernfunktion, Reichweite, Akku-Laufzeit, No-Name vs. Markenkauf (z.B. Logitech, Rii, Backports, WeChip)
-3) 3-4 konkrete Kauf-Optionen MIT Preis-Spanne (EUR) und Shop-Suchlinks
+4) 3-4 konkrete Kauf-Optionen MIT Preis-Spanne (EUR) und Shop-Suchlinks
 "@
                 Invoke-SysPilotShopResearch -Title 'Fernbedienung (Air Mouse/Keyboard/BT/Akku)' -Task $task
             }
@@ -12464,7 +12465,7 @@ Recherchiere USB-WLAN-Adapter fuer PC/Laptop (Windows 11).
 GEWUENSCHT: moderne Standards (WiFi 5/6, dual-band 2.4+5GHz), hohe Datenrate, externe Antenne falls moeglich, klein/ unobtraeubar fuer den Laptop, gute Treiber-Verfuegbarkeit unter Windows.
 1) Empfehlung: USB-WLAN-Adapter-Kategorie und warum (z.B. AX1800/AXE3000 vs. older AC-Modelle)
 2) Worauf achten: Treiber unter Windows 11, 5GHz-Netz-Erkennung, Groesse, No-Name-Chips (Realtek/Ralink/MediaTek)
-3) 3-4 konkrete Kauf-Optionen MIT Preis-Spanne (EUR) und Shop-Suchlinks
+4) 3-4 konkrete Kauf-Optionen MIT Preis-Spanne (EUR) und Shop-Suchlinks
 "@
                 Invoke-SysPilotShopResearch -Title 'WLAN-USB-Adapter (5GHz/WiFi-6)' -Task $task
             }
@@ -12474,7 +12475,7 @@ Recherchiere Zubehoer und guenstige Angebote fuer den GL.iNet Opal (Reise-Router
 KONTEXT: Der Nutzer nutzt den Opal als VPN-Router (OpenVPN/WireGuard-Clients, SSH/Telnet moeglich) - Gesucht: kompatibles Zubehoer (USB-C-Kabel/Hub falls Ports belegt, Schutzhuelle, Desk-Mount, externe Antenne falls das Modell es unterstuetzt) UND aktuelle guenstige Deals/Angebote fuer den Opal selbst oder aehnliche GL.iNet-Reise-Router (z.B. Beryl AX, Slate, Mudi, Puli).
 1) Empfehlung: welches Zubehoer ist wirklich nuetzlich, welches nicht
 2) Deals: aktuelle Guenstig-Angebote (Preis + Shop)
-3) 3-4 konkrete Kauf-Optionen MIT Preis-Spanne und Shop-Suchlinks
+4) 3-4 konkrete Kauf-Optionen MIT Preis-Spanne und Shop-Suchlinks
 "@
                 Invoke-SysPilotShopResearch -Title 'Opal-Zubehoer & Router-Deals' -Task $task
             }
@@ -12485,7 +12486,7 @@ KONTEXT: Der Nutzer nutzt den Opal als VPN-Router (OpenVPN/WireGuard-Clients, SS
 Recherchiere Kauf-Optionen fuer: '$q' (Kontext Nutzer-Setup: GL.iNet Opal VPN-Router, Sony Bravia TV, Fire TV Stick, Windows-11-Laptop).
 1) Empfehlung: was genau kaufen und warum
 2) Worauf achten: Kompatibilitaet mit dem Setup, wichtige Specs, No-Name vs. Markenkauf
-3) 3-4 konkrete Kauf-Optionen MIT Preis-Spanne (EUR) und Shop-Suchlinks
+4) 3-4 konkrete Kauf-Optionen MIT Preis-Spanne (EUR) und Shop-Suchlinks
 "@
                 Invoke-SysPilotShopResearch -Title "Suche: $q" -Task $task
             }
