@@ -2868,6 +2868,13 @@ function Get-SysPilotKiActions {
                if ($w.Connected) { [void](Invoke-SysPilotWarpCli -Args @('disconnect')); $parts += 'WARP getrennt.' }
                if (-not $parts.Count) { 'Keine aktiven VPN-Verbindungen.' } else { $parts -join ' ' }
            } }
+        @{ Id='vpn-fix'; Label='Opal-VPN reparieren (Tunnel-Check + Config-Rotation)'; Risk='low'; NeedsAdmin=$false
+           Desc='Prueft den Router-VPN-Tunnel (GL.iNet Opal): zieht er Daten (rx_bytes) und stimmt die Exit-IP mit dem erwarteten Land ueberein? Bei Block (z.B. Freifunk-Knoten filtert VPN-UDP) rotiert er automatisch durch die Configs desselben Landes. Zugang wird einmalig DPAPI-gespeichert.'
+           Run={
+               if (-not (Get-SysPilotOpalAuth)) { return 'Opal-Zugang fehlt - einmalig im VPN-Menue > OpenVPN-Tunnel > Opal-Watchdog einrichten (Passwort wird DPAPI-verschluesselt gespeichert).' }
+               $r = Watch-SysPilotOpalVpnFailover -IntervalSec 45 -GraceSec 100 -MaxRotations 3 -Once
+               "$($r.Action) - $($r.Detail)"
+           } }
         @{ Id='vpn-menu'; Label='VPN-Provider-Menue (WARP, Windscribe, OpenVPN, Deals)'; Risk='low'; NeedsAdmin=$false
            Desc='Oeffnet das VPN-Menue: oeffentliche IP pruefen, WARP 1.1.1.1, Windscribe Free (UK/US), OpenVPN-Tunnel mit .ovpn-Profilen, guenstige VPN-Deals (StackSocial).'
            Run={ Show-SysPilotVpnMenu; 'VPN-Provider-Menue geoeffnet.' } }

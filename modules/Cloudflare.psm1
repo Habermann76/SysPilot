@@ -784,6 +784,202 @@ function Convert-SysPilotVpnProfilesStable {
     return $res
 }
 
+# =====================================================================
+# C3) GL.iNet Opal (Router-VPN) - RPC, Status, Failover-Watchdog
+# =====================================================================
+
+function Get-SysPilotOpalAuthFile {
+    return (Join-Path $env:LOCALAPPDATA 'SysPilot\opal-auth.json')
+}
+
+function Save-SysPilotOpalAuth {
+    <# Speichert Opal-Login DPAPI-verschluesselt (CurrentUser). #>
+    param([string]$Host = '192.168.8.1', [string]$User = 'root',
+          [Parameter(Mandatory)][string]$Pass)
+    @{ Host=$Host; User=$User; Pass=(_Protect-SysPilotLocalSecret $Pass)
+       Saved=(Get-Date).ToString('s') } |
+        ConvertTo-Json | Set-Content (Get-SysPilotOpalAuthFile) -Encoding UTF8
+    return @{ Ok=$true }
+}
+
+function Get-SysPilotOpalAuth {
+    $f = Get-SysPilotOpalAuthFile
+    if (-not (Test-Path $f)) { return $null }
+    try {
+        $j = Get-Content $f -Raw | ConvertFrom-Json
+        return @{ Host=[string]$j.Host; User=[string]$j.User
+                  Pass=(_Unprotect-SysPilotLocalSecret ([string]$j.Pass)) }
+    } catch { return $null }
+}
+
+function _Get-SysPilotOpalSid {
+    <# Login-Handshake: challenge -> openssl-crypt -> sha256 -> sid. #>
+    param([Parameter(Mandatory)][string]$Router,
+          [string]$User = 'root', [Parameter(Mandatory)][string]$Pass)
+    $uri = "http://$Router/rpc"
+    $chBody = (@{ jsonrpc='2.0'; id=1; method='challenge'
+                 params=@{ username=$User } } | ConvertTo-Json -Compress)
+    $ch = Invoke-RestMethod -Uri $uri -Method Post -Body $chBody -ContentType 'application/json' -TimeoutSec 10
+    $res = $ch.result
+    if (-not $res -or -not $res.nonce) { throw 'Opal: challenge fehlgeschlagen' }
+    $alg = [int]$res.alg
+    $flag = switch ($alg) { 1 {'-1'} 5 {'-5'} 6 {'-6'} default { throw "Opal: unbekannter alg $alg" } }
+    $crypted = ($Pass | openssl passwd $flag -salt $res.salt -stdin 2>$null | Out-String).Trim()
+    if (-not $crypted) { throw 'Opal: openssl passwd fehlgeschlagen' }
+    $sha = [Security.Cryptography.SHA256]::Create()
+    $str = "$User`:$crypted`:$($res.nonce)"
+    $hash = ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($str))) -replace '-','').ToLower()
+    $lgBody = (@{ jsonrpc='2.0'; id=2; method='login'
+                  params=@{ username=$User; hash=$hash } } | ConvertTo-Json -Compress)
+    $lr = Invoke-RestMethod -Uri $uri -Method Post -Body $lgBody -ContentType 'application/json' -TimeoutSec 10
+    if (-not $lr.result.sid) { throw 'Opal: Login fehlgeschlagen (Passwort?)' }
+    return $lr.result.sid
+}
+
+function Invoke-SysPilotOpalRpc {
+    <# JSON-RPC-Call an den Opal. params = [sid, namespace, func, args]. #>
+    param([Parameter(Mandatory)][string]$Namespace,
+          [Parameter(Mandatory)][string]$Func,
+          [hashtable]$Args = @{},
+          [string]$Router = '', [string]$Method = 'call')
+    $auth = Get-SysPilotOpalAuth
+    if (-not $auth) { throw 'Opal-Zugang nicht konfiguriert (erst im VPN-Menue einrichten)' }
+    if (-not $Router) { $Router = $auth.Host }
+    if (-not $script:_opalSid) {
+        $script:_opalSid = _Get-SysPilotOpalSid -Router $Router -User $auth.User -Pass $auth.Pass
+    }
+    $p = @($script:_opalSid)
+    if ($Method -eq 'call') { $p += $Namespace; $p += $Func; $p += $Args }
+    $body = (@{ jsonrpc='2.0'; id=3; method=$Method; params=$p } | ConvertTo-Json -Compress -Depth 10)
+    $r = Invoke-RestMethod -Uri "http://$Router/rpc" -Method Post -Body $body -ContentType 'application/json' -TimeoutSec 30
+    if ($r.error) { throw "Opal-RPC $Namespace.$Func : $($r.error.message)" }
+    return $r.result
+}
+
+function Get-SysPilotOpalVpnStatus {
+    <# Tunnel-Status des Opal (vpn-client.get_status). #>
+    try {
+        $st = Invoke-SysPilotOpalRpc -Namespace 'vpn-client' -Func 'get_status' -Args @{}
+        return $st.status_list
+    } catch { return @() }
+}
+
+function Get-SysPilotOpalVpnCandidates {
+    <# Alle Configs derselben Art/Land-Klasse wie der aktive Tunnel,
+       sortiert: aktueller zuerst, dann Rest des Landes. #>
+    param([Parameter(Mandatory)]$Tunnel)
+    $expected = Get-SysPilotOpenVpnExpectedCountry ([string]$Tunnel.peer_name)
+    $cands = @()
+    try {
+        if ($Tunnel.type -eq 'openvpn') {
+            $list = Invoke-SysPilotOpalRpc -Namespace 'ovpn-client' -Func 'get_config_list' `
+                    -Args @{ group_id=[int]$Tunnel.group_id }
+            foreach ($c in @($list.clients)) {
+                if ((Get-SysPilotOpenVpnExpectedCountry ([string]$c.name)) -eq $expected) {
+                    $cands += @{ Kind='openvpn'; GroupId=[int]$Tunnel.group_id
+                                ClientId=[int]$c.client_id; PeerId=0; Name=[string]$c.name }
+                }
+            }
+        } elseif ($Tunnel.type -eq 'wireguard') {
+            $list = Invoke-SysPilotOpalRpc -Namespace 'wg-client' -Func 'get_config_list' `
+                    -Args @{ group_id=[int]$Tunnel.group_id }
+            foreach ($p in @($list.peers)) {
+                if ((Get-SysPilotOpenVpnExpectedCountry ([string]$p.name)) -eq $expected) {
+                    $cands += @{ Kind='wireguard'; GroupId=[int]$Tunnel.group_id
+                                ClientId=0; PeerId=[int]$p.peer_id; Name=[string]$p.name }
+                }
+            }
+        }
+    } catch {}
+    # aktuellen an den Anfang
+    $curId = if ($Tunnel.type -eq 'openvpn') { [int]$Tunnel.client_id } else { [int]$Tunnel.peer_id }
+    $cands = @($cands | Sort-Object { if ($_.ClientId -eq $curId -or $_.PeerId -eq $curId) {0} else {1} }, Name)
+    return $cands
+}
+
+function Set-SysPilotOpalVpnPeer {
+    <# Schaltet Tunnel 10 (Primary Tunnel) auf eine andere Config. #>
+    param([Parameter(Mandatory)]$Cand)
+    $via = @{ type=$Cand.Kind; group_id=$Cand.GroupId }
+    if ($Cand.Kind -eq 'openvpn') { $via.client_id = $Cand.ClientId } else { $via.peer_id = $Cand.PeerId }
+    return Invoke-SysPilotOpalRpc -Namespace 'vpn-client' -Func 'set_tunnel' `
+           -Args @{ tunnel_id=10; enabled=$true; via=$via }
+}
+
+function Watch-SysPilotOpalVpnFailover {
+    <# Watchdog: prueft alle $IntervalSec ob der Opal-Tunnel wirklich
+       Daten zieht (rx_bytes>0) UND die Exit-IP zum erwarteten Land
+       passt. Bei Block (z.B. Freifunk-Knoten filtert VPN-UDP)
+       rotiert er automatisch durch die Configs desselben Landes.
+       -Once: eine einzelne Pruefung (fuer Herbert). #>
+    param([int]$IntervalSec = 45, [int]$GraceSec = 100,
+          [int]$MaxRotations = 12, [switch]$Once, [string]$Router = '')
+    $res = @{ Ok=$false; Action=''; Detail=''; Rotations=0 }
+    try {
+        $list = Get-SysPilotOpalVpnStatus
+        $tun = @($list | Where-Object { $_.enabled }) | Select-Object -First 1
+        if (-not $tun) { $res.Detail = 'Kein aktiver Tunnel auf dem Opal.'; return $res }
+        $res.Detail = "Tunnel: $($tun.peer_name) ($($tun.type))"
+        $cands = @(Get-SysPilotOpalVpnCandidates -Tunnel $tun)
+        if ($cands.Count -lt 2) { $res.Detail += ' - kein alternativer Server im selben Land (Rotation sinnlos).'; $res.Ok=$true; return $res }
+        $expected = Get-SysPilotOpenVpnExpectedCountry ([string]$tun.peer_name)
+        $idx = 0
+        # -Once (Herbert): Grace umgehen - sofort rotieren wenn tot
+        $lastSwitch = if ($Once) { (Get-Date).AddSeconds(-9999) } else { Get-Date }
+        $rot = 0; $announced = $false; $okN = 0
+        while ($true) {
+            if (-not $Once -and [Console]::KeyAvailable) {
+                $k = [Console]::ReadKey($true)
+                if ($k.Key -eq 'Escape') { $res.Action='user'; $res.Detail='Durch Benutzer beendet.'; return $res }
+            }
+            if (-not $Once) { Start-Sleep -Seconds $IntervalSec }
+            try { $list = Get-SysPilotOpalVpnStatus } catch { $res.Detail = "Opal nicht erreichbar: $($_.Exception.Message)"; if($Once){return $res}; Start-Sleep -Seconds $IntervalSec; continue }
+            $tun = @($list | Where-Object { $_.enabled }) | Select-Object -First 1
+            if (-not $tun) { $res.Action='stopped'; $res.Detail='Tunnel wurde deaktiviert.'; return $res }
+            $rx = [int64]$tun.rx_bytes
+            $age = ((Get-Date) - $lastSwitch).TotalSeconds
+            $healthy = ($rx -gt 0)
+            # Exit-IP-Land pruefen (nur wenn rx>0 - sonst eh tot)
+            if ($healthy -and $expected) {
+                try {
+                    $ip = Get-SysPilotPublicIpInfo
+                    if ($ip -and $ip.countryCode -and $ip.countryCode -ne $expected) {
+                        $healthy = $false
+                        $res.Detail = "Exit-IP $($ip.countryCode) statt $expected - Traffic umgeht Tunnel?"
+                    }
+                } catch {}
+            }
+            if ($healthy) {
+                $res.Ok = $true; $res.Action = 'healthy'; $okN++
+                if (-not $announced) { $res.Detail = "OK: $($tun.peer_name), rx=$rx B" + $(if($expected){", Land $expected"}) ; $announced=$true }
+                if ($okN % 10 -eq 0) { Write-Host "  [OK] Tunnel gesund: $($tun.peer_name) (rx=$rx B)" -ForegroundColor Green }
+                if ($Once) { return $res }
+                continue
+            }
+            if ($age -lt $GraceSec) {
+                if ($Once) { $res.Detail = "Verbindet noch (rx=$rx, Grace ${GraceSec}s)"; return $res }
+                continue
+            }
+            # tot -> rotieren
+            $idx = ($idx + 1) % $cands.Count
+            $next = $cands[$idx]
+            $rot++
+            Write-Host "  [!] Tunnel $($tun.peer_name) zieht keinen Traffic (rx=$rx) - wechsle zu $($next.Name) ($($rot)/$MaxRotations)" -ForegroundColor Yellow
+            try { [void](Set-SysPilotOpalVpnPeer -Cand $next) } catch { $res.Detail = "Rotate fehlgeschlagen: $($_.Exception.Message)"; if($Once){return $res} }
+            $lastSwitch = Get-Date
+            if ($rot -ge $MaxRotations) {
+                Write-Host '  [FAIL] Alle Configs durch - Tunnel wird deaktiviert (Netz blockiert vermutlich VPN-Ports).' -ForegroundColor Red
+                try { Invoke-SysPilotOpalRpc -Namespace 'vpn-client' -Func 'set_tunnel' -Args @{ tunnel_id=10; enabled=$false } | Out-Null } catch {}
+                $res.Action='exhausted'; $res.Rotations=$rot; $res.Detail='Alle Kandidaten ohne Traffic - Tunnel aus.'; return $res
+            }
+            if ($Once) { $res.Rotations=$rot; $res.Detail="rotiert zu $($next.Name)"; return $res }
+        }
+    } catch {
+        $res.Detail = "Fehler: $($_.Exception.Message)"
+        return $res
+    }
+}
+
 function Resolve-SysPilotOpenVpnProfile {
     <# Loest ein gespeichertes Profil (Pfad oder Name) gegen die
        gefundene Profilliste auf. Gibt @{Path;Name} oder $null. #>
@@ -907,6 +1103,7 @@ function Show-SysPilotOpenVpnMenu {
             if (Get-SysPilotOpenVpnCreds) { $items += @{ Label='Gespeicherte Zugangsdaten loeschen'; Color='DarkYellow'; Tag='cred-del' } }
         }
         $items += @{ Label='Batch-Tuning: Ordner stable machen (.ovpn + WireGuard .conf, Ordner oder Originale ersetzen)'; Color='Yellow'; Tag='batch' }
+        $items += @{ Label='Opal-Watchdog: Router-VPN automatisch reparieren (rotierende Configs)'; Color='Magenta'; Tag='opalwd' }
         $items += @{ Label='Zurueck'; Color='DarkGray'; Tag='back' }
         $sel = Show-SysPilotArrowMenu -Items $items -Title 'OpenVPN' -Footer 'Pfeile + Enter, Esc = zurueck'
         if ($null -eq $sel -or $sel -eq 'back') { return }
@@ -1065,6 +1262,23 @@ function Show-SysPilotOpenVpnMenu {
                 }
                 if ($r.Errors.Count) { $r.Errors | Select-Object -First 5 | ForEach-Object { Write-Host "    ! $_" -ForegroundColor DarkYellow } }
                 Write-Host '  HINWEIS WireGuard-App: Tunnel-Configs dort sind DPAPI-verschluesselt - einmalig stable-.conf importieren.' -ForegroundColor DarkYellow
+                Read-SysPilotChoice 'Weiter' | Out-Null
+            }
+            'opalwd' {
+                if (-not (Get-SysPilotOpalAuth)) {
+                    Write-Host '  Ersteinrichtung Opal-Zugang (wird DPAPI-verschluesselt gespeichert)' -ForegroundColor Cyan
+                    $hIn = Read-SysPilotChoice 'Opal-Adresse (Enter = 192.168.8.1)'
+                    $uIn = Read-SysPilotChoice 'Opal-User (Enter = root)'
+                    $pIn = Read-SysPilotChoice 'Opal-Passwort'
+                    if (-not $pIn) { Write-Host '  Abgebrochen.' -ForegroundColor Yellow; continue }
+                    [void](Save-SysPilotOpalAuth -Host ($(if($hIn){"$hIn".Trim()}else{'192.168.8.1'})) -User ($(if($uIn){"$uIn".Trim()}else{'root'})) -Pass "$pIn")
+                    Write-Host '  Zugang gespeichert.' -ForegroundColor Green
+                }
+                Write-Host '  Watchdog laeuft - prueft alle 45s ob der Tunnel Daten zieht.' -ForegroundColor Cyan
+                Write-Host '  Bei Block (z.B. Freifunk filtert VPN-UDP) rotiert er automatisch durch' -ForegroundColor DarkGray
+                Write-Host '  die Configs desselben Landes. Esc = beenden.' -ForegroundColor DarkGray
+                $r = Watch-SysPilotOpalVpnFailover -IntervalSec 45 -GraceSec 100 -MaxRotations 12
+                Write-Host "  [$((Get-Date).ToString('HH:mm:ss'))] $($r.Action) - $($r.Detail)" -ForegroundColor DarkGray
                 Read-SysPilotChoice 'Weiter' | Out-Null
             }
         }
@@ -1279,4 +1493,7 @@ Export-ModuleMember -Function `
     Save-SysPilotOpenVpnCreds, Get-SysPilotOpenVpnCreds, Remove-SysPilotOpenVpnCreds, `
     Resolve-SysPilotOpenVpnProfile, New-SysPilotOpenVpnStableProfile, `
     New-SysPilotWireGuardStableConfig, Convert-SysPilotVpnProfilesStable, `
+    Get-SysPilotOpalAuthFile, Save-SysPilotOpalAuth, Get-SysPilotOpalAuth, `
+    Invoke-SysPilotOpalRpc, Get-SysPilotOpalVpnStatus, Get-SysPilotOpalVpnCandidates, `
+    Set-SysPilotOpalVpnPeer, Watch-SysPilotOpalVpnFailover, `
     Show-SysPilotVpnDealsInfo, Show-SysPilotOpenVpnMenu
