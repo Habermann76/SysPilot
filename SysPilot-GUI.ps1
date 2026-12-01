@@ -2417,26 +2417,29 @@ function Show-SysPilotToolboxWindow {
     $panel.Children.Add($hint) | Out-Null
 
     $tools = Get-SysPilotToolbox
-    # Button-Style mit Hover-Markierung wie in der Haupt-GUI
-    $btnStyle = New-Object System.Windows.Style ([System.Windows.Controls.Button])
-    $baseSetters = @(
-        @([System.Windows.Controls.Control]::BackgroundProperty, (& $bc '#FF2D2D44')),
-        @([System.Windows.Controls.Control]::ForegroundProperty, (& $bc '#FFE0E0E0')),
-        @([System.Windows.Controls.Control]::BorderBrushProperty, (& $bc '#FF4A4A6A')),
-        @([System.Windows.Controls.Control]::BorderThicknessProperty, ([System.Windows.Thickness]::new(1))),
-        @([System.Windows.Controls.Control]::PaddingProperty, ([System.Windows.Thickness]::new(10,6,10,6))),
-        @([System.Windows.Controls.Control]::FontSizeProperty, [double]13),
-        @([System.Windows.Controls.Button]::CursorProperty, [System.Windows.Input.Cursors]::Hand)
-    )
-    foreach ($sp in $baseSetters) {
-        [void]$btnStyle.Setters.Add((New-Object System.Windows.Setter($sp[0], $sp[1])))
-    }
-    $hoverTrigger = New-Object System.Windows.Trigger
-    $hoverTrigger.Property = [System.Windows.Controls.Button]::IsMouseOverProperty
-    $hoverTrigger.Value = $true
-    [void]$hoverTrigger.Setters.Add((New-Object System.Windows.Setter([System.Windows.Controls.Control]::BackgroundProperty, (& $bc '#FF3D3D5C'))))
-    [void]$hoverTrigger.Setters.Add((New-Object System.Windows.Setter([System.Windows.Controls.Control]::BorderBrushProperty, (& $bc '#FF4FC3F7'))))
-    [void]$btnStyle.Triggers.Add($hoverTrigger)
+    # Button-Style 1:1 wie in der Haupt-GUI (XAML-geparst, milchiger Hover)
+    $btnStyleXaml = @"
+<Style xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" TargetType="Button">
+  <Setter Property="Background" Value="#FF2D2D44"/>
+  <Setter Property="Foreground" Value="#FFE0E0E0"/>
+  <Setter Property="BorderBrush" Value="#FF4A4A6A"/>
+  <Setter Property="BorderThickness" Value="1"/>
+  <Setter Property="Padding" Value="10,6"/>
+  <Setter Property="FontSize" Value="13"/>
+  <Setter Property="Cursor" Value="Hand"/>
+  <Setter Property="Template">
+    <Setter.Value><ControlTemplate TargetType="Button">
+      <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="{TemplateBinding Padding}">
+        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Border>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#FF3D3D5C"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value>
+  </Setter>
+</Style>
+"@
+    try { $btnStyle = [System.Windows.Markup.XamlReader]::Parse($btnStyleXaml) } catch { $btnStyle = $null }
     foreach ($cat in ($tools | Group-Object Category)) {
         $catHead = New-Object System.Windows.Controls.TextBlock
         $catHead.Text = $cat.Name
