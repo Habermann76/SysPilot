@@ -1,4 +1,4 @@
-# SysPilot 0.9.5.4 beta — Dein intelligenter PC-Autopilot
+# SysPilot 0.9.5.5 beta — Dein intelligenter PC-Autopilot
 
 Kostenlose, offene Alternative zu Camomile Pro — aber cleverer und mit mehr Funktionen.
 Reines PowerShell, bewusst keine Electron-App: klein und schlank, ohne Telemetrie,
@@ -128,6 +128,28 @@ diese Seite hier der richtige Einstieg; die Notes sind für alle,
 die den Fortschritt von Version zu Version verfolgen wollen.
 
 ---
+
+## Version 0.9.5.5 beta
+
+### Was ist neu? (An/aus statt idle, echte Diagnose, alles klickbar)
+
+- **Herbert-API idle-tauglich**: Auto-Stopp nach 30 Min
+  Funkstille + On-Demand-Wecker (`-Tool herbertwake`,
+  Claude-Shortcut weckt automatisch) — kein permanenter
+  Idle-Prozess mehr
+- **Echte Internet-Diagnose**: KI-Chat meldet `INTERNET
+  OFFLINE` bei Totalausfall (unterscheidet Netz weg von
+  Provider down); VPN-Connect hat Pre-Flight-Check +
+  Post-Connect-IP-Vergleich mit Erwartungs-Land
+- **VPN-Profile-Tuning**: stabile `.ovpn`/`.conf`-Varianten
+  (MTU 1400/mssfix/fragment, WG MTU 1280 + Keepalive),
+  Batch-Tuning + In-Place-Modus für ganze Anbieter-Ordner
+- **TV-Setup aufgewertet**: USB-Stick-Recherche per Herbert
+  mit klickbaren idealo/HardwareSchotte-Links, Live-
+  Download-Balken, alles per Maus klickbar (Retry-Menüs,
+  WPF-Input)
+- **UI-Lesbarkeit**: Menü-Selektion dunkles Grau + SemiBold,
+  Toolbox-Buttons mit Main-GUI-Hover-Style
 
 ## Version 0.9.5.4 beta
 

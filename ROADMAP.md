@@ -1,5 +1,33 @@
 # SysPilot — Roadmap
 
+## Version 0.9.5.5
+
+- ✅ **Herbert-API Idle-Lifecycle**: Auto-Stopp nach
+  `ApiIdleMinutes` (Default 30, 0=aus), `-Tool herbertwake`
+  als On-Demand-Wecker, Claude-Shortcut mit Wake-Aufruf —
+  kein permanenter Idle-Prozess
+- ✅ **Internet-Diagnose**: `Invoke-SysPilotAiChat` markiert
+  Totalausfall mit `INTERNET OFFLINE` (Test-SysPilotInternet)
+  — Netz weg vs. Provider down unterscheidbar
+- ✅ **VPN-Diagnose**: Pre-Flight-Internet-Check vor Connect,
+  Post-Connect-IP-Vergleich (25s), `Get-SysPilotOpenVpnExpectedCountry`
+  (~60 Profile → ISO, Exit-IP-Land-Mismatch-Warnung in
+  `vpn-status`/`vpn-connect`)
+- ✅ **VPN-Profil-Tuning**: `New-SysPilotOpenVpnStableProfile`
+  (.ovpn: tun-mtu 1400, mssfix, fragment, DNS 1.1.1.1, persist),
+  Batch-Tuning + `-InPlace` (.orig-Backup) für .ovpn +
+  WireGuard .conf (MTU 1280, PersistentKeepalive 25)
+- ✅ **TV-Setup**: USB-Stick-Recherche via Herbert
+  (`Show-SysPilotTvUsbAdvice`, ADB-Modell-Erkennung, nur
+  verifizierte idealo/HardwareSchotte/geizhals-Such-URLs,
+  klickbare Links), Live-Download-Balken (`\r`-Überschreiben),
+  klickbare Retry/Abbruch-Pfeilmenüs, WPF-Input für IP/Pairing,
+  `INSUFFICIENT_STORAGE`-Hinweis
+- ✅ **UI**: Menü-Selektion `#FF3A3A55`+SemiBold (Cyan/Blau-
+  Varianten unleserlich), Toolbox-Buttons 1:1 Main-GUI-Style,
+  Unapproved-Verb-Warnungen unterdrückt
+- ✅ `version.txt` = 0.9.5.5
+
 ## Version 0.9.5.4
 
 - ✅ **Der eine Herbert**: Vollbild im GUI-Prozess (kein

@@ -1,3 +1,94 @@
+# SysPilot 0.9.5.5 beta
+
+## An/aus statt idle, echte Diagnose statt „hängt", alles klickbar
+
+### Herbert-API: Intelligent an/aus statt permanent idle
+
+- **Idle-Auto-Stopp**: Der API-Server (`http://127.0.0.1:8377/v1`)
+  beendet sich nach 30 Minuten ohne Requests von selbst —
+  State-File wird entfernt, Prozess exitet. Ein aktiver Request
+  (SSE-Stream) schützt vor dem Stopp. Einstellbar:
+  `SysPilot → KI-Assistenz → Herbert-API → [Z] Idle-Auto-Stopp`
+  (0 = aus)
+- **On-Demand-Wecker**: Neuer `-Tool herbertwake` startet den
+  Server falls nötig und wartet bis `/health` antwortet — ein
+  `powershell -File SysPilot.ps1 -Tool herbertwake`-Aufruf
+  genügt. Der Claude-Shortcut (`claude via Herbert.bat`)
+  enthält den Wake-Aufruf jetzt automatisch — kein manuelles
+  Starten mehr nötig
+- **Ablauf**: SysPilot gestartet → API läuft → 30 Min Funkstille
+  → Server weg → nächster Aufruf (Shortcut, MCP, eigener Client)
+  weckt ihn automatisch
+
+### Internet-Diagnose statt „Provider down"-Rätselraten
+
+- **KI-Chat meldet `INTERNET OFFLINE`**: Wenn ALLE Provider-
+  Calls scheitern UND `Test-SysPilotInternet` (DNS + TCP
+  1.1.1.1:443) offline ist, steht das klar in der Fehlermeldung
+  — unterscheidet „Netz weg" (VPN-Tunnel, Freifunk-Knoten)
+  von „Provider down" (venice.ai 402, tote Free-Endpoints)
+- **Gilt überall**: `Invoke-SysPilotAiChat` ist der zentrale
+  Punkt — Chat, Vollbild, API, alle `-Tool`-Aufrufe profieren
+  automatisch mit
+- **USB-Recherche** (s.u.) hat zusätzlich Pre-Flight-Check +
+  Post-Fail-Unterscheidung
+
+### VPN: echte Connect-Diagnose + stabile Profile
+
+- **Pre-Flight-Internet-Check** vor jedem VPN-Connect
+  (VPN-Menü + Herberts `vpn-connect`): offline → 25s warten,
+  sonst abbrechen
+- **Post-Connect-IP-Vergleich** 25s nach Start: Öffentliche IP
+  vorher/nachher — unverändert = Warnung mit den 3 typischen
+  Ursachen (Auth, Provider down, Netz blockiert VPN-Ports)
+- **`Get-SysPilotOpenVpnExpectedCountry`**: ~60 deutsche/
+  Ländernamen-Profile → ISO-Codes; Herberts `vpn-status`
+  warnt jetzt „Tunnel läuft, aber Exit-IP ist DE (erwartet:
+  GB)" — fängt genau den „Prozess läuft, Traffic umgeht Tunnel"-
+  Fall ab
+- **Profil-Tuning** (`VPN-Provider → OpenVPN-Tunnel`):
+  `New-SysPilotOpenVpnStableProfile` erzeugt aus jedem `.ovpn`
+  eine getunte Variante — `tun-mtu 1400`, `mssfix`,
+  `fragment 1300`, DNS 1.1.1.1, `persist-key/-tun`
+  (klassische MTU/UDP-Probleme auf Mesh-Netzen wie Freifunk)
+- **Batch-Tuning**: ganzer Ordner rekursiv → `stable\`-Unterordner
+  (.ovpn + WireGuard `.conf`: WG bekommt `MTU = 1280` +
+  `PersistentKeepalive = 25`); **In-Place-Modus** ersetzt
+  Originale direkt mit `.orig`-Backup — „nur stable" ohne
+  Parallel-Ordner
+
+### TV-Setup: Diagnose, Fortschritt, USB-Recherche
+
+- **ADB-Scan als Menü-Button** (kein `scan`-Tippen mehr),
+  manuelle IP als Fallback — alles per Klick/Enter
+- **Live-Fortschrittsbalken** beim APK-Download: 20 Segmente,
+  Prozent, MB + MB/s — Zeile wird per `\r` überschrieben,
+  funktioniert auch ohne `Write-Progress`-Support
+- **Alles klickbar**: Retry/Abbruch-Prompts sind jetzt
+  Pfeilmenüs (Install-Fehler, kein-Gerat-gefunnden), IP- und
+  Pairing-Eingaben nutzen den mausfähigen WPF-Input-Dialog
+- **`INSTALL_FAILED_INSUFFICIENT_STORAGE`** bekommt gezielten
+  Hinweis (TV-Speicher aufräumen) + Verweis auf USB-Option
+- **USB-Stick/Zubehoer recherchieren (Herbert)**: Neuer
+  TV-Setup-Menüpunkt — ermittelt das verbundene Gerät per ADB
+  (z.B. Sony BRAVIA 4K VH2), Herbert recherchiert kompatible
+  USB-Sticks (exFAT/NTFS, Kapazität, konkrete Serien),
+  OTG-Kabel/HUB und Sony/LG-Einschränkungen; liefert
+  **klickbare Preisvergleichs-Links** (idealo, HardwareSchotte,
+  geizhals — nur verifizierte Such-URL-Formate, keine
+  404-Deep-Links)
+
+### UI-Lesbarkeit & Klickbarkeit
+
+- **Menü-Selektion** (alle WPF-Pfeilmenüs): dezentes
+  Dunkelgrau `#FF3A3A55` + SemiBold — Eintragsfarben bleiben
+  erhalten (Cyan-/Blau-Varianten waren unleserlich)
+- **Toolbox-Buttons** (GUI-Fenster): nutzen jetzt 1:1 den
+  Main-GUI-Button-Style — milchiger Hover wie in der
+  Hauptansicht
+- **Unapproved-Verb-Warnungen** beim Modul-Import unterdrückt
+  (`-WarningAction SilentlyContinue` an allen Import-Stellen)
+
 # SysPilot 0.9.5.4 beta
 
 ## Der eine Herbert: Ein Gehirn, eine Wahrheit, drei Fenster

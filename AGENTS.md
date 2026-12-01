@@ -97,7 +97,33 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
 - Nicht verwenden: Simultanes $args +=-Füllen
 
 ## Aktuelle Version
-- **0.9.5.4** ist der aktuelle Stand (neu: **Der eine Herbert** —
+- **0.9.5.5** ist der aktuelle Stand (neu: **Herbert-API
+  Idle-Lifecycle** — Auto-Stopp nach `ApiIdleMinutes` (Default
+  30, ai-assist.json, 0=aus), `-Tool herbertwake` als
+  On-Demand-Wecker, Claude-Shortcut enthält Wake-Aufruf;
+  **Internet-Diagnose** — `Invoke-SysPilotAiChat` markiert
+  Totalausfall mit `INTERNET OFFLINE` wenn
+  `Test-SysPilotInternet` offline ist; **VPN-Diagnose** —
+  Pre-Flight-Check vor Connect, Post-Connect-IP-Vergleich
+  (25s), `Get-SysPilotOpenVpnExpectedCountry` (~60 Profile →
+  ISO, warnt bei Exit-IP-Land-Mismatch), Herberts
+  `vpn-status`/`vpn-connect` prüfen beides; **VPN-Tuning** —
+  `New-SysPilotOpenVpnStableProfile` (tun-mtu 1400, mssfix,
+  fragment 1300, DNS 1.1.1.1, persist), Batch-Tuning +
+  `-InPlace`-Modus (.orig-Backup) für .ovpn UND WireGuard
+  (.conf: MTU 1280 + PersistentKeepalive 25); **TV-Setup** —
+  USB-Stick-Recherche via Herbert (`Show-SysPilotTvUsbAdvice`,
+  ADB-Modell-Erkennung, nur verifizierte
+  idealo/HardwareSchotte/geizhals-Such-URLs, klickbare Links),
+  Live-Download-Balken (`Invoke-SysPilotTvDownloadWithProgress`,
+  `\r`-Überschreiben), klickbare Retry/Abbruch-Pfeilmenüs,
+  WPF-Input für IP/Pairing, `INSUFFICIENT_STORAGE`-Hinweis;
+  **UI** — Menü-Selektion `#FF3A3A55`+SemiBold (Farben bleiben),
+  Toolbox-Buttons 1:1 Main-GUI-Style, Unapproved-Verb-Warnungen
+  unterdrückt); **WICHTIG: PS 5.1 liest .psm1 ohne BOM als
+  ANSI → Umlaute in Quelltext = Mojibake, IMMER ASCII-sicher
+  schreiben (`Geraet` nicht `Gerät`)**;
+- **0.9.5.4** (Vorversion; neu: **Der eine Herbert** —
   Vollbild im GUI-Prozess, persistente Runspaces pro Oberfläche,
   geteilter State über alle Oberflächen; **Herbert-API** mit
   AutoStart, SSE-Status-Streaming, DPAPI-Auth (`D1:`-Format,
