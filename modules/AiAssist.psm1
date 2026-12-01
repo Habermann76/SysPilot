@@ -11589,11 +11589,17 @@ function Show-SysPilotAdbRssAssist {
     Write-Host "`n  adb: $adb" -ForegroundColor Cyan
     Write-Host "  Bitte Android-Geraet per USB anschliessen (USB-Debugging an)" -ForegroundColor White
     Write-Host "  oder Wireless Debugging Pairing nutzen." -ForegroundColor DarkGray
-    $devs = & $adb devices 2>$null | Select-String "`tdevice$"
-    if (-not $devs) {
+    while ($true) {
+        $devs = & $adb devices 2>$null | Select-String "`tdevice$"
+        if ($devs) { break }
         Write-Host "  Kein Geraet erkannt - zuerst am Handy 'USB-Debugging erlauben' bestaetigen." -ForegroundColor Yellow
-        Read-SysPilotChoice 'Enter zum erneuten Pruefen, oder leer = abbrechen' | Out-Null
-        return
+        $mi = @(
+            @{ Label='Erneut pruefen'; Color='Green'; Tag='retry' },
+            @{ Label='Abbrechen'; Color='DarkGray'; Tag='abort' }
+        )
+        $r = Show-SysPilotArrowMenu -Items $mi -Title 'Kein Geraet gefunden' -Footer 'Klick/Enter = Auswahl, Esc = Abbruch'
+        if (-not $r -or $r -eq 'abort') { return }
+        Start-Sleep -Seconds 1
     }
     foreach ($d in $devs) { Write-Host "  Geraet: $(($d.Line -split "`t")[0])" -ForegroundColor Green }
     # Play-Store-Suche direkt aufs Geraet feuern (market://search - kein
@@ -11700,9 +11706,10 @@ function Connect-SysPilotTvAdb {
     )
     $im = Show-SysPilotArrowMenu -Items $ipItems -Title 'ADB-Geraet nicht gefunden - naechster Schritt' -Footer 'Enter = Auswahl, Esc = abbruch'
     if (-not $im -or $im -eq 'back') { return $null }
-    $ip = Read-SysPilotChoice 'TV-IP-Adresse (z.B. 192.168.1.50, Enter = abbruch)'
+    $ip = Read-SysPilotInput 'TV-IP-Adresse (z.B. 192.168.1.50, leer = Abbruch)' '' 'ADB-TV-IP'
     if (-not $ip) { return $null }
     $ip = $ip.Trim()
+    if (-not $ip) { return $null }
     Write-Host "  Versuche adb connect ${ip}:5555 ..." -ForegroundColor Cyan
     $r = & $adb connect "${ip}:5555" 2>&1 | Out-String
     Write-Host "  $($r.Trim())" -ForegroundColor DarkGray
@@ -11714,9 +11721,9 @@ function Connect-SysPilotTvAdb {
     # Android TV 11+: Wireless-Debugging-Pairing
     Write-Host "  5555 klappt nicht - Wireless-Debugging-Pairing (Android TV 11+)?" -ForegroundColor Yellow
     Write-Host "  Am TV: Einstellungen > System > Entwickleroptionen > Wireless debugging > Pairing" -ForegroundColor DarkGray
-    $pp = Read-SysPilotChoice 'Pairing-IP:Port (z.B. 192.168.1.50:37123, Enter = ueberspringen)'
+    $pp = Read-SysPilotInput 'Pairing-IP:Port (z.B. 192.168.1.50:37123, leer = ueberspringen)' '' 'ADB-Pairing'
     if ($pp) {
-        $code = Read-SysPilotChoice 'Pairing-Code (6-stellig, steht am TV)'
+        $code = Read-SysPilotInput 'Pairing-Code (6-stellig, steht am TV)' '' 'ADB-Pairing-Code'
         if ($code) {
             $pr = & $adb pair $pp.Trim() $code.Trim() 2>&1 | Out-String
             Write-Host "  pair: $($pr.Trim())" -ForegroundColor DarkGray
@@ -12042,10 +12049,17 @@ function Install-SysPilotTvApk {
         Remove-Item $outF,$errF -Force -ErrorAction SilentlyContinue
         if ($o -match 'Success') { $ok = $true; break }
         Write-Host "  [!] adb install: $($o.Trim())" -ForegroundColor Yellow
+        if ($o -match 'INSUFFICIENT_STORAGE') {
+            Write-Host '  HINWEIS: TV-Speicher voll - unter Einstellungen > Speicher alte Apps/Downloads loeschen, dann erneut versuchen.' -ForegroundColor Yellow
+        }
         if ($attempt -lt 3) {
             Write-Host '  Falls am TV eine Install-Bestaetigung stand: bitte bestaetigen.' -ForegroundColor Yellow
-            $r = Read-SysPilotChoice "(Enter = erneut versuchen, 'a' = abbrechen)"
-            if ("$r".Trim() -match '^(a|abbrechen)$') { break }
+            $mi = @(
+                @{ Label='Erneut versuchen'; Color='Green'; Tag='retry' },
+                @{ Label='Abbrechen'; Color='DarkGray'; Tag='abort' }
+            )
+            $r = Show-SysPilotArrowMenu -Items $mi -Title 'Install fehlgeschlagen' -Footer 'Klick/Enter = Auswahl, Esc = Abbruch'
+            if (-not $r -or $r -eq 'abort') { break }
         }
     }
     if ($ok) { Write-Host "  [OK] $Label installiert" -ForegroundColor Green }
