@@ -572,6 +572,12 @@ function Get-SysPilotOpenVpnExpectedCountry {
         'australien'='AU'; 'japan'='JP'; 'china'='CN'; 'indien'='IN'; 'laos'='LA'
         'belgien'='BE'; 'frankreich'='FR'; 'deutschland'='DE'; 'uk'='GB'; 'usa'='US'
     }
+    # VPNBook-Namensschema: vpnbook-<cc><nr>-tcp443 (cc = ISO-Kuerzel)
+    if ($n -match 'vpnbook-([a-z]{2})\d') {
+        $cc = @{ de='DE'; uk='GB'; us='US'; fr='FR'; ca='CA'; nl='NL'; es='ES'
+                 it='IT'; pl='PL'; ch='CH'; at='AT'; se='SE'; no='NO' }
+        if ($cc.ContainsKey($Matches[1])) { return $cc[$Matches[1]] }
+    }
     foreach ($k in $map.Keys) {
         if ($n -match [regex]::Escape($k)) { return $map[$k] }
     }
