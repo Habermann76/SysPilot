@@ -143,7 +143,13 @@ die den Fortschritt von Version zu Version verfolgen wollen.
   Post-Connect-IP-Vergleich mit Erwartungs-Land
 - **VPN-Profile-Tuning**: stabile `.ovpn`/`.conf`-Varianten
   (MTU 1400/mssfix/fragment, WG MTU 1280 + Keepalive),
-  Batch-Tuning + In-Place-Modus für ganze Anbieter-Ordner
+  Batch-Tuning + In-Place-Modus für ganze Anbieter-Ordner.
+  Kurz: VPN-Pakete zerbrechen auf engen Netzen (z.B. Freifunk)
+  → SysPilot macht die Umschläge kleiner statt sie verloren
+  gehen zu lassen. Herbert (`vpn-status`/`vpn-connect`) meldet
+  automatisch, wenn ein Tunnel läuft, die IP sich aber nicht
+  ändert — samt Ursache (Netz blockiert VPN-Ports, Auth,
+  Provider down).
 - **TV-Setup aufgewertet**: USB-Stick-Recherche per Herbert
   mit klickbaren idealo/HardwareSchotte-Links, Live-
   Download-Balken, alles per Maus klickbar (Retry-Menüs,
