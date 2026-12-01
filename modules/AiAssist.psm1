@@ -12309,7 +12309,11 @@ Antworte KURZ und KONKRET in diesem Format:
 1) USB-Stick-Empfehlung: Dateisystem (exFAT/NTFS - was das Geraet lesen kann), Kapazitaet-Sinn (32/64/128GB),specific Modelle/Serien die bekanntermassen funktionieren (z.B. SanDisk Extreme, Samsung BAR Plus, Kingston DataTraveler)
 2) OTG-Kabel/HUB falls noetig (USB-C auf USB-A bzw. Micro-USB je nach Geraet)
 3) Wichtige Hinweise: exFAT vs NTFS Formatierung unter Windows, 'USB-Speicher' in den TV-Einstellungen aktivieren falls noetig, LG/Sony-spezifische Einschraenkungen (z.B. nur FAT32 bei aelteren Sony-Modellen)
-4) 2-3 konkrete Kauf-Optionen mit ungefaehrem Preis (Amazon/de-Anbieter)
+4) 2-3 konkrete Kauf-Optionen mit Links zu Preisvergleichs-Seiten:
+   - idealo.de (z.B. idealo.de/preisvergleich/OffersOfProduct/XXXX.html oder die Produkt-Suchseite)
+   - hardwareschotte.de (z.B. hardwareschotte.de/preisvergleich/...)
+   - Optional Amazon.de-Link
+   WICHTIG: Gib echte, funktionierende URL-Strukturen an - keine erfundenen Offers-IDs. Wenn du die genaue Produkt-ID nicht kennst, verlinke die Suchseite (z.B. https://www.idealo.de/preisvergleich/Suche/?q=SANDBOX+Extreme+64GB) - die funktioniert immer.
 Nutze dein Wissen ueber das Geraet - bei Unsicherheit sage das klar und nenne die wahrscheinlichste Variante.
 "@
     $r = Invoke-SysPilotAiChat -Prompt $prompt -System 'Du bist ein Hardware-Experte fuer Android-TV/Zubehoer. Antworte knapp, konkret und praktisch auf Deutsch.' -TimeoutSec 180 -Role 'plan'
@@ -12318,6 +12322,17 @@ Nutze dein Wissen ueber das Geraet - bei Unsicherheit sage das klar und nenne di
         Write-Host $r.Text -ForegroundColor White
         Write-Host ''
         Write-Host "  (Quelle: $($r.Provider) / $($r.Model))" -ForegroundColor DarkGray
+        # Preisvergleichs-Links extrahieren und klickbar anbieten
+        $urls = @([regex]::Matches($r.Text, 'https?://[^\s\)\]>"'']+') | ForEach-Object { $_.Value.TrimEnd('.',';',',') } | Select-Object -Unique)
+        $links = @($urls | Where-Object { $_ -match 'idealo|hardwareschotte|amazon|geizhals|mindfactory|alternate|cyberport' })
+        if ($links.Count -gt 0) {
+            $li = @($links | ForEach-Object {
+                $short = if ($_.Length -gt 80) { $_.Substring(0,77) + '...' } else { $_ }
+                @{ Label=$short; Color='Cyan'; Tag=$_ }
+            }) + @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
+            $pick = Show-SysPilotArrowMenu -Items $li -Title 'Preisvergleich-Link oeffnen' -Footer 'Klick/Enter = im Browser oeffnen'
+            if ($pick) { Start-Process $pick }
+        }
     } else {
         Write-Host "  Herbert nicht erreichbar: $($r.Error)" -ForegroundColor Yellow
         Write-Host '  Tipp: Kurze Facts - die meisten Android TVs lesen exFAT; bei Sony/LG aelterer Baujahre oft nur FAT32 -> Stick mit 32GB+ exFAT formatieren.' -ForegroundColor DarkGray
