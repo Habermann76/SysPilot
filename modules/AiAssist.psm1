@@ -12317,7 +12317,25 @@ Antworte KURZ und KONKRET in diesem Format:
    WICHTIG: NUR Such-Seiten-URLs verwenden (Format oben exakt). KEINE Produkt-Deep-Links erfinden - Offers-IDs/Produkt-Slugs sind nicht erratbar und fuehren zu 404.
 Nutze dein Wissen ueber das Geraet - bei Unsicherheit sage das klar und nenne die wahrscheinlichste Variante.
 "@
+    # Internet-Check vor dem KI-Call (Instabilitaet unter Freifunk/Hotspot)
+    try {
+        if (-not (Test-SysPilotInternet)) {
+            Write-Host '  Internet nicht erreichbar - warte kurz auf Wiederkehr ...' -ForegroundColor Yellow
+            [void](Wait-SysPilotInternet -MaxSec 25 -Label 'Herbert')
+        }
+    } catch {}
     $r = Invoke-SysPilotAiChat -Prompt $prompt -System 'Du bist ein Hardware-Experte fuer Android-TV/Zubehoer. Antworte knapp, konkret und praktisch auf Deutsch.' -TimeoutSec 180 -Role 'plan'
+    if (-not ($r.Ok -and $r.Text)) {
+        # Fehler einordnen: Internet weg? Oder Provider-Problem?
+        try {
+            if (-not (Test-SysPilotInternet)) {
+                Write-Host '  Internet ist WEG - Herbert konnte deshalb nicht antworten.' -ForegroundColor Red
+                Write-Host '  (Verbindung pruefen - z.B. VPN-Tunnel/Netzwerk.)' -ForegroundColor DarkGray
+                Read-SysPilotChoice 'Weiter' | Out-Null
+                return
+            }
+        } catch {}
+    }
     if ($r.Ok -and $r.Text) {
         Write-Host ''
         Write-Host $r.Text -ForegroundColor White
