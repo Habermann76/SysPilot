@@ -1877,7 +1877,7 @@ function Show-SysPilotWpfMenu {
       <Setter Property="Foreground" Value="$($pal.Fg)"/>
       <Style.Triggers>
         <Trigger Property="IsSelected" Value="True">
-          <Setter Property="Background" Value="#FF3A3A55"/>
+          <Setter Property="Background" Value="#FF7A7A9E"/>
           <Setter Property="FontWeight" Value="SemiBold"/>
         </Trigger>
       </Style.Triggers>
@@ -1928,7 +1928,7 @@ function Show-SysPilotWpfMenu {
             for ($i = 0; $i -lt $wrapped.Count; $i++) {
                 $cont = $lb.ItemContainerGenerator.ContainerFromIndex($i)
                 if ($cont) {
-                    $fg = $wrapped[$i].ColorHex
+                    $fg = if ($i -eq $lb.SelectedIndex) { '#FF1E1E2E' } else { $wrapped[$i].ColorHex }
                     $cont.Foreground = $bcvt.ConvertFromString($fg)
                 }
             }
@@ -2036,7 +2036,7 @@ function Show-SysPilotWpfMultiSelect {
       <Setter Property="Foreground" Value="$($pal.Fg)"/>
       <Style.Triggers>
         <Trigger Property="IsSelected" Value="True">
-          <Setter Property="Background" Value="#FF3A3A55"/>
+          <Setter Property="Background" Value="#FF7A7A9E"/>
           <Setter Property="FontWeight" Value="SemiBold"/>
         </Trigger>
       </Style.Triggers>
@@ -2143,7 +2143,8 @@ function Show-SysPilotWpfMultiSelect {
                 if (-not $cont) { continue }
                 $cbx = & $findCb $cont
                 if ($cbx) {
-                    $hex = if ($wrapped[$i].Checked) { '#FF9CCC65' }
+                    $hex = if ($i -eq $lb.SelectedIndex) { '#FF1E1E2E' }
+                           elseif ($wrapped[$i].Checked) { '#FF9CCC65' }
                            else { $wrapped[$i].ColorHex }
                     $cbx.Foreground = $bcvt.ConvertFromString($hex)
                 }
