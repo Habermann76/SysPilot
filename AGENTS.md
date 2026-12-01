@@ -1340,10 +1340,11 @@ Wenn GitHub MCP nicht funktioniert, nicht abbrechen: `scripts\github-fallback.ps
 - **Loesung**: VPNBook (kostenlos, kein Account) OpenVPN TCP 443, auf
   dem GL.iNet Opal als Gruppe `VPNBook` (group_id 11824) importiert;
   Tunnel `Primary Tunnel` (tunnel_id 10) via `vpn-client.set_tunnel`
-  umgeschaltet — ACHTUNG: set_tunnel braucht das VOLLSTAENDIGE Tunnel-
-  Objekt (id, name, killswitch, to, from, options), nicht nur
-  {tunnel_id,via,enabled}; sonst wird stillschweigend nichts geaendert
-  (result:[] ohne Effekt). `get_tunnel` liefert die Vorlage.
+  umgeschaltet — funktionierende Minimalform:
+  `{enabled:true,tunnel_id:10,via:{type:'openvpn',client_id:X,
+  group_id:Y}}` (via-Form kommt aus dem UI-Chunk
+  gl-sdk4-ui-ovpnclient.common.js; `via.via` wie 'ovpnclient1' setzt
+  der Server selbst).
   Gruppenzugang via `ovpn-client.set_group {group_id,group_name,
   username,password}` — die Parameternamen sind exakt so, sonst
   "parameter missing".
@@ -1376,6 +1377,23 @@ Wenn GitHub MCP nicht funktioniert, nicht abbrechen: `scripts\github-fallback.ps
   sind UDP → im Freifunk nutzlos; **SquiffNet UND VYPN.net sind laut
   eigener Doku NUR WireGuard** (kein OpenVPN, keine exportierbaren
   Configs) → beide fuer TCP-Umgehung unbrauchbar, APK-RE ergaebig.
+- **VPNJantit (NEU, 2026-12)**: DE-OpenVPN-TCP auf vpnjantit.com —
+  Account `haber667` (Opan-Login) / OpenVPN-User
+  `haber667-vpnjantit.com`, Gruppe `VPNJantit` (group_id 9014) auf dem
+  Opal. Importierte Configs: `gr7.vpnjantit-tcp-992-fixed`
+  (client_id 88522, LAEUFT, Tunnel-IP 192.168.7.217) und
+  `gr7.vpnjantit-tcp-443-fixed` (88523, Port 443 wird vom Freifunk-
+  Knoten DPI-gekappt → "Bad encapsulated packet length", nur Fallback
+  fuer andere Netze). **WICHTIG: vpnjantit-Configs brauchen
+  `data-ciphers AES-128-CBC` + `data-ciphers-fallback AES-128-CBC` im
+  .ovpn** — OpenVPN 2.6 ignoriert `cipher` bei der Verhandlung, sonst
+  "failed to negotiate cipher". Download-URL:
+  `vpnjantit.com/download-openvpn.php?server=gr7` (ZIP mit allen
+  Protokollen). **Free-Account laeuft nur 7 Tage** (hier bis
+  2026-12-08), dann churned der Server → Account+Config muessen neu.
+  Points-System: max 60 Free-Points/User (~30 Tage Premium), 360 Tage
+  nur gegen Bezahlung. Username-Regel: letters+numbers, ≤14 Zeichen,
+  domain-Suffix `-vpnjantit.com` wird automatisch angehaengt.
 - **Herbert**: KiActions `vpn-fix` (Watchdog -Once) und
   `vpnbook-refresh` (Passwort + Reconnect, Risk=medium); Wissensblock
   „VPN / OPAL-ROUTER / FREIFUNK" in `Get-SysPilotHerbertKnowledge`.

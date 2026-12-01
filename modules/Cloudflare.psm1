@@ -578,6 +578,8 @@ function Get-SysPilotOpenVpnExpectedCountry {
                  it='IT'; pl='PL'; ch='CH'; at='AT'; se='SE'; no='NO' }
         if ($cc.ContainsKey($Matches[1])) { return $cc[$Matches[1]] }
     }
+    # VPNJantit-Namensschema: <server>.vpnjantit-<proto>-<port> (gr*=Deutschland)
+    if ($n -match '^(gr|de)\d.*vpnjantit') { return 'DE' }
     foreach ($k in $map.Keys) {
         if ($n -match [regex]::Escape($k)) { return $map[$k] }
     }
