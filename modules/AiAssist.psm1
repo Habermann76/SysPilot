@@ -3606,6 +3606,13 @@ function Invoke-SysPilotAiChat {
         }
     }
     $errOut = $(if ($lastErr) { $lastErr } else { 'Kein Provider antwortete - moeglicherweise alle gerade offline oder in Cooldown.' })
+    # Internet-Check bei Totalausfall: offline vs. Provider-Problem
+    # unterscheiden, damit der User weiss, was zu tun ist.
+    try {
+        if ((Get-Command Test-SysPilotInternet -ErrorAction SilentlyContinue) -and -not (Test-SysPilotInternet)) {
+            $errOut = "INTERNET OFFLINE - Provider-Calls koennen nicht durchkommen (lokale Provider ausgenommen). Verbindung pruefen (VPN/Netzwerk). Details: $errOut"
+        }
+    } catch {}
     return @{ Ok=$false; Text=''; Provider=''; Model=''; Error=$errOut; ToolCalls=@(); ElapsedMs=$swTotal.ElapsedMilliseconds }
 }
 
