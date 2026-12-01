@@ -11693,6 +11693,13 @@ function Connect-SysPilotTvAdb {
             Write-Host '  Keine Auswahl - versuche manuelle IP-Eingabe ...' -ForegroundColor DarkGray
         }
     }
+    # Auswahl per Klick: manuelle IP oder Abbrechen (kein Enter noetig)
+    $ipItems = @(
+        @{ Label='IP-Adresse manuell eingeben (z.B. 192.168.1.50)'; Color='Cyan'; Tag='manual' },
+        @{ Label='Abbrechen'; Color='DarkGray'; Tag='back' }
+    )
+    $im = Show-SysPilotArrowMenu -Items $ipItems -Title 'ADB-Geraet nicht gefunden - naechster Schritt' -Footer 'Enter = Auswahl, Esc = abbruch'
+    if (-not $im -or $im -eq 'back') { return $null }
     $ip = Read-SysPilotChoice 'TV-IP-Adresse (z.B. 192.168.1.50, Enter = abbruch)'
     if (-not $ip) { return $null }
     $ip = $ip.Trim()

@@ -1877,8 +1877,9 @@ function Show-SysPilotWpfMenu {
       <Setter Property="Foreground" Value="$($pal.Fg)"/>
       <Style.Triggers>
         <Trigger Property="IsSelected" Value="True">
-          <Setter Property="Background" Value="#CCE4EAF2"/>
-          <Setter Property="Foreground" Value="#FF1E1E2E"/>
+          <Setter Property="Background" Value="#FF4FC3F7"/>
+          <Setter Property="Foreground" Value="#FF101018"/>
+          <Setter Property="FontWeight" Value="SemiBold"/>
         </Trigger>
       </Style.Triggers>
     </Style>
@@ -2036,8 +2037,9 @@ function Show-SysPilotWpfMultiSelect {
       <Setter Property="Foreground" Value="$($pal.Fg)"/>
       <Style.Triggers>
         <Trigger Property="IsSelected" Value="True">
-          <Setter Property="Background" Value="#CCE4EAF2"/>
-          <Setter Property="Foreground" Value="#FF1E1E2E"/>
+          <Setter Property="Background" Value="#FF4FC3F7"/>
+          <Setter Property="Foreground" Value="#FF101018"/>
+          <Setter Property="FontWeight" Value="SemiBold"/>
         </Trigger>
       </Style.Triggers>
     </Style>
