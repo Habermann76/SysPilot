@@ -929,6 +929,51 @@ function Update-SysPilotOpalVpnBookAuth {
               User=$cred.User; Reconnect=$recon }
 }
 
+function Get-SysPilotVpnJantitAccountFile {
+    return (Join-Path $env:LOCALAPPDATA 'SysPilot\vpnjantit-account.json')
+}
+
+function Save-SysPilotVpnJantitAccount {
+    <# Speichert den vpnjantit-Account (Free-Account laeuft nur ~7 Tage,
+       Server churned dann - laeuft ueber Expiry-Warnung im Watchdog).
+       Passwort DPAPI-verschluesselt. #>
+    param([Parameter(Mandatory)][datetime]$Expires,
+          [string]$Server = 'gr7', [int]$GroupId = 9014,
+          [Parameter(Mandatory)][string]$User,
+          [Parameter(Mandatory)][string]$Pass)
+    @{ Server=$Server; GroupId=$GroupId; User=$User
+       Pass=(_Protect-SysPilotLocalSecret $Pass)
+       Expires=$Expires.ToString('s'); Saved=(Get-Date).ToString('s') } |
+        ConvertTo-Json | Set-Content (Get-SysPilotVpnJantitAccountFile) -Encoding UTF8
+    return @{ Ok=$true }
+}
+
+function Get-SysPilotVpnJantitAccount {
+    $f = Get-SysPilotVpnJantitAccountFile
+    if (-not (Test-Path $f)) { return $null }
+    try {
+        $j = Get-Content $f -Raw | ConvertFrom-Json
+        $exp = [datetime]::MinValue
+        [void][datetime]::TryParse([string]$j.Expires, [ref]$exp)
+        if ($exp -eq [datetime]::MinValue) { $exp = $null }
+        return @{ Server=[string]$j.Server; GroupId=[int]$j.GroupId
+                  User=[string]$j.User
+                  Pass=(_Unprotect-SysPilotLocalSecret ([string]$j.Pass))
+                  Expires=$exp }
+    } catch { return $null }
+}
+
+function Get-SysPilotVpnJantitStatus {
+    <# Account-Status + Restlaufzeit. Expiring=$true ab <=3 Tagen. #>
+    $a = Get-SysPilotVpnJantitAccount
+    if (-not $a) { return @{ Ok=$false; Error='Kein VPNJantit-Account gespeichert (Save-SysPilotVpnJantitAccount)' } }
+    $days = $null
+    if ($a.Expires) { $days = [math]::Floor(($a.Expires - (Get-Date)).TotalDays) }
+    return @{ Ok=$true; Server=$a.Server; GroupId=$a.GroupId; User=$a.User
+              Expires=$a.Expires; DaysLeft=$days
+              Expiring=($null -ne $days -and $days -le 3 -and $days -ge -30) }
+}
+
 function Get-SysPilotOpalVpnCandidates {
     <# Alle Configs derselben Art/Land-Klasse wie der aktive Tunnel,
        sortiert: aktueller zuerst, dann Rest des Landes. #>
@@ -1017,6 +1062,17 @@ function Watch-SysPilotOpalVpnFailover {
         $tun = @($list | Where-Object { $_.enabled }) | Select-Object -First 1
         if (-not $tun) { $res.Detail = 'Kein aktiver Tunnel auf dem Opal.'; return $res }
         $res.Detail = "Tunnel: $($tun.peer_name) ($($tun.type))"
+        # VPNJantit-Expiry-Warnung (Free-Account churned nach ~7 Tagen)
+        $vjWarn = ''
+        try {
+            if ("$($tun.peer_name)" -match 'vpnjantit') {
+                $vj = Get-SysPilotVpnJantitStatus
+                if ($vj.Ok -and $vj.Expiring) {
+                    $vjWarn = " | ACHTUNG: VPNJantit-Account laeuft in $($vj.DaysLeft) Tag(en) ab ($($vj.Expires.ToString('yyyy-MM-dd'))) - neuen Account auf vpnjantit.com anlegen!"
+                    Write-Host "  [!] VPNJantit-Account laeuft in $($vj.DaysLeft) Tag(en) ab - Erneuerung noetig!" -ForegroundColor Magenta
+                }
+            }
+        } catch {}
         $cands = @(Get-SysPilotOpalVpnCandidates -Tunnel $tun)
         # <2 Kandidaten = keine Alternativen - Watchdog laeuft trotzdem
         # weiter (Health-Check), Rotations-Zweig behandelt den
@@ -1053,13 +1109,13 @@ function Watch-SysPilotOpalVpnFailover {
             if ($healthy) {
                 $res.Ok = $true; $res.Action = 'healthy'; $okN++
                 $pwRetried = $false  #healthy -> Refresh-Budget zuruecksetzen
-                if (-not $announced) { $res.Detail = "OK: $($tun.peer_name), rx=$rx B" + $(if($expected){", Land $expected"}) ; $announced=$true }
+                if (-not $announced) { $res.Detail = "OK: $($tun.peer_name), rx=$rx B" + $(if($expected){", Land $expected"}) + $vjWarn ; $announced=$true }
                 if ($okN % 10 -eq 0) { Write-Host "  [OK] Tunnel gesund: $($tun.peer_name) (rx=$rx B)" -ForegroundColor Green }
                 if ($Once) { return $res }
                 continue
             }
             if ($age -lt $GraceSec) {
-                if ($Once) { $res.Detail = "Verbindet noch (rx=$rx, Grace ${GraceSec}s)"; return $res }
+                if ($Once) { $res.Detail = "Verbindet noch (rx=$rx, Grace ${GraceSec}s)$vjWarn"; return $res }
                 continue
             }
             # tot -> rotieren (oder bei Einzel-Config: Passwort-Refresh)
@@ -1077,7 +1133,7 @@ function Watch-SysPilotOpalVpnFailover {
                         Write-Host "  [i] Passwort-Refresh nicht moeglich: $($pw.Error)" -ForegroundColor DarkYellow
                     } catch { Write-Host "  [i] Passwort-Refresh fehlgeschlagen: $($_.Exception.Message)" -ForegroundColor DarkYellow }
                 }
-                if ($Once) { $res.Detail = 'Tunnel tot, keine Alternativen, Passwort-Refresh bereits versucht.'; return $res }
+                if ($Once) { $res.Detail = "Tunnel tot, keine Alternativen, Passwort-Refresh bereits versucht.$vjWarn"; return $res }
                 continue
             }
             $idx = ($idx + 1) % $cands.Count
@@ -1105,7 +1161,7 @@ function Watch-SysPilotOpalVpnFailover {
                 }
                 Write-Host '  [FAIL] Alle Configs durch - Tunnel wird deaktiviert (Netz blockiert vermutlich VPN-Ports).' -ForegroundColor Red
                 try { Invoke-SysPilotOpalRpc -Namespace 'vpn-client' -Func 'set_tunnel' -Args @{ tunnel_id=10; enabled=$false } | Out-Null } catch {}
-                $res.Action='exhausted'; $res.Rotations=$rot; $res.Detail='Alle Kandidaten ohne Traffic - Tunnel aus.'; return $res
+                $res.Action='exhausted'; $res.Rotations=$rot; $res.Detail="Alle Kandidaten ohne Traffic - Tunnel aus.$vjWarn"; return $res
             }
             if ($Once) { $res.Rotations=$rot; $res.Detail="rotiert zu $($next.Name)"; return $res }
         }
@@ -1648,5 +1704,7 @@ Export-ModuleMember -Function `
     Invoke-SysPilotOpalRpc, Get-SysPilotOpalVpnStatus, Get-SysPilotOpalVpnCandidates, `
     Get-SysPilotOpalOvpnGroups, Get-SysPilotVpnBookCredentials, `
     Update-SysPilotOpalVpnBookAuth, `
+    Get-SysPilotVpnJantitAccountFile, Save-SysPilotVpnJantitAccount, `
+    Get-SysPilotVpnJantitAccount, Get-SysPilotVpnJantitStatus, `
     Set-SysPilotOpalVpnPeer, Watch-SysPilotOpalVpnFailover, `
     Show-SysPilotVpnDealsInfo, Show-SysPilotOpenVpnMenu
