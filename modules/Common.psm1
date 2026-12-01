@@ -1877,8 +1877,8 @@ function Show-SysPilotWpfMenu {
       <Setter Property="Foreground" Value="$($pal.Fg)"/>
       <Style.Triggers>
         <Trigger Property="IsSelected" Value="True">
-          <Setter Property="Background" Value="#FF4FC3F7"/>
-          <Setter Property="Foreground" Value="#FF101018"/>
+          <Setter Property="Background" Value="#FF2D4A6B"/>
+          <Setter Property="Foreground" Value="#FFEAF2FF"/>
           <Setter Property="FontWeight" Value="SemiBold"/>
         </Trigger>
       </Style.Triggers>
@@ -1929,7 +1929,7 @@ function Show-SysPilotWpfMenu {
             for ($i = 0; $i -lt $wrapped.Count; $i++) {
                 $cont = $lb.ItemContainerGenerator.ContainerFromIndex($i)
                 if ($cont) {
-                    $fg = if ($i -eq $lb.SelectedIndex) { '#FF101018' } else { $wrapped[$i].ColorHex }
+                    $fg = if ($i -eq $lb.SelectedIndex) { '#FFEAF2FF' } else { $wrapped[$i].ColorHex }
                     $cont.Foreground = $bcvt.ConvertFromString($fg)
                 }
             }
@@ -2037,8 +2037,8 @@ function Show-SysPilotWpfMultiSelect {
       <Setter Property="Foreground" Value="$($pal.Fg)"/>
       <Style.Triggers>
         <Trigger Property="IsSelected" Value="True">
-          <Setter Property="Background" Value="#FF4FC3F7"/>
-          <Setter Property="Foreground" Value="#FF101018"/>
+          <Setter Property="Background" Value="#FF2D4A6B"/>
+          <Setter Property="Foreground" Value="#FFEAF2FF"/>
           <Setter Property="FontWeight" Value="SemiBold"/>
         </Trigger>
       </Style.Triggers>
@@ -2145,7 +2145,7 @@ function Show-SysPilotWpfMultiSelect {
                 if (-not $cont) { continue }
                 $cbx = & $findCb $cont
                 if ($cbx) {
-                    $hex = if ($i -eq $lb.SelectedIndex) { '#FF101018' }
+                    $hex = if ($i -eq $lb.SelectedIndex) { '#FFEAF2FF' }
                            elseif ($wrapped[$i].Checked) { '#FF9CCC65' }
                            else { $wrapped[$i].ColorHex }
                     $cbx.Foreground = $bcvt.ConvertFromString($hex)
