@@ -1377,6 +1377,12 @@ Wenn GitHub MCP nicht funktioniert, nicht abbrechen: `scripts\github-fallback.ps
   sind UDP → im Freifunk nutzlos; **SquiffNet UND VYPN.net sind laut
   eigener Doku NUR WireGuard** (kein OpenVPN, keine exportierbaren
   Configs) → beide fuer TCP-Umgehung unbrauchbar, APK-RE ergaebig.
+  **APK-Analyse liteapks/apktime (2026-12)**: SnapVPN + VPN Proxy
+  Master = identische `co.allconnected`/ServerGuard-Engine —
+  Serverliste/Configs verschluesselt + nur per `/mms/*`-API mit
+  Device-OAuth (`*.nexovatica.com`), Protokolle ipsec/issr/xray →
+  kein exportierbares OpenVPN-Material, APK-RE zwecklos. TurboVPN/
+  HolaVPN Free ebenso geschlossen ohne Config-Export.
 - **VPNJantit (NEU, 2026-12)**: DE-OpenVPN-TCP auf vpnjantit.com —
   Account `haber667` (Opan-Login) / OpenVPN-User
   `haber667-vpnjantit.com`, Gruppe `VPNJantit` (group_id 9014) auf dem
