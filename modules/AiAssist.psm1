@@ -12050,7 +12050,8 @@ function Install-SysPilotTvApk {
         if ($o -match 'Success') { $ok = $true; break }
         Write-Host "  [!] adb install: $($o.Trim())" -ForegroundColor Yellow
         if ($o -match 'INSUFFICIENT_STORAGE') {
-            Write-Host '  HINWEIS: TV-Speicher voll - unter Einstellungen > Speicher alte Apps/Downloads loeschen, dann erneut versuchen.' -ForegroundColor Yellow
+            Write-Host '  HINWEIS: TV-Speicher voll - unter Einstellungen > Speicher alte Apps/Downloads loeschen.' -ForegroundColor Yellow
+            Write-Host '  Alternativ: TV-Setup > "USB-Stick/Zubehoer fuer TV recherchieren" - Herbert findet kompatible Sticks/OTG-Kabel.' -ForegroundColor DarkCyan
         }
         if ($attempt -lt 3) {
             Write-Host '  Falls am TV eine Install-Bestaetigung stand: bitte bestaetigen.' -ForegroundColor Yellow
@@ -12281,6 +12282,49 @@ function Get-SysPilotApkPortalCatalog {
     return @($out)
 }
 
+function Show-SysPilotTvUsbAdvice {
+    <# Herbert recherchiert kompatibles USB-Zubehoer (Sticks, OTG-Kabel,
+       ExFAT-Hubs) fuer das per ADB verbundene TV/Box/Handy. #>
+    param([string]$Serial = '')
+    $adb = Get-SysPilotAdbExe
+    $kind = ''; $mfr = ''; $model = ''
+    if ($adb) {
+        try {
+            $info = Get-SysPilotAdbDeviceKind -Serial $Serial
+            $kind = $info.Kind; $mfr = $info.Manufacturer; $model = $info.Model
+        } catch {}
+    }
+    if (-not $model) {
+        $model = Read-SysPilotInput 'TV/Box-Modell (z.B. Sony BRAVIA VH2, Fire TV Stick 4K)' '' 'TV-Modell'
+        if (-not $model) { return }
+    }
+    $devTxt = "$mfr $model".Trim()
+    if ($kind) { $devTxt += " ($kind)" }
+    Write-Host "`n  Gerät: $devTxt" -ForegroundColor Cyan
+    Write-Host '  Herbert recherchiert kompatible USB-Sticks / OTG-Zubehoer ...' -ForegroundColor DarkCyan
+    $prompt = @"
+Recherchiere fuer das Android-Geraet '$devTxt' kompatibles USB-Zubehoer.
+Kontext: Der Nutzer will APKs/Medien auf das Geraet bringen (Sideload per ADB laeuft, aber der interne Speicher ist oft voll - z.B. INSTALL_FAILED_INSUFFICIENT_STORAGE).
+Antworte KURZ und KONKRET in diesem Format:
+1) USB-Stick-Empfehlung: Dateisystem (exFAT/NTFS - was das Geraet lesen kann), Kapazitaet-Sinn (32/64/128GB),specific Modelle/Serien die bekanntermassen funktionieren (z.B. SanDisk Extreme, Samsung BAR Plus, Kingston DataTraveler)
+2) OTG-Kabel/HUB falls noetig (USB-C auf USB-A bzw. Micro-USB je nach Geraet)
+3) Wichtige Hinweise: exFAT vs NTFS Formatierung unter Windows, 'USB-Speicher' in den TV-Einstellungen aktivieren falls noetig, LG/Sony-spezifische Einschraenkungen (z.B. nur FAT32 bei aelteren Sony-Modellen)
+4) 2-3 konkrete Kauf-Optionen mit ungefaehrem Preis (Amazon/de-Anbieter)
+Nutze dein Wissen ueber das Geraet - bei Unsicherheit sage das klar und nenne die wahrscheinlichste Variante.
+"@
+    $r = Invoke-SysPilotAiChat -Prompt $prompt -System 'Du bist ein Hardware-Experte fuer Android-TV/Zubehoer. Antworte knapp, konkret und praktisch auf Deutsch.' -TimeoutSec 180 -Role 'plan'
+    if ($r.Ok -and $r.Text) {
+        Write-Host ''
+        Write-Host $r.Text -ForegroundColor White
+        Write-Host ''
+        Write-Host "  (Quelle: $($r.Provider) / $($r.Model))" -ForegroundColor DarkGray
+    } else {
+        Write-Host "  Herbert nicht erreichbar: $($r.Error)" -ForegroundColor Yellow
+        Write-Host '  Tipp: Kurze Facts - die meisten Android TVs lesen exFAT; bei Sony/LG aelterer Baujahre oft nur FAT32 -> Stick mit 32GB+ exFAT formatieren.' -ForegroundColor DarkGray
+    }
+    Read-SysPilotChoice 'Weiter' | Out-Null
+}
+
 function Show-SysPilotTvSetup {
     <# TV-Assistent: ADB-Verbindung, Debloat (CleanYourTV-Stil),
        Sideload (APK + Downloader-Codes), App-Katalog, Launcher. #>
@@ -12302,6 +12346,7 @@ function Show-SysPilotTvSetup {
             @{ Label='Launcher waehlen (Projectivy, FLauncher, ATV ...)'; Color='Green'; Tag='launcher' },
             @{ Label='Fire-TV-Sideload: Downloader-Codes erklaert'; Color='Cyan'; Tag='firetv' },
             @{ Label='Smartphone/Tablet (Android + iOS): Sideload-Guide'; Color='Green'; Tag='phone' },
+            @{ Label='USB-Stick/Zubehoer fuer TV recherchieren (Herbert)'; Color='Magenta'; Tag='usb' },
             @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
         )
         $sel = Show-SysPilotArrowMenu -Items $items -Title 'TV-Setup (Android TV / Fire TV / Smartphone)' -Footer 'Enter = Aktion, Esc = zurueck'
@@ -12486,6 +12531,10 @@ function Show-SysPilotTvSetup {
             }
             'phone' {
                 Show-SysPilotMobileSideload
+                continue
+            }
+            'usb' {
+                Show-SysPilotTvUsbAdvice -Serial $script:_tvSerial
                 continue
             }
         }
