@@ -1338,11 +1338,23 @@ Wenn GitHub MCP nicht funktioniert, nicht abbrechen: `scripts\github-fallback.ps
   Auth-Problem: Pakete bekommen schlicht keine Antwort. Cloudflare WARP
   (WG, UDP 2408) ebenfalls tot. **TCP 443 kommt fast immer durch.**
 - **Loesung**: VPNBook (kostenlos, kein Account) OpenVPN TCP 443, auf
-  dem GL.iNet Opal als Gruppe `VPNBook` importiert; Tunnel `Primary
-  Tunnel` (tunnel_id 10) via `vpn-client.set_tunnel` umgeschaltet.
+  dem GL.iNet Opal als Gruppe `VPNBook` (group_id 11824) importiert;
+  Tunnel `Primary Tunnel` (tunnel_id 10) via `vpn-client.set_tunnel`
+  umgeschaltet — ACHTUNG: set_tunnel braucht das VOLLSTAENDIGE Tunnel-
+  Objekt (id, name, killswitch, to, from, options), nicht nur
+  {tunnel_id,via,enabled}; sonst wird stillschweigend nichts geaendert
+  (result:[] ohne Effekt). `get_tunnel` liefert die Vorlage.
   Gruppenzugang via `ovpn-client.set_group {group_id,group_name,
   username,password}` — die Parameternamen sind exakt so, sonst
   "parameter missing".
+- **VPNBook-Fleet**: 10 TCP-443-Configs in Gruppe 11824 —
+  vpnbook-de20/de220, fr200/fr231, uk205/uk68, us16/us178, ca149/ca196
+  (Download: vpnbook.com/api/openvpn?hostname=<host>&protocol=tcp443&ip=<ip>).
+  `ovpn-client.add_config` hat kein stabiles Params-Schema → Import
+  zuverlaessig nur ueber UI-Upload (Browser-Injection via DataTransfer
+  funktioniert, siehe BrowserOS-neo run + input[type=file]).
+  `Get-SysPilotOpenVpnExpectedCountry` mappt vpnbook-<cc><nr> auf ISO
+  (de→DE, uk→GB, us→US, fr→FR, ca→CA, ...).
 - **VPNBook-Passwort rotiert ~woechentlich** — niemals raten:
   `Get-SysPilotVpnBookCredentials` scraped das aktuelle Passwort live
   von vpnbook.com/freevpn/openvpn; `Update-SysPilotOpalVpnBookAuth
@@ -1360,8 +1372,9 @@ Wenn GitHub MCP nicht funktioniert, nicht abbrechen: `scripts\github-fallback.ps
   Client-Admin). `repeater.connect` wechselt den Uplink-SSID.
 - **Diagnose-Schnelltest**: `rx=0` + `tx>0` = UDP blockiert → TCP-
   Transport waehlen, nicht an MTU/Passwort schrauben. WireGuard-Apps
-  (SquiffNet o.ae.) sind UDP → im Freifunk nutzlos; APK-RE lohnt nur
-  bei TCP/maskiertem Transport.
+  sind UDP → im Freifunk nutzlos; **SquiffNet UND VYPN.net sind laut
+  eigener Doku NUR WireGuard** (kein OpenVPN, keine exportierbaren
+  Configs) → beide fuer TCP-Umgehung unbrauchbar, APK-RE ergaebig.
 - **Herbert**: KiActions `vpn-fix` (Watchdog -Once) und
   `vpnbook-refresh` (Passwort + Reconnect, Risk=medium); Wissensblock
   „VPN / OPAL-ROUTER / FREIFUNK" in `Get-SysPilotHerbertKnowledge`.
