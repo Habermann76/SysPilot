@@ -336,7 +336,7 @@ function Get-SysPilotMcpTools {
                 $ps.RunspacePool = $pool
                 [void]$ps.AddScript({
                     param($mod, $srv)
-                    Import-Module $mod -Force -ErrorAction SilentlyContinue
+                    Import-Module $mod -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
                     $r = Invoke-SysPilotMcpRpc -Server $srv -Method 'tools/list' -Params @{} -TimeoutSec 20
                     if ($r.Ok -and $r.Result.tools) {
                         foreach ($t in @($r.Result.tools)) {

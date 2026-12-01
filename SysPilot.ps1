@@ -21,7 +21,7 @@ $script:Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 # angezeigt (Parse-Fehlerflut unterdruecken, Ursache bleibt im Log).
 Get-ChildItem (Join-Path $script:Root 'modules') -Filter '*.psm1' | ForEach-Object {
     try {
-        Import-Module $_.FullName -Force -Global -ErrorAction SilentlyContinue
+        Import-Module $_.FullName -Force -Global -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
         $m = Get-Module $_.BaseName
         if (-not $m -or $m.Path -ne $_.FullName) { throw "Modul nicht geladen" }
     } catch {
@@ -125,7 +125,7 @@ if (-not $Tool -and -not $FromGui -and -not $Autopilot -and -not $Guardian -and 
 # syspilot://-Protokoll (z.B. aus der Pilot-Herbert-Browser-Extension):
 # 'syspilot://repo/Owner/Name' oeffnet den gefuehrten KI-Installations-Assistenten
 if ($ProtocolRepo) {
-    Import-Module (Join-Path $script:Root 'modules\AiAssist.psm1') -Force -ErrorAction SilentlyContinue
+    Import-Module (Join-Path $script:Root 'modules\AiAssist.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
     if (Get-Command Show-SysPilotAiGuidedInstall -ErrorAction SilentlyContinue) {
         Show-SysPilotAiGuidedInstall -Repo $ProtocolRepo
     } else {
@@ -826,7 +826,7 @@ function Invoke-SysPilotTool {
         # On-Demand-Wecker fuer den Idle-Auto-Stopp: startet den
         # Server falls noetig und kehrt zurueck, sobald er laeuft.
         'herbertwake'  {
-            Import-Module (Join-Path $script:Root 'modules\AiAssist.psm1') -Force -ErrorAction SilentlyContinue
+            Import-Module (Join-Path $script:Root 'modules\AiAssist.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
             $st = Ensure-SysPilotHerbertApi -TimeoutSec 60
             if ($st.Running) {
                 try { [void](Invoke-WebRequest -Uri "$($st.Url)/health" -UseBasicParsing -TimeoutSec 5) } catch {}
@@ -873,10 +873,10 @@ function Invoke-SysPilotTool {
         'drvstudio'    { Show-SysPilotDriverStudioWindow; return }
         'privacyfix'   { Show-SysPilotPrivacyFix; return }
         'herbertset'   { Invoke-SysPilotSettingsAssistant; return }
-        'herbert'      { Import-Module (Join-Path $script:Root 'modules\AiAssist.psm1') -Force -ErrorAction SilentlyContinue; Show-SysPilotHerbertAssistant -Context 'SysPilot Hauptmenue'; Read-SysPilotChoice 'Weiter' | Out-Null; return }
-        'herbertfull'  { Import-Module (Join-Path $script:Root 'modules\AiAssist.psm1') -Force -ErrorAction SilentlyContinue; Show-SysPilotHerbertAssistant -Fullscreen -Context 'SysPilot Hauptmenue'; return }
+        'herbert'      { Import-Module (Join-Path $script:Root 'modules\AiAssist.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue; Show-SysPilotHerbertAssistant -Context 'SysPilot Hauptmenue'; Read-SysPilotChoice 'Weiter' | Out-Null; return }
+        'herbertfull'  { Import-Module (Join-Path $script:Root 'modules\AiAssist.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue; Show-SysPilotHerbertAssistant -Fullscreen -Context 'SysPilot Hauptmenue'; return }
         'herbertonboard' {
-            Import-Module (Join-Path $script:Root 'modules\AiAssist.psm1') -Force -ErrorAction SilentlyContinue
+            Import-Module (Join-Path $script:Root 'modules\AiAssist.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
             if (Get-Command Show-SysPilotHerbertOnboarding -ErrorAction SilentlyContinue) {
                 Show-SysPilotHerbertOnboarding
                 Read-SysPilotChoice 'Weiter' | Out-Null
@@ -884,25 +884,25 @@ function Invoke-SysPilotTool {
             return
         }
         'tvsetup' {
-            Import-Module (Join-Path $script:Root 'modules\AiAssist.psm1') -Force -ErrorAction SilentlyContinue
+            Import-Module (Join-Path $script:Root 'modules\AiAssist.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
             if (Get-Command Show-SysPilotTvSetup -ErrorAction SilentlyContinue) { Show-SysPilotTvSetup }
             else { Write-Host "  [!] TV-Setup nicht verfuegbar." -ForegroundColor Yellow }
             return
         }
         'mobilesideload' {
-            Import-Module (Join-Path $script:Root 'modules\AiAssist.psm1') -Force -ErrorAction SilentlyContinue
+            Import-Module (Join-Path $script:Root 'modules\AiAssist.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
             if (Get-Command Show-SysPilotMobileSideload -ErrorAction SilentlyContinue) { Show-SysPilotMobileSideload }
             else { Write-Host "  [!] Mobil-Sideload nicht verfuegbar." -ForegroundColor Yellow }
             return
         }
         'seclab' {
-            Import-Module (Join-Path $script:Root 'modules\AiAssist.psm1') -Force -ErrorAction SilentlyContinue
+            Import-Module (Join-Path $script:Root 'modules\AiAssist.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
             if (Get-Command Show-SysPilotSecLabSetup -ErrorAction SilentlyContinue) { Show-SysPilotSecLabSetup }
             else { Write-Host "  [!] Security-Lab nicht verfuegbar." -ForegroundColor Yellow }
             return
         }
         'rsscenter' {
-            Import-Module (Join-Path $script:Root 'modules\AiAssist.psm1') -Force -ErrorAction SilentlyContinue
+            Import-Module (Join-Path $script:Root 'modules\AiAssist.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
             if (Get-Command Show-SysPilotRssCenter -ErrorAction SilentlyContinue) { Show-SysPilotRssCenter }
             else { Write-Host "  [!] RSS-Center nicht verfuegbar." -ForegroundColor Yellow }
             return

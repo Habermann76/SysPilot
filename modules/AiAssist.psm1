@@ -37,7 +37,7 @@ function Protect-SysPilotSecret {
     } catch {}
     # Fallback: SecureString-Format (nur wenn Security-Modul ladbar)
     if (-not (Get-Command ConvertTo-SecureString -ErrorAction SilentlyContinue)) {
-        try { Import-Module Microsoft.PowerShell.Security -Force -ErrorAction Stop } catch {}
+        try { Import-Module Microsoft.PowerShell.Security -Force -ErrorAction Stop -WarningAction SilentlyContinue } catch {}
     }
     try {
         $sec = ConvertTo-SecureString $Plain -AsPlainText -Force
@@ -59,7 +59,7 @@ function Unprotect-SysPilotSecret {
     }
     # Alt-Format: SecureString-DPAPI (braucht Microsoft.PowerShell.Security)
     if (-not (Get-Command ConvertTo-SecureString -ErrorAction SilentlyContinue)) {
-        try { Import-Module Microsoft.PowerShell.Security -Force -ErrorAction Stop } catch {}
+        try { Import-Module Microsoft.PowerShell.Security -Force -ErrorAction Stop -WarningAction SilentlyContinue } catch {}
     }
     try {
         $sec = ConvertTo-SecureString $Cipher
@@ -5418,7 +5418,7 @@ function Get-SysPilotHfRepoFilesBatch {
             $ps.RunspacePool = $pool
             [void]$ps.AddScript({
                 param($mod, $id)
-                Import-Module $mod -Force -ErrorAction SilentlyContinue
+                Import-Module $mod -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
                 @(Get-SysPilotHfModelFiles -RepoId $id)
             }).AddArgument($modPath).AddArgument($rid)
             $handles += @{ Ps=$ps; Id=$rid; H=$ps.BeginInvoke() }
@@ -6911,7 +6911,7 @@ function Invoke-SysPilotKaggleKernelPush {
     )
     if (-not (Get-Command Invoke-SysPilotMonitoredProcess -ErrorAction SilentlyContinue)) {
         $cm = Join-Path $PSScriptRoot 'Common.psm1'
-        if (Test-Path $cm) { try { Import-Module $cm -Force -ErrorAction Stop } catch {} }
+        if (Test-Path $cm) { try { Import-Module $cm -Force -ErrorAction Stop -WarningAction SilentlyContinue } catch {} }
     }
     $st = Get-SysPilotKaggleStatus
     if (-not $st.Cli) { return @{ Ok=$false; Ref=''; Dir=''; Error='kaggle CLI nicht gefunden (pip install kaggle).' } }
@@ -9752,7 +9752,7 @@ function Show-SysPilotHerbertOnboarding {
         $job = Start-Job -ScriptBlock {
             param($md, $klist, $lbl)
             Write-Output 'Initialisiere (lade benoetigte Module) ...'
-            Get-ChildItem $md -Filter '*.psm1' | ForEach-Object { try { Import-Module $_.FullName -Force -ErrorAction SilentlyContinue } catch {} }
+            Get-ChildItem $md -Filter '*.psm1' | ForEach-Object { try { Import-Module $_.FullName -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue } catch {} }
             Write-Output 'Module bereit - starte Installationen.'
             $i = 0; $n = $klist.Count
             foreach ($k in $klist) {
@@ -11942,7 +11942,7 @@ function Invoke-SysPilotTvDownloadWithProgress {
     $q = New-Object 'System.Collections.Concurrent.ConcurrentQueue[object]'
     $code = @'
 param($modDir,$u,$o,$l,$pq)
-Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
+Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
 try {
     $ok = Invoke-SysPilotSmartFileDownload -Uri $u -OutFile $o -Label $l -TimeoutSec 900 -ProgressQueue $pq
     @{ Ok=[bool]$ok; Err='' }

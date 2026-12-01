@@ -1,4 +1,4 @@
-﻿# =====================================================================
+# =====================================================================
 # AppStore.psm1 - SysPilot "Megastore"
 # =====================================================================
 # Baut einen lokalen App-Index (Inhaltsverzeichnis) aus:
@@ -384,7 +384,7 @@ function Add-SysPilotAiIndexCategories {
     if ($miss.Count -eq 0) { return 0 }
     # Common/AiAssist bei Bedarf nachladen (headless Aufruf ohne GUI)
     if (-not (Get-Command Import-SysPilotModule -ErrorAction SilentlyContinue)) {
-        Import-Module (Join-Path $PSScriptRoot 'Common.psm1') -Force -ErrorAction SilentlyContinue
+        Import-Module (Join-Path $PSScriptRoot 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
     }
     # Provider verfuegbar? (Import + Enabled-Check)
     try {
@@ -908,8 +908,8 @@ function Show-SysPilotAppRelations {
     $entryJson = $Entry | ConvertTo-Json -Depth 6 -Compress
 
     $jobCode = @'
-Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'AppStore.psm1') -Force -ErrorAction SilentlyContinue
+Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'AppStore.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
 $q=$sdQueue
 $e = $entryJson | ConvertFrom-Json
 try {
@@ -1442,9 +1442,9 @@ function Show-SysPilotAppStoreWindow {
     # Install-Handler (runspace)
     $fc._stRs=$null;$fc._stPs=$null;$fc._stAsync=$null
     $installCode = @'
-Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue
+Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
 $q=$sdQueue
 $say={param($m) if($q){$q.Enqueue([string]$m)}}
 $q.Enqueue('::PROG|1/1|Install|' + $instName)
@@ -1454,7 +1454,7 @@ if($r.Ok){& $say "[OK] $instName installiert ($instMgr)"}else{
   & $say "[FAIL] $instName : $($r.Error)"
   & $say 'Herbert Auto-Fix: analysiere Fehler und versucht Loesung ...'
   try {
-    Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue
+    Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
     if(Get-Command Invoke-SysPilotAutoInstallFix -ErrorAction SilentlyContinue){
       $fix = Invoke-SysPilotAutoInstallFix -AppName $instName -AppId $instId -FailedManager $instMgr -ErrorText ([string]$r.Error) -OnProgress $say
       if($fix.Ok){& $say "[OK] Auto-Fix erfolgreich: $($fix.Detail)"}else{& $say "[MANUELL] $($fix.Detail)"}
@@ -1507,11 +1507,11 @@ $q.Enqueue('::PROG|1/1|Install|')
 
     # Index-Rebuild-Job
     $rebuildCode = @'
-Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'AppStore.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'PortableTools.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue
+Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'AppStore.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'PortableTools.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
 $q=$sdQueue
 $say={param($m) if($q){$q.Enqueue([string]$m)}}
 $script:_rpi=0
@@ -1527,9 +1527,9 @@ $q.Enqueue("INDEX_DONE|$($doc.Count)|$($doc.Built)")
     # KI-Sort-Job: 'Sonstige'-Eintraege per Herbert klassifizieren,
     # Index bleibt erhalten (nur Cat-Felder + Cache werden aktualisiert)
     $aiSortCode = @'
-Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'AppStore.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'AiAssist.psm1') -Force -ErrorAction SilentlyContinue
+Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'AppStore.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'AiAssist.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
 $q=$sdQueue
 $say={param($m) if($q){$q.Enqueue([string]$m)}}
 $r = Update-SysPilotIndexSonstige -MaxBatches 60 -OnProgress $say
@@ -1541,9 +1541,9 @@ $q.Enqueue("AI_SORT_DONE|$($r.Changed)|$($r.Before)|$($r.Rest)|$($r.Ok)")
 
     # Batch-Install-Job: alle abgehakten Karten nacheinander per PM
     $batchCode = @'
-Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue
+Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
 $q=$sdQueue
 $say={param($m) if($q){$q.Enqueue([string]$m)}}
 $tot=@($instList).Count;$i=0
@@ -1555,7 +1555,7 @@ foreach($it in $instList){
   if($r.Ok){& $say "[OK] $($it.Name) ($($it.Mgr))"}else{
     & $say "[FAIL] $($it.Name) : $($r.Error)"
     try {
-      Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue
+      Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
       if(Get-Command Invoke-SysPilotAutoInstallFix -ErrorAction SilentlyContinue){
         $fix = Invoke-SysPilotAutoInstallFix -AppName $it.Name -AppId $it.Id -FailedManager $it.Mgr -ErrorText ([string]$r.Error) -OnProgress $say
         if($fix.Ok){& $say "[OK] Auto-Fix: $($fix.Detail)"}else{& $say "[MANUELL] $($fix.Detail)"}

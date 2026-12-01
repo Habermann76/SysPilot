@@ -155,7 +155,7 @@ function Find-SysPilotDriver {
     $wuCode = @'
 $wu = @()
 try {
-    Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
+    Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
     Import-Module (Join-Path $modDir 'Drivers.psm1') -Force
     $q = $fuQueue
     $say = { param($m) if ($q) { $q.Enqueue([string]$m) } }
@@ -175,9 +175,9 @@ $wu
     $catCode = @'
 $cat = @()
 try {
-    Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
+    Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
     Import-Module (Join-Path $modDir 'Drivers.psm1') -Force
-    Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue
+    Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
     $q = $fuQueue
     $say = { param($m) if ($q) { $q.Enqueue([string]$m) } }
     & $say 'MS Update Catalog + Treiber-Kataloge (TechPowerUp, Guru3D, MajorGeeks, Station-Drivers) ...'
@@ -267,9 +267,9 @@ try {
     $webCode = @'
 $web = @()
 try {
-    Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
+    Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
     Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force
-    Import-Module (Join-Path $modDir 'SmartDrivers.psm1') -Force -ErrorAction SilentlyContinue
+    Import-Module (Join-Path $modDir 'SmartDrivers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
     $q = $fuQueue
     $say = { param($m) if ($q) { $q.Enqueue([string]$m) } }
     & $say "Websuche: DDG + Bing nach Treiber '$query' ..."
@@ -301,7 +301,7 @@ try {
     $katCode = @'
 $ports = @()
 try {
-    Import-Module (Join-Path $modDir 'SmartDrivers.psm1') -Force -ErrorAction SilentlyContinue
+    Import-Module (Join-Path $modDir 'SmartDrivers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
     $q = $fuQueue
     $say = { param($m) if ($q) { $q.Enqueue([string]$m) } }
     & $say 'Treiber-Webkatalog: passende Portal-Quellen werden ermittelt ...'
@@ -343,8 +343,8 @@ try {
     $aiCode = @'
 $aiUrls = @(); $aiText = ''
 try {
-    Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
-    Import-Module (Join-Path $modDir 'AiAssist.psm1') -Force -ErrorAction Stop
+    Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+    Import-Module (Join-Path $modDir 'AiAssist.psm1') -Force -ErrorAction Stop -WarningAction SilentlyContinue
     if (-not (Get-Command Invoke-SysPilotAiChat -ErrorAction SilentlyContinue)) {
         throw "AiAssist-Import erfolgreich, aber Invoke-SysPilotAiChat fehlt"
     }
@@ -624,7 +624,7 @@ function Show-SysPilotDriverFinder {
     # Geraete-Liste befuellen (Problemgeraete + Inventar)
     $deviceList = @()
     try {
-        Import-Module (Join-Path $PSScriptRoot 'Drivers.psm1') -Force -ErrorAction SilentlyContinue
+        Import-Module (Join-Path $PSScriptRoot 'Drivers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
         $deviceList += @(Get-SysPilotDeviceHardwareIds)
         if ($deviceList.Count -eq 0) {
             $inv = @(Get-SysPilotDriverInventory | Select-Object -First 30)
@@ -722,11 +722,11 @@ function Show-SysPilotDriverFinder {
         $ps=[powershell]::Create(); $ps.Runspace=$rs
         [void]$ps.AddScript({
             param($sdModDir,$sdName,$sdMan,$sdHw,$sdVer,$sdQueue)
-            Import-Module (Join-Path $sdModDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
+            Import-Module (Join-Path $sdModDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
             Import-Module (Join-Path $sdModDir 'SmartDrivers.psm1') -Force
-            Import-Module (Join-Path $sdModDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue
-            Import-Module (Join-Path $sdModDir 'Drivers.psm1') -Force -ErrorAction SilentlyContinue
-            Import-Module (Join-Path $sdModDir 'AiAssist.psm1') -Force -ErrorAction SilentlyContinue
+            Import-Module (Join-Path $sdModDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+            Import-Module (Join-Path $sdModDir 'Drivers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+            Import-Module (Join-Path $sdModDir 'AiAssist.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
             Find-SysPilotDriver -Name $sdName -Manufacturer $sdMan -HwId $sdHw -CurrentVersion $sdVer `
                 -OnProgress { param($m) $sdQueue.Enqueue($m) }
         }).AddArgument($sdModDir).AddArgument($name).AddArgument($man).AddArgument($hw).AddArgument($ver).AddArgument($sdQueue) | Out-Null
@@ -772,7 +772,7 @@ function Show-SysPilotDriverFinder {
     })
     $fc.BtnWU.Add_Click({
         try {
-            Import-Module (Join-Path $PSScriptRoot 'Drivers.psm1') -Force -ErrorAction SilentlyContinue
+            Import-Module (Join-Path $PSScriptRoot 'Drivers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
             Show-SysPilotDriverSourcesMenu
         } catch { & $setStatus "WU-Menue nicht verfuegbar: $($_.Exception.Message)" '#FFEF5350' }
     })
@@ -802,7 +802,7 @@ function Invoke-SysPilotSmartDriverSearch {
     if (-not $DevName) {
         $devs = @()
         try {
-            Import-Module (Join-Path $PSScriptRoot 'Drivers.psm1') -Force -ErrorAction SilentlyContinue
+            Import-Module (Join-Path $PSScriptRoot 'Drivers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
             $devs = @(Get-SysPilotDeviceHardwareIds)
         } catch {}
         if ($devs.Count -eq 0) {
@@ -918,8 +918,8 @@ function Get-SysPilotDriverDevices {
     param([scriptblock]$OnProgress = $null)
     $say = { param($m) if($OnProgress){ $null = & $OnProgress ([string]$m) } }
     if (-not (Get-Command Get-SysPilotDriverInventory -ErrorAction SilentlyContinue)) {
-        Import-Module (Join-Path $PSScriptRoot 'Drivers.psm1') -Force -Global -ErrorAction SilentlyContinue
-        Import-Module (Join-Path $PSScriptRoot 'Common.psm1') -Force -Global -ErrorAction SilentlyContinue
+        Import-Module (Join-Path $PSScriptRoot 'Drivers.psm1') -Force -Global -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+        Import-Module (Join-Path $PSScriptRoot 'Common.psm1') -Force -Global -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
     }
     $log = { param($m) if($say){ $null = & $say $m } }
     $prog = { param($p) if($say){ $null = & $say ("PROGRESS|" + [math]::Round([math]::Min(100,[math]::Max(0,$p)))) } }
@@ -1152,7 +1152,7 @@ function Install-SysPilotDriverAuto {
     )
     $say = { param($m) if($OnProgress){ $null = & $OnProgress ([string]$m) } }
     if (-not (Get-Command Invoke-SysPilotFileDownload -ErrorAction SilentlyContinue)) {
-        Import-Module (Join-Path $PSScriptRoot 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue
+        Import-Module (Join-Path $PSScriptRoot 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
     }
     if (-not (Get-Command Invoke-SysPilotFileDownload -ErrorAction SilentlyContinue)) {
         return @{ Ok=$false; Error='Download-Helper nicht verfuegbar' }
@@ -1624,11 +1624,11 @@ $lf = $logFile
 if(-not $lf){ $lf = 'C:\Users\haber\AppData\Local\SysPilot\logs\drvstudio-job.log' }
 function _mark($m){ try { Add-Content -Path $lf -Value ("{0} JOB: {1}" -f (Get-Date -Format 'HH:mm:ss'), $m) -Encoding UTF8 } catch {} }
 _mark 'Job-Skript startet'
-Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
+Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
 _mark 'Common importiert'
-Import-Module (Join-Path $modDir 'Drivers.psm1') -Force -ErrorAction SilentlyContinue
+Import-Module (Join-Path $modDir 'Drivers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
 _mark 'Drivers importiert'
-Import-Module (Join-Path $modDir 'SmartDrivers.psm1') -Force -ErrorAction SilentlyContinue
+Import-Module (Join-Path $modDir 'SmartDrivers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
 _mark 'SmartDrivers importiert'
 $q=$sdQueue; $say={param($m) if($q){$q.Enqueue([string]$m)}}
 & $say 'Hardware-Analyse: Problemgeraete + Inventar + HW-IDs ...'
@@ -1651,8 +1651,8 @@ _mark 'Job-Skript endet'
 '@
 
     $backupCode = @'
-Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'SmartDrivers.psm1') -Force -ErrorAction SilentlyContinue
+Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'SmartDrivers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
 $q=$sdQueue; $say={param($m) if($q){$q.Enqueue([string]$m)}}
 $results=@()
 foreach($d in $devs){
@@ -1665,11 +1665,11 @@ foreach($d in $devs){
 '@
 
     $searchCode = @'
-Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'Drivers.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'SmartDrivers.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'AiAssist.psm1') -Force -ErrorAction SilentlyContinue
+Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'Drivers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'SmartDrivers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'AiAssist.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
 $q=$sdQueue; $say={param($m) if($q){$q.Enqueue([string]$m)}}
 $all=@(); $aiText=''
 $di=0; $dtot=@($selDevs).Count
@@ -1699,9 +1699,9 @@ foreach($d in $selDevs){
 '@
 
     $installCode = @'
-Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'SmartDrivers.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'Drivers.psm1') -Force -ErrorAction SilentlyContinue
+Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'SmartDrivers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'Drivers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
 $q=$sdQueue; $say={param($m) if($q){$q.Enqueue([string]$m)}}
 $results=@()
 foreach($c in $targets){
@@ -1736,11 +1736,11 @@ foreach($c in $targets){
 '@
 
     $herbertCode = @'
-Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'SmartDrivers.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'Drivers.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'AiAssist.psm1') -Force -ErrorAction SilentlyContinue
+Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'SmartDrivers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'Drivers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'AiAssist.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
 $q=$sdQueue; $say={param($m) if($q){$q.Enqueue([string]$m)}}
 $pick = $null
 foreach($c in $cands){ if($c.Status -eq 'update' -and $c.Kind -eq 'cab'){$pick=$c;break} }
@@ -1771,9 +1771,9 @@ if($r -and -not $r.Ok -and $bkDir){
 '@
 
     $reviewCode = @'
-Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'SmartDrivers.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'AiAssist.psm1') -Force -ErrorAction SilentlyContinue
+Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'SmartDrivers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'AiAssist.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
 $q=$sdQueue; $say={param($m) if($q){$q.Enqueue([string]$m)}}
 & $say "Herbert prueft $(@($cands).Count) Treiber-Treffer auf Richtigkeit ..."
 $lines=@(); $i=0
@@ -1848,7 +1848,7 @@ if($ai.Ok){
     $fc.BtnAssistent.Add_Click({
         & $sayLog '>>> KLICK: Assistent'
         try {
-            Import-Module (Join-Path $modDir 'AiAssist.psm1') -Force -ErrorAction SilentlyContinue
+            Import-Module (Join-Path $modDir 'AiAssist.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
             $devN = @($fc.DevList.Items | Where-Object { $_.Checked } | Select-Object -First 3 | ForEach-Object { $_.Dev.Name }) -join ', '
             $ctx = "SmartDriver Studio" + $(if($devN){" - Geraete: $devN"}else{''})
             $sg = @('Treiber-Status zusammenfassen','Welchen Kandidaten soll ich installieren?','System-Status pruefen','Was kann ich hier tun?')
@@ -1906,7 +1906,7 @@ if($ai.Ok){
     })
     $fc.BtnSingle.Add_Click({
         try {
-            Import-Module (Join-Path $modDir 'SmartDrivers.psm1') -Force -ErrorAction SilentlyContinue
+            Import-Module (Join-Path $modDir 'SmartDrivers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
             Invoke-SysPilotSmartDriverSearch
         } catch { & $setStatus "Einzel-Suche: $($_.Exception.Message)" '#FFFF5252' }
     })

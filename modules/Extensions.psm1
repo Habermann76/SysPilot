@@ -1,4 +1,4 @@
-﻿# SysPilot - Extensions: Browser-Erweiterungen finden, kategorisieren,
+# SysPilot - Extensions: Browser-Erweiterungen finden, kategorisieren,
 # Sicherheits-Scan (blocklist, Permissions, Manifest V2, CRXcavator),
 # WPF-Verwaltung mit Herbert-Assistent und Statuskonsole.
 #Requires -Version 5.1
@@ -927,8 +927,8 @@ function Show-SysPilotExtensionManager {
         })
         $jobScript = {
             param($st)
-            Import-Module (Join-Path $st.md 'Common.psm1') -Force -ErrorAction SilentlyContinue
-            Import-Module (Join-Path $st.md 'AiAssist.psm1') -Force -ErrorAction SilentlyContinue
+            Import-Module (Join-Path $st.md 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+            Import-Module (Join-Path $st.md 'AiAssist.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
             $lines = ($st.payload | ForEach-Object { "- id=$($_.id) | $($_.name) ($($_.browser)) | Score=$($_.score) | Flags: $(($_.flags) -join '; ')" }) -join "`n"
             $prompt = @"
 Du bist Pilot Herbert, Assistent von SysPilot. Ein Nutzer hat $($st.payload.Count) Browser-Extensions, die ein heuristischer Scan als riskant markiert hat. Der Nutzer VERTRAUT diesen Extensions grundsaetzlich - deine Aufgabe ist NICHT Alarm zu schlagen, sondern DIRIGIEREN, PRUEFEN, BEURTEILEN:
@@ -1147,8 +1147,8 @@ $lines
     & $say 'Lade Erweiterungen aller Browser-Profile ...'
     $loadScript = {
         param($st)
-        Import-Module (Join-Path $st.md 'Common.psm1') -Force -ErrorAction SilentlyContinue
-        Import-Module (Join-Path $st.md 'Extensions.psm1') -Force -ErrorAction SilentlyContinue
+        Import-Module (Join-Path $st.md 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+        Import-Module (Join-Path $st.md 'Extensions.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
         @(Get-SysPilotExtensions)
     }
     $refreshList = {

@@ -308,7 +308,7 @@ function Import-SysPilotModule {
     $p = Join-Path $script:SysPilotRoot "modules\$Name.psm1"
     # -Global: ohne es landet das Modul nur in der Session-State des
     # aufrufenden Moduls und seine Funktionen sind global unsichtbar.
-    if (Test-Path $p) { Import-Module $p -Force -Global -ErrorAction SilentlyContinue }
+    if (Test-Path $p) { Import-Module $p -Force -Global -ErrorAction SilentlyContinue -WarningAction SilentlyContinue }
 }
 
 function Set-SysPilotWpfDarkTheme {
@@ -468,7 +468,7 @@ function Show-SysPilotDownloadDialog {
     $q = New-Object 'System.Collections.Concurrent.ConcurrentQueue[object]'
     $dlCode = @'
 param($modDir,$u,$o,$l,$t,$pq)
-Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
+Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
 try {
     $ok = Invoke-SysPilotSmartFileDownload -Uri $u -OutFile $o -Label $l -TimeoutSec $t -ProgressQueue $pq
     @{ Ok=[bool]$ok; Err='' }
@@ -4051,7 +4051,7 @@ function Add-SysPilotAssistantToWindow {
                 $w = [Windows.Window]::GetWindow($s)
                 $inf = $null
                 if ($w -and $w.Tag -is [hashtable]) { $inf = $w.Tag['_assistant'] }
-                Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'AiAssist.psm1') -Force -ErrorAction SilentlyContinue
+                Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'AiAssist.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
                 if (Get-Command Show-SysPilotHerbertAssistant -ErrorAction SilentlyContinue) {
                     Show-SysPilotHerbertAssistant -Owner $w -Context $(if ($inf) { $inf.Context } else { '' }) -Suggestions $(if ($inf -and $inf.Suggestions) { $inf.Suggestions } else { @() })
                 }
@@ -4126,7 +4126,7 @@ function Add-SysPilotAssistantToWindow {
                     if ($s.Tag -is [hashtable]) { $inf = $s.Tag['_assistant'] }
                     if ($inf -and -not $inf.HerbertOpened) {
                         $inf.HerbertOpened = $true
-                        Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'AiAssist.psm1') -Force -ErrorAction SilentlyContinue
+                        Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'AiAssist.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
                         if (Get-Command Show-SysPilotHerbertAssistant -ErrorAction SilentlyContinue) {
                             Show-SysPilotHerbertAssistant -Owner $s -Context $inf.Context -Suggestions $inf.Suggestions
                         }

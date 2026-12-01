@@ -1,4 +1,4 @@
-﻿# SysPilot - Software Update Center (0.9.4.9)
+# SysPilot - Software Update Center (0.9.4.9)
 # Einheitliches Update-/Download-Center: winget + Chocolatey + kuratierter
 # Programm-Katalog (GitHub-Releases, offizielle Seiten, MajorGeeks).
 # Nach Analyse von IObit Software Updater, UpdateHub (Nexova) und
@@ -2643,7 +2643,7 @@ function Show-SysPilotFailedUpdatesWindow {
         $script:fuPs = [powershell]::Create()
         $script:fuPs.Runspace = $script:fuRs
         [void]$script:fuPs.AddScript({
-            Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
+            Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
             Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force
             $q = $fuQueue
             $say = { param($m) if ($q) { $q.Enqueue([string]$m) } }
@@ -2700,8 +2700,8 @@ function Show-SysPilotFailedUpdatesWindow {
         $script:fuRs.SessionStateProxy.SetVariable('fixErr',[string]$f.Error)
         $script:fuPs=[powershell]::Create();$script:fuPs.Runspace=$script:fuRs
         [void]$script:fuPs.AddScript({
-            Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
-            Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue
+            Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+            Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
             $q=$fuQueue
             $say={param($m) if($q){$q.Enqueue([string]$m)}}
             try {
@@ -2844,10 +2844,10 @@ function Show-SysPilotFailedUpdatesWindow {
         $script:fuPs = [powershell]::Create()
         $script:fuPs.Runspace = $script:fuRs
         [void]$script:fuPs.AddScript({
-            Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
+            Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
             Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force
-            Import-Module (Join-Path $modDir 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue
-            Import-Module (Join-Path $modDir 'AiAssist.psm1') -Force -ErrorAction SilentlyContinue
+            Import-Module (Join-Path $modDir 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+            Import-Module (Join-Path $modDir 'AiAssist.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
             $q = $fuQueue
             $say = { param($m) if ($q) { $q.Enqueue([string]$m) } }
             $query = "$itemName $itemId"
@@ -2881,9 +2881,9 @@ function Show-SysPilotFailedUpdatesWindow {
             $pmCode = @'
 $pm = @()
 try {
-    Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
-    Import-Module (Join-Path $modDir 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue
-    Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue
+    Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+    Import-Module (Join-Path $modDir 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+    Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
     $q = $fuQueue
     $say = { param($m) if ($q) { $q.Enqueue([string]$m) } }
     & $say "Paketmanager: choco/scoop suchen nach '$query' ..."
@@ -2904,10 +2904,10 @@ $pm
             $webCode = @'
 $web = @()
 try {
-    Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
+    Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
     Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force
-    Import-Module (Join-Path $modDir 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue
-    Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue
+    Import-Module (Join-Path $modDir 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+    Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
     $q = $fuQueue
     $say = { param($m) if ($q) { $q.Enqueue([string]$m) } }
     & $say 'Web-Kataloge: Versionen + Katalog-Suche (Uptodown, FileHorse, Ninite ...) ...'
@@ -2971,8 +2971,8 @@ try {
             $aiCode = @'
 $aiUrls = @(); $aiText = ''
 try {
-    Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
-    Import-Module (Join-Path $modDir 'AiAssist.psm1') -Force -ErrorAction Stop
+    Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+    Import-Module (Join-Path $modDir 'AiAssist.psm1') -Force -ErrorAction Stop -WarningAction SilentlyContinue
     if (-not (Get-Command Invoke-SysPilotAiChat -ErrorAction SilentlyContinue)) {
         throw "AiAssist-Import erfolgreich, aber Invoke-SysPilotAiChat fehlt"
     }
@@ -3040,8 +3040,8 @@ sonst nenne die beste manuelle Update-Moeglichkeit. Antworte KURZ auf Deutsch:
         $script:fuPs.Runspace = $script:fuRs
         [void]$script:fuPs.AddScript({
             param($modDir)
-            Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
-            Import-Module (Join-Path $modDir 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue
+            Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+            Import-Module (Join-Path $modDir 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
             Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force
             Sync-SysPilotFailedUpdates
         }).AddArgument($fuModDir)
@@ -3525,27 +3525,27 @@ function Show-SysPilotUpdateCenterWindow {
     # Scan-Job: parallele Einzel-Jobs pro Paketmanager-Quelle (eigenstaendige
     # Prozesse -> winget/choco/scoop laufen gleichzeitig, nicht mehr seriell)
     $scanCode = @'
-Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue
+Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
 $q=$ucLogQ; $oq=$ucObjQ
 $say={param($m) if($q){$q.Enqueue([string]$m)}}
 & $say 'Starte parallele Scans: winget + chocolatey + scoop/pm ...'
 
 $mkWinget = { param($md)
-    Import-Module (Join-Path $md 'Common.psm1') -Force -ErrorAction SilentlyContinue
-    Import-Module (Join-Path $md 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue
+    Import-Module (Join-Path $md 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+    Import-Module (Join-Path $md 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
     try { return @(Get-SysPilotWingetUpgrades) } catch { return @() }
 }
 $mkChoco = { param($md)
-    Import-Module (Join-Path $md 'Common.psm1') -Force -ErrorAction SilentlyContinue
-    Import-Module (Join-Path $md 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue
+    Import-Module (Join-Path $md 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+    Import-Module (Join-Path $md 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
     try { return @(Get-SysPilotChocoOutdated) } catch { return @() }
 }
 $mkPm = { param($md)
-    Import-Module (Join-Path $md 'Common.psm1') -Force -ErrorAction SilentlyContinue
-    Import-Module (Join-Path $md 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue
-    Import-Module (Join-Path $md 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue
+    Import-Module (Join-Path $md 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+    Import-Module (Join-Path $md 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+    Import-Module (Join-Path $md 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
     if (Get-Command Get-SysPilotPmOutdated -ErrorAction SilentlyContinue) {
         try {
             $pmRows = @(Get-SysPilotPmOutdated)
@@ -3625,10 +3625,10 @@ try{Remove-Item "$env:TEMP\syspilot-updjob.log" -Force -ErrorAction SilentlyCont
 # Heartbeat SOFORT - beweist, dass der Runspace lebt, bevor Imports laufen
 & $say "Update-Job gestartet - initialisiere ..."
 try {
-Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue
+Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
 & $say "Module geladen - beginne Update-Lauf ..."
 } catch { & $say "Import-Fehler: $($_.Exception.Message)" }
 $sel=@($selRows)
@@ -3696,9 +3696,9 @@ $oq.Enqueue([pscustomobject]@{Type='done'})
 
     # KI-Suche-Job
     $kiCode = @'
-Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue
+Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
 $q=$ucLogQ; $oq=$ucObjQ
 $say={param($m) if($q){$q.Enqueue([string]$m)}}
 & $say "SmartDownload-Suche: '$kiName' ..."
@@ -3952,8 +3952,8 @@ $oq.Enqueue([pscustomobject]@{Type='search';Res=$r})
 
     # ===== Store-Tab: Suche + Install =====
     $fc.ucStoreCode = @'
-Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue
+Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
 $q=$ucLogQ; $oq=$ucObjQ
 $say = { param($m) if ($q) { $q.Enqueue([string]$m) } }
 & $say "Store-Suche: '$stQuery' ..."
@@ -3982,7 +3982,7 @@ try {
 } catch { & $say "Katalog-Fehler: $($_.Exception.Message)" }
 # 3) SmartDownload/Web-Quellen (Uptodown, FileHorse, offizielle Seiten)
 try {
-    Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue
+    Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
     if (Get-Command Find-SysPilotDownload -ErrorAction SilentlyContinue) {
         & $say 'SmartDownload/Web-Quellen ...'
         $sd = Find-SysPilotDownload -Name $stQuery -MaxWebResults 10 -OnProgress $say
@@ -4025,9 +4025,9 @@ $oq.Enqueue([pscustomobject]@{Type='done'})
     # Batch-Install-Job: alle abgehakten Eintraege mit PM-Pfad nacheinander
     # (winget bevorzugt, sonst npm/pip aus dem Katalog)
     $fc.ucStoreBatchCode = @'
-Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue
+Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
 $q=$ucLogQ;$oq=$ucObjQ;$say={param($m) if($q){$q.Enqueue([string]$m)}}
 $tot=@($instList).Count;$i=0
 foreach($it in $instList){
@@ -4038,7 +4038,7 @@ foreach($it in $instList){
   if($r.Ok){& $say "[OK] $($it.Name) ($($it.Mgr))"}else{
     & $say "[FAIL] $($it.Name) : $($r.Error)"
     try {
-      Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue
+      Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
       if(Get-Command Invoke-SysPilotAutoInstallFix -ErrorAction SilentlyContinue){
         $fix = Invoke-SysPilotAutoInstallFix -AppName $it.Name -AppId $it.Id -FailedManager $it.Mgr -ErrorText ([string]$r.Error) -OnProgress $say
         if($fix.Ok){& $say "[OK] Auto-Fix: $($fix.Detail)"}else{& $say "[MANUELL] $($fix.Detail)"}
@@ -4088,8 +4088,8 @@ $oq.Enqueue([pscustomobject]@{Type='prog';Idx=$tot;Total=$tot;Name='';Kind='Inst
             $r=[System.Windows.MessageBox]::Show("$($w.Name) ueber winget installieren?`nID: $wid`n(silent, kann Minuten dauern - Log unten)",'Softwarecenter','YesNo','Question')
             if($r -ne 'Yes'){return}
             $code=@'
-Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue
+Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
 $q=$ucLogQ;$oq=$ucObjQ;$say={param($m) if($q){$q.Enqueue([string]$m)}}
 $oq.Enqueue([pscustomobject]@{Type='prog';Idx=1;Total=1;Name=$wname;Kind='Install'})
 & $say "winget install $wid ..."
@@ -4105,8 +4105,8 @@ $oq.Enqueue([pscustomobject]@{Type='prog';Idx=1;Total=1;Name='';Kind='Install'})
                 $r=[System.Windows.MessageBox]::Show("$($w.Name) ueber winget installieren/aktualisieren?`nID: $wid`n(silent)",'Softwarecenter','YesNo','Question')
                 if($r -ne 'Yes'){return}
                 $code=@'
-Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue
+Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
 $q=$ucLogQ;$oq=$ucObjQ;$say={param($m) if($q){$q.Enqueue([string]$m)}}
 $oq.Enqueue([pscustomobject]@{Type='prog';Idx=1;Total=1;Name=$wname;Kind='Install'})
 & $say "winget install/upgrade $wid ..."
@@ -4201,7 +4201,7 @@ $oq.Enqueue([pscustomobject]@{Type='prog';Idx=1;Total=1;Name='';Kind='Install'})
                     'status'  { 'Show-SysPilotUpdateSourcesStatus' }
                 }
                 $mods = @('Common.psm1','SoftwareUpdateCenter.psm1','PackageManagers.psm1','PortableTools.psm1','SmartDownload.psm1') |
-                    ForEach-Object { "Import-Module '$ucModDir\$_' -Force -ErrorAction SilentlyContinue" }
+                    ForEach-Object { "Import-Module '$ucModDir\$_' -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue" }
                 $cmd = ($mods -join '; ') + "; if (Get-Command $fn -ErrorAction SilentlyContinue) { $fn } else { Write-Host 'Funktion $fn nicht verfuegbar' -ForegroundColor Red; Read-Host 'Enter' }"
                 Start-Process powershell.exe -ArgumentList '-NoExit','-NoProfile','-ExecutionPolicy','Bypass','-Command',$cmd
             }
@@ -4216,9 +4216,9 @@ $oq.Enqueue([pscustomobject]@{Type='prog';Idx=1;Total=1;Name='';Kind='Install'})
     })
     # Versions-Job (Get-SysPilotWebSourceVersions im Hintergrund)
     $fc.ucWvCode = @'
-Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'PortableTools.psm1') -Force -ErrorAction SilentlyContinue
+Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'PortableTools.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
 $q=$ucLogQ; $oq=$ucObjQ
 $say={param($m) if($q){$q.Enqueue([string]$m)}}
 & $say "Versions-Suche '$wvQuery' in automatisierten Quellen (Ninite/MajorGeeks/Uptodown/FOSSHub) ..."

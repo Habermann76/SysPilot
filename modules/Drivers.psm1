@@ -403,7 +403,7 @@ function Show-SysPilotDriverSourcesMenu {
             'sdidownload' { Install-SysPilotSdiLatest }
             'smartdrv' {
                 try {
-                    Import-Module (Join-Path $PSScriptRoot 'SmartDrivers.psm1') -Force -ErrorAction SilentlyContinue
+                    Import-Module (Join-Path $PSScriptRoot 'SmartDrivers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
                     Invoke-SysPilotSmartDriverSearch
                 } catch {
                     Write-Host "  SmartDrivers nicht verfuegbar: $($_.Exception.Message)" -ForegroundColor Yellow
@@ -774,7 +774,7 @@ function Show-SysPilotDriverMenu {
             'sources'  { Show-SysPilotDriverSourcesMenu }
             'drvstudio' {
                 try {
-                    Import-Module (Join-Path $PSScriptRoot 'SmartDrivers.psm1') -Force -ErrorAction SilentlyContinue
+                    Import-Module (Join-Path $PSScriptRoot 'SmartDrivers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
                     Show-SysPilotDriverStudioWindow
                 } catch {
                     Write-Host "  Studio nicht verfuegbar: $($_.Exception.Message)" -ForegroundColor Yellow
@@ -783,7 +783,7 @@ function Show-SysPilotDriverMenu {
             }
             'smartdrv' {
                 try {
-                    Import-Module (Join-Path $PSScriptRoot 'SmartDrivers.psm1') -Force -ErrorAction SilentlyContinue
+                    Import-Module (Join-Path $PSScriptRoot 'SmartDrivers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
                     Invoke-SysPilotSmartDriverSearch
                 } catch {
                     Write-Host "  SmartDrivers nicht verfuegbar: $($_.Exception.Message)" -ForegroundColor Yellow

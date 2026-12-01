@@ -1451,7 +1451,7 @@ function Show-SysPilotUnigetUi {
     <# Unified GUI (UniGetUI) fuer winget/Chocolatey/Scoop/MS-Store:
        portables ZIP aus PortableTools nutzen (Download+Install+Start). #>
     if (-not (Get-Command Find-SysPilotPortableApp -ErrorAction SilentlyContinue)) {
-        Import-Module (Join-Path $PSScriptRoot 'PortableTools.psm1') -Force -Global -ErrorAction SilentlyContinue
+        Import-Module (Join-Path $PSScriptRoot 'PortableTools.psm1') -Force -Global -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
     }
     if (-not (Get-Command Find-SysPilotPortableApp -ErrorAction SilentlyContinue)) {
         Write-Host "  [!] PortableTools-Modul nicht verfuegbar." -ForegroundColor Red; return

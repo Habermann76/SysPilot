@@ -169,9 +169,9 @@ function Find-SysPilotDownload {
     $pmCode = @'
 $pm = @()
 try {
-    Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
-    Import-Module (Join-Path $modDir 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue
-    Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue
+    Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+    Import-Module (Join-Path $modDir 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+    Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
     $q = $fuQueue
     $say = { param($m) if ($q) { $q.Enqueue([string]$m) } }
     & $say "Paketmanager: choco/scoop nach '$query' ..."
@@ -188,11 +188,11 @@ $pm
     $catCode = @'
 $cat = @()
 try {
-    Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
-    Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue
-    Import-Module (Join-Path $modDir 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue
-    Import-Module (Join-Path $modDir 'AppStore.psm1') -Force -ErrorAction SilentlyContinue
-    Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue
+    Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+    Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+    Import-Module (Join-Path $modDir 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+    Import-Module (Join-Path $modDir 'AppStore.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+    Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
     $q = $fuQueue
     $say = { param($m) if ($q) { $q.Enqueue([string]$m) } }
     & $say 'Kataloge: Ninte/MajorGeeks/Uptodown/FOSSHub + Katalog-Suche (Uptodown, FileHorse) ...'
@@ -265,7 +265,7 @@ $codeHits
     $webCode = @'
 $web = @()
 try {
-    Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
+    Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
     Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force
     $q = $fuQueue
     $say = { param($m) if ($q) { $q.Enqueue([string]$m) } }
@@ -302,8 +302,8 @@ try {
 $aiUrls = @(); $aiText = ''
 $aiDec = @{ Method=''; Manager=''; Package=''; Reason='' }
 try {
-    Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
-    Import-Module (Join-Path $modDir 'AiAssist.psm1') -Force -ErrorAction Stop
+    Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+    Import-Module (Join-Path $modDir 'AiAssist.psm1') -Force -ErrorAction Stop -WarningAction SilentlyContinue
     if (-not (Get-Command Invoke-SysPilotAiChat -ErrorAction SilentlyContinue)) {
         throw "AiAssist-Import erfolgreich, aber Invoke-SysPilotAiChat fehlt"
     }
@@ -643,11 +643,11 @@ function Show-SysPilotDownloadFinder {
         $ps=[powershell]::Create(); $ps.Runspace=$rs
         [void]$ps.AddScript({
             param($sdModDir,$sdName,$sdId,$sdErr,$sdCat,$sdQueue)
-            Import-Module (Join-Path $sdModDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
+            Import-Module (Join-Path $sdModDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
             Import-Module (Join-Path $sdModDir 'SmartDownload.psm1') -Force
-            Import-Module (Join-Path $sdModDir 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue
-            Import-Module (Join-Path $sdModDir 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue
-            Import-Module (Join-Path $sdModDir 'AiAssist.psm1') -Force -ErrorAction SilentlyContinue
+            Import-Module (Join-Path $sdModDir 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+            Import-Module (Join-Path $sdModDir 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+            Import-Module (Join-Path $sdModDir 'AiAssist.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
             Find-SysPilotDownload -Name $sdName -Id $sdId -ErrorText $sdErr -Category $sdCat `
                 -OnProgress { param($m) $sdQueue.Enqueue($m) }
         }).AddArgument($sdModDir).AddArgument($name).AddArgument($id).AddArgument($err).AddArgument($catSel).AddArgument($sdQueue) | Out-Null
@@ -818,7 +818,7 @@ function Install-SysPilotSmartPackage {
 
     # 1) Herbert entscheidet PM -> direkter Paketmanager-Install
     if ($dec.Method -eq 'pm' -and $dec.Manager -and $dec.Package) {
-        Import-Module (Join-Path $PSScriptRoot 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue
+        Import-Module (Join-Path $PSScriptRoot 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
         if (Get-Command Install-SysPilotPmPackage -ErrorAction SilentlyContinue) {
             & $say "Installiere via $($dec.Manager): $($dec.Package) ..."
             $mgrMap = @{ 'chocolatey'='choco'; 'powershell gallery'='psgallery'; 'psgallery'='psgallery'; 'dotnet tool'='dotnet' }
@@ -1134,11 +1134,11 @@ function Show-SysPilotAppSearchWindow {
     # Such-Job: PM-Suche (alle Manager) + SmartDownload (Kataloge/Web/KI)
     $script:_asRs=$null; $script:_asPs=$null; $script:_asAsync=$null
     $searchCode = @'
-Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'AiAssist.psm1') -Force -ErrorAction SilentlyContinue
+Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'AiAssist.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
 $q=$sdQueue; $oq=$sdObjQ
 $say={param($m) if($q){$q.Enqueue([string]$m)}}
 & $say "=== Programm-Suche: '$sdQuery' ==="
@@ -1206,9 +1206,9 @@ $oq.Enqueue([pscustomobject]@{Type='done'})
 
     # Install-Job fuer einen PM-Treffer
     $instCode = @'
-Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue
-Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue
+Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
 $q=$sdQueue; $oq=$sdObjQ
 $say={param($m) if($q){$q.Enqueue([string]$m)}}
 $q.Enqueue('::PROG|1/1|Install|' + $instName)
@@ -1218,7 +1218,7 @@ $finalOk = [bool]$r.Ok; $finalErr = [string]$r.Error
 if(-not $finalOk){
   & $say "Fehlgeschlagen: $finalErr - Herbert Auto-Fix laeuft ..."
   try {
-    Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue
+    Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
     if(Get-Command Invoke-SysPilotAutoInstallFix -ErrorAction SilentlyContinue){
       $fix = Invoke-SysPilotAutoInstallFix -AppName $instName -AppId $instId -FailedManager $instMgr -ErrorText $finalErr -OnProgress $say
       if($fix.Ok){$finalOk=$true;$finalErr="Auto-Fix: $($fix.Detail)"}
@@ -1362,7 +1362,7 @@ function Invoke-SysPilotInstallAssist {
     )
     $say = $OnProgress
     & $say "Herbert wird gefragt: Installationsweg fuer '$AppName' (kann 30-90s dauern) ..."
-    Import-Module (Join-Path $PSScriptRoot 'AiAssist.psm1') -Force -ErrorAction SilentlyContinue
+    Import-Module (Join-Path $PSScriptRoot 'AiAssist.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
     if (-not (Get-Command Invoke-SysPilotAiChat -ErrorAction SilentlyContinue)) {
         return @{ Ok=$false; Error='Ki-Modul nicht verfuegbar'; AiText=''; Pm=@(); Cmd=@(); Links=@() }
     }
@@ -1442,7 +1442,7 @@ function Invoke-SysPilotAutoInstallFix {
         [scriptblock]$OnProgress = { param($m) }
     )
     $say = $OnProgress
-    Import-Module (Join-Path $PSScriptRoot 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue
+    Import-Module (Join-Path $PSScriptRoot 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
     $res = Invoke-SysPilotInstallAssist -AppName $AppName -AppId $AppId -ErrorText $ErrorText -PageUrl $PageUrl -OnProgress $say
     if (-not $res.Ok) { return @{ Action='none'; Ok=$false; Detail="Herbert nicht erreichbar: $($res.Error)"; Links=@() } }
 
@@ -1638,9 +1638,9 @@ $modDir = $modDirVar
 $q = $iaQueue
 $say = { param($m) if($q){$q.Enqueue([string]$m)} }
 try {
-    Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
-    Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue
-    Import-Module (Join-Path $modDir 'AiAssist.psm1') -Force -ErrorAction SilentlyContinue
+    Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+    Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+    Import-Module (Join-Path $modDir 'AiAssist.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
     $res = Invoke-SysPilotInstallAssist -AppName $appName -AppId $appId -ErrorText $errText -PageUrl $pageUrl -OnProgress $say
     @{ Ok=$true; Res=$res }
 } catch { @{ Ok=$false; Error=$_.Exception.Message } }
@@ -1679,8 +1679,8 @@ $modDir = $modDirVar
 $q = $iaQueue
 $say = { param($m) if($q){$q.Enqueue([string]$m)} }
 try {
-    Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue
-    Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue
+    Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+    Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
     $fix = Invoke-SysPilotAutoInstallFix -AppName $appName -AppId $appId -ErrorText $errText -PageUrl $pageUrl -OnProgress $say
     @{ Ok=$true; Fix=$fix }
 } catch { @{ Ok=$false; Error=$_.Exception.Message } }
