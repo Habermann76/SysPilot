@@ -440,6 +440,7 @@ function Show-SysPilotVpnMenu {
             @{ Label='WARP-Menue (1.1.1.1: kostenlos, unbegrenzt, Sicherheit)' ; Color='Green'; Tag='warp' }
             @{ Label=$(if($ws.Installed){'Windscribe-App oeffnen (Free: UK/US/10 Laender wahlbar)'}else{'Windscribe Free installieren (UK/US-IP, 10 GB/Monat)'}); Color='Cyan'; Tag='ws' }
             @{ Label='OpenVPN-Tunnel (.ovpn-Profile: FastestVPN, NordVPN, Surfshark, ...)'; Color='Green'; Tag='ovpn' }
+            @{ Label='Notfall-Fleet (oeffentliche TCP-VPNs: Opal + Laptop + TV)'; Color='Yellow'; Tag='fleet' }
             @{ Label='VPN-Deals (StackSocial: Lifetime-Guenstig)'; Color='Yellow'; Tag='deals' }
             @{ Label='Guenstige VPN-Alternativen (Mullvad, Proton, ...)' ; Color='Yellow'; Tag='cheap' }
             @{ Label='Zurueck'; Color='DarkGray'; Tag='back' }
@@ -477,6 +478,7 @@ function Show-SysPilotVpnMenu {
             }
             'cheap' { Show-SysPilotCheapVpnInfo }
             'ovpn'  { Show-SysPilotOpenVpnMenu }
+            'fleet' { Show-SysPilotPublicVpnFleetMenu }
             'deals' { Show-SysPilotVpnDealsInfo }
         }
     }
@@ -1243,6 +1245,173 @@ function Stop-SysPilotOpenVpnTunnel {
     return @{ Ok=$true }
 }
 
+function Get-SysPilotPublicVpnServers {
+    <# Oeffentliche TCP-VPN-Server von telexy.net (VPNGate-Daten,
+       untrusted Volunteer-Server - nur als Notfall-Fleet).
+       API: /api/v1/vpn?limit=N&sort=best|ping|speed|uptime&transport=tcp
+       Config-Download: /api/v1/vpn/{id}/config (rohe .ovpn). #>
+    param([int]$Limit = 100, [string]$Country = '', [string]$Sort = 'best')
+    $url = "https://telexy.net/api/v1/vpn?limit=$Limit&sort=$Sort&transport=tcp"
+    if ($Country) { $url += "&country=$Country" }
+    try {
+        $j = Invoke-RestMethod -Uri $url -TimeoutSec 20 -UseBasicParsing
+        return @($j.data | ForEach-Object {
+            $e = @($_.endpoints) | Select-Object -First 1
+            [pscustomobject]@{
+                Id = "$($_.id)"; Name = "$($_.serverName)"; Country = "$($_.country)"
+                CC = "$($_.countryCode)"; Host = "$($e.host)"; Port = [int]$e.port
+                Latency = [int]$e.latencyMs; Health = [math]::Round([double]$_.healthScore,1)
+                Uptime = [math]::Round([double]$_.uptime,1); ConfigUrl = "$($_.configUrl)"
+            }
+        })
+    } catch { Write-Warning "telexy.net nicht erreichbar: $($_.Exception.Message)"; return @() }
+}
+
+function Save-SysPilotPublicVpnFleet {
+    <# 'Notfall-Fleet': Top-N oeffentliche TCP-.ovpn-Configs von telexy.net
+       laden und auf Laptop-OpenVPN-Config-Ordner + Sony-Bravia-TV
+       (ADB: /sdcard/Download/OpenVPN + MediaStore-Import) verteilen.
+       Opal-Import geht nur per Web-UI (Gruppe 'Notfall Fleet', id 93959)
+       - der Upload akzeptiert ein .zip mit allen Configs. #>
+    param(
+        [int]$Count = 15,
+        [string]$OutDir = '',
+        [string]$LaptopConfigDir = "$env:USERPROFILE\OpenVPN\config",
+        [string]$TvIp = '192.168.8.120',
+        [switch]$NoTv, [switch]$NoLaptop, [switch]$Quiet
+    )
+    $res = @{ Ok=$false; Downloaded=0; Laptop=0; Tv=0; Files=@(); Errors=@(); Zip='' }
+    if (-not $OutDir) { $OutDir = Join-Path $env:LOCALAPPDATA 'SysPilot\public-vpn' }
+    New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+    $all = Get-SysPilotPublicVpnServers -Limit 200
+    if (-not $all.Count) { $res.Errors += 'Keine Server von telexy.net'; return $res }
+    $best = @($all | Group-Object CC | ForEach-Object { $_.Group | Sort-Object Health -Descending | Select-Object -First 1 })
+    $pick = @($best | Sort-Object Health -Descending | Select-Object -First $Count)
+    $i = 0
+    foreach ($s in $pick) {
+        $i++
+        $fn = "$($s.CC)-$i.ovpn"
+        $dst = Join-Path $OutDir $fn
+        try {
+            Invoke-WebRequest -Uri $s.ConfigUrl -OutFile $dst -UseBasicParsing -TimeoutSec 30
+            $head = Get-Content $dst -TotalCount 3 -ErrorAction SilentlyContinue
+            if (-not ($head -match 'proto tcp')) { Remove-Item $dst -Force; $res.Errors += "$fn kein TCP-Config"; continue }
+            $res.Files += (Get-Item $dst); $res.Downloaded++
+            if (-not $Quiet) { Write-Host "  + $fn ($($s.Country), $($s.Host):$($s.Port), score $($s.Health))" -ForegroundColor DarkGray }
+        } catch { $res.Errors += "$fn Download fehlgeschlagen" }
+    }
+    if (-not $res.Downloaded) { $res.Errors += 'Keine Configs geladen'; return $res }
+    $res.Ok = $true
+    if (-not $NoLaptop -and (Test-Path $LaptopConfigDir)) {
+        Get-ChildItem $LaptopConfigDir -Filter '*.ovpn' -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match '^[a-z]{2}-\d+\.ovpn$' } | Remove-Item -Force -ErrorAction SilentlyContinue
+        foreach ($f in $res.Files) { Copy-Item $f.FullName $LaptopConfigDir -Force; $res.Laptop++ }
+    }
+    if (-not $NoTv) {
+        $adb = Get-Command adb.exe -ErrorAction SilentlyContinue
+        if (-not $adb) { $adb = Get-Command adb -ErrorAction SilentlyContinue }
+        if ($adb) {
+            try {
+                & $adb.Source connect "${TvIp}:5555" 2>$null | Out-Null
+                & $adb.Source -s "${TvIp}:5555" shell 'input keyevent KEYCODE_WAKEUP' 2>$null | Out-Null
+                & $adb.Source -s "${TvIp}:5555" shell 'mkdir -p /sdcard/Download/OpenVPN' 2>$null | Out-Null
+                foreach ($f in $res.Files) {
+                    & $adb.Source -s "${TvIp}:5555" push $f.FullName "/sdcard/Download/OpenVPN/$($f.Name)" 2>$null | Out-Null
+                    if ($LASTEXITCODE -eq 0) {
+                        & $adb.Source -s "${TvIp}:5555" shell "am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/OpenVPN/$($f.Name)" 2>$null | Out-Null
+                        $res.Tv++
+                    }
+                }
+                Start-Sleep -Seconds 3
+                $q = & $adb.Source -s "${TvIp}:5555" shell "content query --uri content://media/external/file --projection _id:_data --where `"_data LIKE '%OpenVPN/%'`"" 2>$null
+                $ids = @{}
+                foreach ($line in $q) {
+                    if ($line -match '_id=(\d+), _data=\S*OpenVPN/([^\s]+\.ovpn)') { $ids[$Matches[2]] = [int]$Matches[1] }
+                }
+                & $adb.Source -s "${TvIp}:5555" shell 'monkey -p de.blinkt.openvpn -c android.intent.category.LAUNCHER 1' 2>$null | Out-Null
+                Start-Sleep -Seconds 3
+                foreach ($f in $res.Files) {
+                    $id = $ids[$f.Name]; if (-not $id) { continue }
+                    & $adb.Source -s "${TvIp}:5555" shell 'input keyevent 4' 2>$null | Out-Null
+                    Start-Sleep -Milliseconds 500
+                    & $adb.Source -s "${TvIp}:5555" shell "am start -a android.intent.action.VIEW -d content://media/external/file/$id -t 'application/x-openvpn-profile' -f 0x1 de.blinkt.openvpn" 2>$null | Out-Null
+                    Start-Sleep -Seconds 2
+                    & $adb.Source -s "${TvIp}:5555" shell 'input tap 1872 48' 2>$null | Out-Null
+                    Start-Sleep -Milliseconds 800
+                }
+            } catch { $res.Errors += "TV-ADB: $($_.Exception.Message)" }
+        } else { $res.Errors += 'adb nicht gefunden - TV-Import uebersprungen' }
+    }
+    $zip = Join-Path $OutDir 'notfall-fleet.zip'
+    try {
+        if (Test-Path $zip) { Remove-Item $zip -Force }
+        Compress-Archive -Path ($res.Files | ForEach-Object { $_.FullName }) -DestinationPath $zip -Force
+        $res.Zip = $zip
+    } catch {}
+    return $res
+}
+
+function Show-SysPilotPublicVpnFleetMenu {
+    <# 'Notfall-Fleet' oeffentlicher TCP-VPN-Server (telexy.net/VPNGate).
+       Untrusted - nur Notfall, nicht fuer Banking/Logins. #>
+    while ($true) {
+        Write-Host ''
+        Write-Host '  === NOTFALL-FLEET (oeffentliche TCP-VPNs) ===' -ForegroundColor Cyan
+        Write-Host '  Quelle: telexy.net API (VPNGate-Daten, untrusted Volunteer-Server).' -ForegroundColor DarkGray
+        Write-Host '  WARNUNG: KEINE No-Logs-Garantie, Server churned staendig - nur Notfall,' -ForegroundColor Yellow
+        Write-Host '  nicht fuer Banking/Logins. Opal-Gruppe: "Notfall Fleet" (id 93959).' -ForegroundColor DarkGray
+        $g = @(Get-SysPilotOpalOvpnGroups | Where-Object { $_.group_name -eq 'Notfall Fleet' })
+        if ($g.Count) { Write-Host "  Opal: Notfall Fleet = $($g[0].client_count) Configs (group_id $($g[0].group_id))" -ForegroundColor Green }
+        else { Write-Host '  Opal: Notfall-Fleet-Gruppe nicht gefunden.' -ForegroundColor DarkYellow }
+        $fleetDir = Join-Path $env:LOCALAPPDATA 'SysPilot\public-vpn'
+        $n = 0
+        if (Test-Path $fleetDir) { $n = @(Get-ChildItem $fleetDir -Filter '*.ovpn' -ErrorAction SilentlyContinue).Count }
+        Write-Host "  Lokal: $n Configs in $fleetDir" -ForegroundColor DarkGray
+        $items = @(
+            @{ Label='Top-Server auflisten (Land/Score/Ping/Port)' ; Color='Green'; Tag='list' }
+            @{ Label='Fleet aktualisieren (Download + Laptop + TV-ADB)' ; Color='Green'; Tag='refresh' }
+            @{ Label='Serverliste eines Landes' ; Color='Cyan'; Tag='country' }
+            @{ Label='Zurueck'; Color='DarkGray'; Tag='back' }
+        )
+        $sel = Show-SysPilotArrowMenu -Items $items -Title 'Notfall-Fleet' -Footer 'Pfeile + Enter, Esc = zurueck'
+        if ($null -eq $sel -or $sel -eq 'back') { return }
+        switch ($sel) {
+            'list' {
+                $sv = Get-SysPilotPublicVpnServers -Limit 60
+                $best = @($sv | Group-Object CC | ForEach-Object { $_.Group | Sort-Object Health -Descending | Select-Object -First 1 } | Sort-Object Health -Descending)
+                Write-Host ''
+                foreach ($s in $best) {
+                    Write-Host ("  {0,-3} {1,-14} {2,-20} {3}:{4}  ping {5}ms  score {6}  up {7}%" -f $s.CC,$s.Country,$s.Name,$s.Host,$s.Port,$s.Latency,$s.Health,$s.Uptime) -ForegroundColor White
+                }
+                Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            }
+            'country' {
+                $cc = Read-SysPilotChoice 'Laendercode (z.B. DE, US, NL) oder Enter = alle'
+                $sv = Get-SysPilotPublicVpnServers -Limit 20 -Country $cc
+                Write-Host ''
+                foreach ($s in $sv) {
+                    Write-Host ("  {0} {1}:{2} ping {3}ms score {4} up {5}%" -f $s.Name,$s.Host,$s.Port,$s.Latency,$s.Health,$s.Uptime) -ForegroundColor White
+                }
+                Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            }
+            'refresh' {
+                $yn = Read-SysPilotChoice 'Fleet aktualisieren? Download + Laptop + TV (ADB noetig). (Enter = ja, n = nein)'
+                if ($yn -match '^[nN]') { continue }
+                $r = Save-SysPilotPublicVpnFleet
+                Write-Host ''
+                if ($r.Ok) {
+                    Write-Host "  OK: $($r.Downloaded) Configs geladen, $($r.Laptop) auf Laptop, $($r.Tv) auf TV." -ForegroundColor Green
+                    if ($r.Zip) { Write-Host "  Opal-Upload: $($r.Zip) per Web-UI in Gruppe 'Notfall Fleet'." -ForegroundColor Cyan }
+                    foreach ($e in $r.Errors) { Write-Host "  ! $e" -ForegroundColor Yellow }
+                } else {
+                    Write-Host "  Fehlgeschlagen: $($r.Errors -join '; ')" -ForegroundColor Red
+                }
+                Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            }
+        }
+    }
+}
+
 function Show-SysPilotVpnDealsInfo {
     <# Aktuelle guenstige VPN-Deals auf StackSocial (Stand 11/2026 -
        Preise/Angebote aendern sich, Link zeigt Live-Auswahl). #>
@@ -1707,4 +1876,6 @@ Export-ModuleMember -Function `
     Get-SysPilotVpnJantitAccountFile, Save-SysPilotVpnJantitAccount, `
     Get-SysPilotVpnJantitAccount, Get-SysPilotVpnJantitStatus, `
     Set-SysPilotOpalVpnPeer, Watch-SysPilotOpalVpnFailover, `
-    Show-SysPilotVpnDealsInfo, Show-SysPilotOpenVpnMenu
+    Show-SysPilotVpnDealsInfo, Show-SysPilotOpenVpnMenu, `
+    Get-SysPilotPublicVpnServers, Save-SysPilotPublicVpnFleet, `
+    Show-SysPilotPublicVpnFleetMenu
