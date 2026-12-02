@@ -33,8 +33,8 @@ jedem Start kurz vorbeischaut.
 - **Cumiland** (eigene Android-TV-App, 220 Tube-Sites) steht als
   erster Eintrag im TV-Sideload-Katalog — Repo jetzt public,
   Release-APK direkt ladbar
-- **Spenden-Dialog** poppt nach 8s auf und schliesst sich nach
-  12s von selbst — bei JEDEM Start, wegklickbar, wird
+- **Spenden-Dialog** poppt nach 8s auf und bleibt bis
+  weggeklickt — bei JEDEM Start, kein Auto-Close, wird
   uebersprungen waehrend ein Spiel laeuft
 
 # SysPilot 0.9.5.6 beta

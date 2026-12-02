@@ -145,8 +145,9 @@ die den Fortschritt von Version zu Version verfolgen wollen.
   (220 Tube-Sites) steht jetzt ganz oben in den TV-Apps — Repo
   ist oeffentlich, APK direkt aus dem Release ladbar
 - **Spenden-Hinweis bei jedem Start**: das Ko-fi/Stripe-Fenster
-  poppt nach 8s kurz auf und schliesst sich nach 12s von selbst —
-  wegklickbar, stoert nicht (uebersprungen waehrend ein Spiel laeuft)
+  poppt nach 8s auf und bleibt bis weggeklickt —
+  kein Auto-Close, stoert nur, wer ihn nicht beachtet (uebersprungen
+  waehrend ein Spiel laeuft)
 
 Ausfuehrliche Session-Doku: `release-notes.md`
 

@@ -3112,15 +3112,15 @@ try {
         if (-not $hst.Running) { [void](Start-SysPilotHerbertApi) }
     }
 } catch {}
-# Spenden-Hinweis bei jedem Start: nach 8s kurz aufpoppen, nach 12s
-# von selbst weg (oder jederzeit per Schliessen). Nicht stoeren:
+# Spenden-Hinweis bei jedem Start: nach 8s aufpoppen, bleibt bis
+# der Nutzer es schliesst (wegklickbar). Nicht stoeren:
 # wird uebersprungen, waehrend ein Spiel laeuft.
 $donateTimer = New-Object System.Windows.Threading.DispatcherTimer
 $donateTimer.Interval = [TimeSpan]::FromSeconds(8)
 $donateTimer.Add_Tick({
     $donateTimer.Stop()
     try {
-        if (-not (Test-SysPilotGamingActive)) { Show-SysPilotDonateWindow -AutoCloseSec 12 }
+        if (-not (Test-SysPilotGamingActive)) { Show-SysPilotDonateWindow }
     } catch {}
 })
 $donateTimer.Start()

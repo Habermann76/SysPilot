@@ -11,8 +11,8 @@
   (`wifi.set_config`-Schema verifiziert)
 - ✅ **Cumiland-Sideload**: eigener APK-Release in
   `Get-SysPilotTvApps`; Repo public
-- ✅ **Spenden-Dialog**: bei jedem Start kurz (8s Delay,
-  12s Auto-Close, Skip bei Gaming)
+- ✅ **Spenden-Dialog**: bei jedem Start (8s Delay,
+  kein Auto-Close, Skip bei Gaming)
 - ✅ `version.txt` = 0.9.5.7
 
 ## Version 0.9.5.6

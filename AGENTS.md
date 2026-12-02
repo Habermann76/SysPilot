@@ -105,8 +105,8 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
   Tunnel-Status, Config wechseln TCP-first, WLAN-Verwaltung mit
   verifiziertem `wifi.set_config`-Schema; **Cumiland** im
   TV-Sideload-Katalog (Repo public, APK im Release);
-  **Spenden-Dialog** bei jedem Start kurz (8s/12s Auto-Close,
-  Skip bei Gaming));
+  **Spenden-Dialog** bei jedem Start (8s Delay, bleibt bis
+  Schliessen, Skip bei Gaming));
 - **0.9.5.6** (Vorversion; neu: **VPN-Fleet** —
   ProtonVPN-Free-Gruppe 87600 (9 TCP-Configs, unlimited, kein
   Churn), Notfall-Fleet-Gruppe 93959 (13 oeffentliche
