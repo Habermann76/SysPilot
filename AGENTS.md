@@ -1422,3 +1422,42 @@ Wenn GitHub MCP nicht funktioniert, nicht abbrechen: `scripts\github-fallback.ps
 - **Herbert**: KiActions `vpn-fix` (Watchdog -Once) und
   `vpnbook-refresh` (Passwort + Reconnect, Risk=medium); Wissensblock
   „VPN / OPAL-ROUTER / FREIFUNK" in `Get-SysPilotHerbertKnowledge`.
+- **Opal-Manager (0.9.5.7+)**: `Show-SysPilotOpalMenu` im
+  VPN-Provider-Menue — Zugang einrichten/aendern (DPAPI),
+  Tunnel-Status aller Tunnels, Config wechseln
+  (`Get-SysPilotOpalVpnCandidates` TCP-first, `Set-SysPilotOpalVpnPeer
+  -TunnelId`), WLAN-Verwaltung (`Get/Set-SysPilotOpalWifi`).
+  **wifi.set_config-Schema (verifiziert gegen
+  terraform-provider-glinet / glinet-client-go)**: `iface_name` =
+  `default_radio0` (2G) / `default_radio1` (5G) — NICHT ra0/rax0;
+  Passwort-Feld heisst `key` (nicht `password`); `encryption`
+  (psk2), `hidden`, und bei Nicht-Gast-Ifaces MUESSEN `device`
+  (radio0/1), `hwmode`, `txpower`, `random_bssid` aus
+  `wifi.get_config → res[].{device,hwmode,txpower,random_bssid}`
+  unveraendert mitgeschickt werden. `get_config`-Struktur:
+  `res[]` = Radios mit `band` ("2G"/"5G"), `ifaces[]` (name, ssid,
+  key, encryption, enabled, guest, hidden), `channels[]`.
+- **Remote-Kataloge (0.9.5.7+, KEIN Release noetig)**:
+  `Get-SysPilotRemoteCatalog` (Common.psm1) lädt
+  `catalog/providers.json` + `catalog/apps.json` aus
+  `raw.githubusercontent.com/Habermann76/SysPilot/main/catalog/`
+  mit TTL-Cache in `%LOCALAPPDATA%\SysPilot\catalog-cache` und
+  Fallback auf den eingebauten Katalog. `Get-SysPilotAiProvider-
+  Catalog` und `Get-SysPilotUpdateCatalog` mergen Remote-Eintraege:
+  bekannte Namen ueberschreiben Felder (Korrekturen ohne Release),
+  neue werden angehaengt. **Neue Provider/Apps NUR noch in die
+  catalog/*.json auf GitHub eintragen** — der eingebaute Katalog ist
+  Fallback. Beim Aendern der Katalog-Struktur: Feldnamen =
+  Property-Namen der Katalog-Objekte (providers: Name/BaseUrl/Model/
+  Signup/Note/Kind; apps: Cat/Name/Desc/WingetId/Gh/Page/Url/NpmPkg/
+  PipPkg/Setup/SetupLabel/Note/WingetSource/DetectPaths/DetectCmds).
+- **Cumiland-Repo ist PUBLIC** (github.com/Habermann76/Cumiland) —
+  Release-APK direkt sideloadbar; steht als erster Eintrag in
+  `Get-SysPilotTvApps` (AiAssist, TV-Menue > Apps). Ko-fi-QR liegt
+  in README + Profil-README (Habermann76/Habermann76).
+- **Update-Persistenz**: Herbert-Chats + alle User-Daten liegen in
+  `%LOCALAPPDATA%\SysPilot\` (herbert-chats, catalog-cache,
+  opal-auth.json DPAPI, ai-assist.json, provider-Keys DPAPI) —
+  Updates/Neuinstallationen ins Programmverzeichnis ueberschreiben
+  nichts davon. Beim Hinzufuegen von Features NIEMALS User-Daten
+  ins Installationsverzeichnis schreiben.
