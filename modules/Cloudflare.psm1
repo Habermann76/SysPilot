@@ -439,6 +439,7 @@ function Show-SysPilotVpnMenu {
             @{ Label='Meine oeffentliche IP pruefen (Land/ISP)' ; Color='Green'; Tag='ip' }
             @{ Label='WARP-Menue (1.1.1.1: kostenlos, unbegrenzt, Sicherheit)' ; Color='Green'; Tag='warp' }
             @{ Label=$(if($ws.Installed){'Windscribe-App oeffnen (Free: UK/US/10 Laender wahlbar)'}else{'Windscribe Free installieren (UK/US-IP, 10 GB/Monat)'}); Color='Cyan'; Tag='ws' }
+            @{ Label='Opal-Manager (Router: Tunnel, WLAN, Status)'   ; Color='Cyan';  Tag='opal' }
             @{ Label='OpenVPN-Tunnel (.ovpn-Profile: FastestVPN, NordVPN, Surfshark, ...)'; Color='Green'; Tag='ovpn' }
             @{ Label='Notfall-Fleet (oeffentliche TCP-VPNs: Opal + Laptop + TV)'; Color='Yellow'; Tag='fleet' }
             @{ Label='Speedtest durch Opal-Tunnel (Ookla, Interface-Metrik-Trick)'; Color='Cyan'; Tag='speedtest' }
@@ -478,6 +479,7 @@ function Show-SysPilotVpnMenu {
                 }
             }
             'cheap' { Show-SysPilotCheapVpnInfo }
+            'opal' { Show-SysPilotOpalMenu }
             'ovpn'  { Show-SysPilotOpenVpnMenu }
             'fleet' { Show-SysPilotPublicVpnFleetMenu }
             'speedtest' {
@@ -897,6 +899,164 @@ function Get-SysPilotOpalOvpnGroups {
     } catch { return @() }
 }
 
+function Get-SysPilotOpalWifiConfig {
+    <# WLAN-Konfiguration beider Baender (wifi.get_config). #>
+    try { return Invoke-SysPilotOpalRpc -Namespace 'wifi' -Func 'get_config' -Args @{} }
+    catch { return $null }
+}
+
+function Set-SysPilotOpalWifi {
+    <# Setzt SSID+Passwort des Haupt-WLANs eines Bands.
+       Schema verifiziert gegen GL.iNet-Firmware (terraform-provider-
+       glinet / glinet-client-go): wifi.set_config nimmt
+       iface_name='default_radio0' (2G) bzw. 'default_radio1' (5G) -
+       NICHT ra0/rax0 -, Passwort-Feld heisst 'key', und bei
+       Nicht-Gast-Ifaces muessen die Radio-Werte (device, hwmode,
+       txpower, random_bssid) unveraendert mitgeschickt werden,
+       sonst kann der Write fehlschlagen. #>
+    param([Parameter(Mandatory)][ValidateSet('2g','5g')][string]$Band,
+          [Parameter(Mandatory)][string]$Ssid,
+          [Parameter(Mandatory)][string]$Password)
+    $iface = if ($Band -eq '5g') { 'default_radio1' } else { 'default_radio0' }
+    $w = Get-SysPilotOpalWifiConfig
+    $radio = $null; $cur = $null
+    foreach ($r in @($w.res)) {
+        foreach ($f in @($r.ifaces)) {
+            if ($f.name -eq $iface) { $radio = $r; $cur = $f; break }
+        }
+    }
+    if (-not $cur) { throw "Opal-WLAN-Interface '$iface' nicht gefunden" }
+    $a = @{ iface_name=$iface; ssid=$Ssid; key=$Password
+            encryption=[string]$cur.encryption; hidden=[bool]$cur.hidden }
+    if (-not $cur.guest -and $radio) {
+        $a.device = [string]$radio.device
+        $a.hwmode = [string]$radio.hwmode
+        $a.txpower = [string]$radio.txpower
+        $a.random_bssid = [bool]$radio.random_bssid
+    }
+    return Invoke-SysPilotOpalRpc -Namespace 'wifi' -Func 'set_config' -Args $a
+}
+
+function Get-SysPilotOpalTunnelList {
+    <# Alle VPN-Tunnel des Opal mit Status (vpn-client.get_status). #>
+    return @(Get-SysPilotOpalVpnStatus)
+}
+
+function Show-SysPilotOpalMenu {
+    <# Opal-Manager: Login-Status, Tunnel-Ueberblick, WLAN-Verwaltung,
+       oeffentliche Exit-IP. Aehnlich dem Opal-Manager in Cumiland. #>
+    while ($true) {
+        $auth = Get-SysPilotOpalAuth
+        Write-Host ''
+        Write-Host '  === OPAL-MANAGER (GL.iNet Router) ===' -ForegroundColor Cyan
+        if (-not $auth) {
+            Write-Host '  Kein Opal-Zugang konfiguriert.' -ForegroundColor Yellow
+            Write-Host '  Einmalig: Zugang eintragen (wird DPAPI-verschluesselt gespeichert)' -ForegroundColor DarkGray
+        } else {
+            Write-Host "  Zugang: $($auth.User)@$($auth.Host) (DPAPI)" -ForegroundColor DarkGray
+        }
+        $items = @(
+            @{ Label='Zugang einrichten/aendern (Host/User/Passwort)'; Color='Green'; Tag='auth' }
+            @{ Label='Tunnel-Status (alle VPN-Tunnel + Exit-IP)'     ; Color='Cyan';  Tag='status' }
+            @{ Label='VPN-Config wechseln (TCP zuerst - Freifunk!)'  ; Color='Yellow';Tag='switch' }
+            @{ Label='WLAN-Verwaltung (SSID + Passwort pro Band)'   ; Color='Magenta';Tag='wifi' }
+            @{ Label='Zurueck'; Color='DarkGray'; Tag='back' }
+        )
+        $sel = Show-SysPilotArrowMenu -Items $items -Title 'Opal-Manager' -Footer 'Pfeile + Enter, Esc = zurueck'
+        if ($null -eq $sel -or $sel -eq 'back') { return }
+        switch ($sel) {
+            'auth' {
+                $hIn = Read-SysPilotChoice 'Opal-Adresse (Enter = 192.168.8.1)'
+                $uIn = Read-SysPilotChoice 'Opal-User (Enter = root)'
+                $pIn = Read-SysPilotChoice 'Opal-Passwort'
+                if (-not $pIn) { Write-Host '  Abgebrochen.' -ForegroundColor Yellow; continue }
+                $cur = Get-SysPilotOpalAuth
+                $h = if ($hIn -and "$hIn".Trim()) { "$hIn".Trim() } elseif ($cur) { $cur.Host } else { '192.168.8.1' }
+                $u = if ($uIn -and "$uIn".Trim()) { "$uIn".Trim() } elseif ($cur) { $cur.User } else { 'root' }
+                [void](Save-SysPilotOpalAuth -Host $h -User $u -Pass "$pIn")
+                $script:_opalSid = $null   # naechster RPC loggt neu ein
+                Write-Host '  Zugang gespeichert (DPAPI).' -ForegroundColor Green
+                Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            }
+            'status' {
+                if (-not $auth) { Write-Host '  Erst Zugang einrichten.' -ForegroundColor Yellow; Read-SysPilotChoice 'Weiter' | Out-Null; continue }
+                $tunnels = @(Get-SysPilotOpalTunnelList)
+                if (-not $tunnels) { Write-Host '  Keine Tunnel-Meldung vom Opal.' -ForegroundColor Yellow }
+                foreach ($t in $tunnels) {
+                    $tid  = $t.tunnel_id
+                    $ena  = $t.enabled
+                    $st   = $t.status
+                    $rx   = $t.rx_bytes; $tx = $t.tx_bytes
+                    $peer = if ($t.peer_name) { [string]$t.peer_name } else { '-' }
+                    $viaTxt = "$($t.type) g$($t.group_id)/c$($t.client_id)$($t.peer_id) via=$($t.via)"
+                    Write-Host ("  Tunnel {0} '{1}': {2} | status={3} | rx={4} tx={5} | {6} | {7}" -f $tid, $t.name, $(if($ena){'an'}else{'aus'}), $st, $rx, $tx, $peer, $viaTxt) -ForegroundColor White
+                }
+                $ip = Get-SysPilotPublicIpInfo
+                if ($ip -and $ip.status -eq 'success') {
+                    Write-Host "  Exit-IP: $($ip.query) - $($ip.city), $($ip.country) ($($ip.countryCode))" -ForegroundColor Cyan
+                }
+                Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            }
+            'switch' {
+                if (-not $auth) { Write-Host '  Erst Zugang einrichten.' -ForegroundColor Yellow; Read-SysPilotChoice 'Weiter' | Out-Null; continue }
+                $tunnels = @(Get-SysPilotOpalTunnelList)
+                if (-not $tunnels) { Write-Host '  Opal nicht erreichbar.' -ForegroundColor Red; Read-SysPilotChoice 'Weiter' | Out-Null; continue }
+                $tun = $tunnels | Where-Object { [int]$_.tunnel_id -eq 10 } | Select-Object -First 1
+                if (-not $tun) { $tun = $tunnels[0] }
+                if (-not $tun) { Write-Host '  Kein Tunnel gefunden.' -ForegroundColor Yellow; Read-SysPilotChoice 'Weiter' | Out-Null; continue }
+                $cands = @(Get-SysPilotOpalVpnCandidates -Tunnel $tun)
+                if (-not $cands) { Write-Host '  Keine Alternativen gefunden.' -ForegroundColor Yellow; Read-SysPilotChoice 'Weiter' | Out-Null; continue }
+                Write-Host "  Tunnel $($tun.tunnel_id): $($cands.Count) Kandidaten (TCP zuerst - kommt durch Freifunk)" -ForegroundColor Cyan
+                $items = @()
+                $i = 0
+                foreach ($c in ($cands | Select-Object -First 25)) {
+                    $i++
+                    $mark = if ($c.Proto -eq 'tcp') { '[TCP]' } else { '[udp]' }
+                    $items += @{ Label=("{0} {1} {2} (g{3})" -f $mark, $c.Name, $c.Kind, $c.GroupId); Color= $(if($c.Proto -eq 'tcp'){'Green'}else{'DarkGray'}); Tag=[string]$i }
+                }
+                $items += @{ Label='Abbrechen'; Color='DarkGray'; Tag='back' }
+                $sel2 = Show-SysPilotArrowMenu -Items $items -Title "Tunnel $($tun.tunnel_id) wechseln" -Footer 'TCP = zuverlaessig (Freifunk blockiert VPN-UDP)'
+                if ($null -eq $sel2 -or $sel2 -eq 'back') { continue }
+                $pick = $cands[[int]$sel2 - 1]
+                try {
+                    [void](Set-SysPilotOpalVpnPeer -Cand $pick -TunnelId ([int]$tun.tunnel_id))
+                    Write-Host "  [OK] Tunnel auf $($pick.Name) ($($pick.Kind), $($pick.Proto)) geschaltet." -ForegroundColor Green
+                } catch { Write-Host "  [FAIL] $($_.Exception.Message)" -ForegroundColor Red }
+                Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            }
+            'wifi' {
+                if (-not $auth) { Write-Host '  Erst Zugang einrichten.' -ForegroundColor Yellow; Read-SysPilotChoice 'Weiter' | Out-Null; continue }
+                $w = Get-SysPilotOpalWifiConfig
+                if ($w -and $w.res) {
+                    Write-Host '  Aktuelle WLAN-Konfig:' -ForegroundColor Cyan
+                    foreach ($r in @($w.res)) {
+                        foreach ($f in @($r.ifaces)) {
+                            $gs = if ($f.guest) { ' [Gast]' } else { '' }
+                            $en = if ($f.enabled) { 'an' } else { 'aus' }
+                            Write-Host ("   {0} {1}{2}: SSID='{3}' ({4})" -f $r.band, $f.name, $gs, $f.ssid, $en) -ForegroundColor White
+                        }
+                    }
+                } else { Write-Host '  wifi.get_config lieferte nichts.' -ForegroundColor Yellow }
+                Write-Host ''
+                Write-Host '  SSID/Passwort pro Band setzen (Achtung: Clients muessen neu verbinden!)' -ForegroundColor Yellow
+                $bandIn = Read-SysPilotChoice 'Band (2g / 5g / Enter = nur anzeigen)'
+                if ("$bandIn" -match '^(2g|5g)$') {
+                    $ssid = Read-SysPilotChoice 'Neue SSID'
+                    $pw   = Read-SysPilotChoice 'Neues Passwort'
+                    if ($ssid -and $pw) {
+                        try {
+                            [void](Set-SysPilotOpalWifi -Band $bandIn -Ssid "$ssid" -Password "$pw")
+                            Write-Host "  [OK] $($bandIn.ToUpper()) -> SSID '$ssid' gesetzt." -ForegroundColor Green
+                            Write-Host '  WLAN-Clients (TV etc.) muessen sich mit dem neuen Passwort verbinden.' -ForegroundColor Yellow
+                        } catch { Write-Host "  [FAIL] $($_.Exception.Message)" -ForegroundColor Red }
+                    }
+                }
+                Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            }
+        }
+    }
+}
+
 function Get-SysPilotVpnBookCredentials {
     <# Scraped die aktuellen VPNBook-Zugangsdaten von vpnbook.com.
        Kostenloser Dienst - das Passwort wechselt alle ~1-2 Wochen,
@@ -1057,12 +1217,13 @@ function Get-SysPilotOpalVpnCandidates {
 }
 
 function Set-SysPilotOpalVpnPeer {
-    <# Schaltet Tunnel 10 (Primary Tunnel) auf eine andere Config. #>
-    param([Parameter(Mandatory)]$Cand)
+    <# Schaltet einen Tunnel auf eine andere Config
+       (Default: Tunnel 10 = Primary Tunnel). #>
+    param([Parameter(Mandatory)]$Cand, [int]$TunnelId = 10)
     $via = @{ type=$Cand.Kind; group_id=$Cand.GroupId }
     if ($Cand.Kind -eq 'openvpn') { $via.client_id = $Cand.ClientId } else { $via.peer_id = $Cand.PeerId }
     return Invoke-SysPilotOpalRpc -Namespace 'vpn-client' -Func 'set_tunnel' `
-           -Args @{ tunnel_id=10; enabled=$true; via=$via }
+           -Args @{ tunnel_id=$TunnelId; enabled=$true; via=$via }
 }
 
 function Watch-SysPilotOpalVpnFailover {
@@ -1968,6 +2129,8 @@ Export-ModuleMember -Function `
     Get-SysPilotOpalAuthFile, Save-SysPilotOpalAuth, Get-SysPilotOpalAuth, `
     Invoke-SysPilotOpalRpc, Get-SysPilotOpalVpnStatus, Get-SysPilotOpalVpnCandidates, `
     Get-SysPilotOpalOvpnGroups, Get-SysPilotVpnBookCredentials, `
+    Get-SysPilotOpalWifiConfig, Set-SysPilotOpalWifi, `
+    Get-SysPilotOpalTunnelList, Show-SysPilotOpalMenu, `
     Update-SysPilotOpalVpnBookAuth, `
     Get-SysPilotVpnJantitAccountFile, Save-SysPilotVpnJantitAccount, `
     Get-SysPilotVpnJantitAccount, Get-SysPilotVpnJantitStatus, `

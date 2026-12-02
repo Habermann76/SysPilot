@@ -1,0 +1,1082 @@
+[
+  {
+    "Name": "OpenRouter",
+    "BaseUrl": "https://openrouter.ai/api/v1",
+    "Model": "",
+    "Signup": "https://openrouter.ai/keys",
+    "Note": "Viele Provider, viele :free-Modelle - ein Key fuer alles",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Google Gemini (AI Studio)",
+    "BaseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+    "Model": "gemini-2.5-flash",
+    "Signup": "https://aistudio.google.com/apikey",
+    "Note": "Grosszuegiges Freikontingent",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Groq",
+    "BaseUrl": "https://api.groq.com/openai/v1",
+    "Model": "llama-3.3-70b-versatile",
+    "Signup": "https://console.groq.com/keys",
+    "Note": "Sehr schnell, Freikontingent",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "GitHub Models",
+    "BaseUrl": "https://models.github.ai/inference",
+    "Model": "gpt-4o-mini",
+    "Signup": "https://github.com/marketplace/models",
+    "Note": "GPT-Modelle mit GitHub-Account/PAT",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Mistral",
+    "BaseUrl": "https://api.mistral.ai/v1",
+    "Model": "mistral-small-latest",
+    "Signup": "https://console.mistral.ai/api-keys",
+    "Note": "Freikontingent vorhanden",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Cerebras",
+    "BaseUrl": "https://api.cerebras.ai/v1",
+    "Model": "llama-3.3-70b",
+    "Signup": "https://cloud.cerebras.ai/",
+    "Note": "Extrem schnell, Freikontingent",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "DeepSeek",
+    "BaseUrl": "https://api.deepseek.com/v1",
+    "Model": "deepseek-chat",
+    "Signup": "https://platform.deepseek.com/api_keys",
+    "Note": "Guenig, stark",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "SiliconFlow",
+    "BaseUrl": "https://api.siliconflow.com/v1",
+    "Model": "",
+    "Signup": "https://cloud.siliconflow.com/account/ak",
+    "Note": "Viele Modelle guenstig/frei",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Novita AI",
+    "BaseUrl": "https://api.novita.ai/openai",
+    "Model": "",
+    "Signup": "https://novita.ai/settings/key-management",
+    "Note": "Serverless GPU + LLM-API",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Hyperbolic",
+    "BaseUrl": "https://api.hyperbolic.xyz/v1",
+    "Model": "",
+    "Signup": "https://app.hyperbolic.xyz/settings",
+    "Note": "Guenstige Inference",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Kimi (Moonshot)",
+    "BaseUrl": "https://api.moonshot.ai/v1",
+    "Model": "moonshot-v1-8k",
+    "Signup": "https://platform.moonshot.ai/console/api-keys",
+    "Note": "Chinesische Frontier-Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Z.ai (Zhipu GLM)",
+    "BaseUrl": "https://api.z.ai/api/paas/v4",
+    "Model": "glm-4.5-flash",
+    "Signup": "https://z.ai/manage-apikey/apikey-list",
+    "Note": "GLM-Modelle, guenstiger Flash-Tier",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Venice.ai",
+    "BaseUrl": "https://api.venice.ai/api/v1",
+    "Model": "",
+    "Signup": "https://venice.ai/settings/api",
+    "Note": "Unzensierte/abliterated Modelle, OpenAI-kompatibel",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Featherless",
+    "BaseUrl": "https://api.featherless.ai/v1",
+    "Model": "",
+    "Signup": "https://featherless.ai/",
+    "Note": "Abo - unzensierte/abliterated HF-Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "ArliAI",
+    "BaseUrl": "https://api.arliai.com/v1",
+    "Model": "",
+    "Signup": "https://www.arliai.com/",
+    "Note": "Abo - unzensierte Chat-Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Mancer",
+    "BaseUrl": "https://api.mancer.tech/v1",
+    "Model": "",
+    "Signup": "https://mancer.tech/",
+    "Note": "Unzensierte Modelle, guenstig",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Numes",
+    "BaseUrl": "https://api.numes.ai/api/v1",
+    "Model": "",
+    "Signup": "https://numes.ai/",
+    "Note": "OpenAI-kompatibler Gateway, :free-Varianten, Routing-Steuerung",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "SandBase",
+    "BaseUrl": "https://api.sandbase.ai/v1",
+    "Model": "deepseek/deepseek-v4.1-flash:free",
+    "Signup": "https://www.sandbase.ai/login?redirect=%2Fconsole%2Fkeys",
+    "Note": "Ein Key fuer LLMs+Daten-APIs+Sandbox; 100 Calls/Tag frei, kein Credit Card noetig",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Kaggle Models",
+    "BaseUrl": "https://www.kaggle.com/api/v1",
+    "Model": "",
+    "Signup": "https://www.kaggle.com/settings/api",
+    "Note": "Kein Chat-Endpunkt - Models-API + 30h/Woche Gratis-GPU fuer eigene Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "SambaNova",
+    "BaseUrl": "https://api.sambanova.ai/v1",
+    "Model": "",
+    "Signup": "https://cloud.sambanova.ai/apis",
+    "Note": "Kostenloses Kontingent",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Chutes.ai",
+    "BaseUrl": "https://llm.chutes.ai/v1",
+    "Model": "",
+    "Signup": "https://chutes.ai/app/settings",
+    "Note": "Dezentral, guenstig",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Requesty",
+    "BaseUrl": "https://router.requesty.ai/v1",
+    "Model": "",
+    "Signup": "https://app.requesty.ai/",
+    "Note": "Router mit Failover",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "NVIDIA NIM",
+    "BaseUrl": "https://integrate.api.nvidia.com/v1",
+    "Model": "",
+    "Signup": "https://build.nvidia.com/",
+    "Note": "Kostenloses Dev-Kontingent",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "HuggingFace Router",
+    "BaseUrl": "https://router.huggingface.co/v1",
+    "Model": "",
+    "Signup": "https://huggingface.co/settings/tokens",
+    "Note": "Vielfach-Provider-Aggregator",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Ollama Cloud",
+    "BaseUrl": "https://ollama.com/v1",
+    "Model": "",
+    "Signup": "https://ollama.com/settings/keys",
+    "Note": "Gehostete Ollama-Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "OpenCode Zen",
+    "BaseUrl": "https://opencode.ai/zen/v1",
+    "Model": "",
+    "Signup": "https://opencode.ai/zen",
+    "Note": "Kostenlose Zen-Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Together AI",
+    "BaseUrl": "https://api.together.xyz/v1",
+    "Model": "",
+    "Signup": "https://api.together.ai/settings/api-keys",
+    "Note": "Offene Modellvielfalt",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Fireworks AI",
+    "BaseUrl": "https://api.fireworks.ai/inference/v1",
+    "Model": "",
+    "Signup": "https://fireworks.ai/account/api-keys",
+    "Note": "Schnelle Inference",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Cohere (compat)",
+    "BaseUrl": "https://api.cohere.ai/compatibility/v1",
+    "Model": "command-r-plus",
+    "Signup": "https://dashboard.cohere.com/api-keys",
+    "Note": "OpenAI-kompatibler Endpoint",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Kilo Gateway",
+    "BaseUrl": "https://api.kilo.ai/api/gateway/v1",
+    "Model": "",
+    "Signup": "",
+    "Note": "KEYLESS - kein Account noetig, OpenAI-kompatibel",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "OVH AI Endpoints",
+    "BaseUrl": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
+    "Model": "",
+    "Signup": "",
+    "Note": "KEYLESS - anonym ~2 req/min, OpenAI-kompatibel",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "LLM7",
+    "BaseUrl": "https://api.llm7.io/v1",
+    "Model": "",
+    "Signup": "https://api.llm7.io/",
+    "Note": "Kostenlose Modelle, Key optional",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Agnes AI",
+    "BaseUrl": "https://apihub.agnes-ai.com/v1",
+    "Model": "",
+    "Signup": "https://agnes-ai.com/",
+    "Note": "Kostenlose Chat-Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Reka",
+    "BaseUrl": "https://api.reka.ai/v1",
+    "Model": "",
+    "Signup": "https://platform.reka.ai/",
+    "Note": "Reka-Modelle, Freitier",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Routeway",
+    "BaseUrl": "https://api.routeway.ai/v1",
+    "Model": "",
+    "Signup": "https://routeway.ai/",
+    "Note": "Router mit Freimodellen",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "BazaarLink",
+    "BaseUrl": "https://bazaarlink.ai/api/v1",
+    "Model": "",
+    "Signup": "https://bazaarlink.ai/",
+    "Note": "Aggregator, guenstige Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "AINative Studio",
+    "BaseUrl": "https://api.ainative.studio/api/v1",
+    "Model": "",
+    "Signup": "https://ainative.studio/",
+    "Note": "Freemium-Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Aion Labs",
+    "BaseUrl": "https://api.aionlabs.ai/v1",
+    "Model": "",
+    "Signup": "https://www.aionlabs.ai/",
+    "Note": "Kostenlose Inference-Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "NaraRouter",
+    "BaseUrl": "https://router.bynara.id/v1",
+    "Model": "",
+    "Signup": "https://bynara.id/",
+    "Note": "Kostenloser Router",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "SEA-LION",
+    "BaseUrl": "https://api.sea-lion.ai/v1",
+    "Model": "",
+    "Signup": "https://sea-lion.ai/",
+    "Note": "AIs SEA-LION Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "OrcaRouter",
+    "BaseUrl": "https://api.orcarouter.ai/v1",
+    "Model": "",
+    "Signup": "https://orcarouter.ai/",
+    "Note": "Router, Freimodelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "UnoRouter",
+    "BaseUrl": "https://api.unorouter.com/v1",
+    "Model": "",
+    "Signup": "https://unorouter.com/",
+    "Note": "Router, guenstig",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "xKiro",
+    "BaseUrl": "https://api.xkiro.com/v1",
+    "Model": "",
+    "Signup": "https://xkiro.com/",
+    "Note": "Freemium-Gateway",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "LongCat",
+    "BaseUrl": "https://api.longcat.chat/openai/v1",
+    "Model": "",
+    "Signup": "https://longcat.chat/",
+    "Note": "Meituan LongCat Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "iFlytek Spark",
+    "BaseUrl": "https://spark-api-open.xf-yun.com/v1",
+    "Model": "",
+    "Signup": "https://xinghuo.xfyun.cn/",
+    "Note": "Spark-Desk OpenAPI, Freikontingent",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Volcengine Ark",
+    "BaseUrl": "https://ark.cn-beijing.volces.com/api/v3",
+    "Model": "",
+    "Signup": "https://console.volcengine.com/ark",
+    "Note": "Doubao/Seed Modelle, guenstig",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "cheapllm",
+    "BaseUrl": "https://cheapllm.shop/v1",
+    "Model": "",
+    "Signup": "https://cheapllm.shop/",
+    "Note": "GuellsterAggregator",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "AnyAPI",
+    "BaseUrl": "https://api.anyapi.ai/v1",
+    "Model": "",
+    "Signup": "https://anyapi.ai/",
+    "Note": "Multi-Provider-Gateway",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "PowerTokens",
+    "BaseUrl": "https://api.powertokens.ai/v1",
+    "Model": "",
+    "Signup": "https://powertokens.ai/",
+    "Note": "Token-basiert, guenstig",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "AMD Radeon Cloud",
+    "BaseUrl": "https://developer.amd.com.cn/radeon/api/v1",
+    "Model": "",
+    "Signup": "https://developer.amd.com.cn/",
+    "Note": "AMD-hosted Inference",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "B.AI",
+    "BaseUrl": "https://api.b.ai/v1",
+    "Model": "",
+    "Signup": "https://b.ai/",
+    "Note": "Aggregator mit Freimodellen",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "OpenAI",
+    "BaseUrl": "https://api.openai.com/v1",
+    "Model": "gpt-4o-mini",
+    "Signup": "https://platform.openai.com/api-keys",
+    "Note": "Frontier-Modelle, teuer",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "xAI (Grok)",
+    "BaseUrl": "https://api.x.ai/v1",
+    "Model": "",
+    "Signup": "https://console.x.ai/",
+    "Note": "Grok-Modelle, guenstig-teuer",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Anthropic (compat)",
+    "BaseUrl": "https://api.anthropic.com/v1",
+    "Model": "claude-sonnet-4-5",
+    "Signup": "https://console.anthropic.com/",
+    "Note": "Claude - Achtung: nativer Endpoint, SysPilot nutzt OpenAI-Format (Fallback/Fehler moeglich)",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "DeepInfra",
+    "BaseUrl": "https://api.deepinfra.com/v1/openai",
+    "Model": "",
+    "Signup": "https://deepinfra.com/dash/api_keys",
+    "Note": "Serverless, viele guenstige Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Baseten",
+    "BaseUrl": "https://inference.baseten.co/v1",
+    "Model": "",
+    "Signup": "https://app.baseten.co/settings/api_keys",
+    "Note": "Dedizierte/trained Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Nebius Token Factory",
+    "BaseUrl": "https://api.tokenfactory.nebius.com/v1",
+    "Model": "",
+    "Signup": "https://tokenfactory.nebius.com/",
+    "Note": "Guinige Frontier-Inference",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Lambda Chat",
+    "BaseUrl": "https://api.lambda.ai/v1",
+    "Model": "",
+    "Signup": "https://cloud.lambda.ai/api-keys",
+    "Note": "GPU-Cloud + Chat-API",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Cerebrium",
+    "BaseUrl": "https://api.cerebrium.ai/v4",
+    "Model": "",
+    "Signup": "https://dashboard.cerebrium.ai/",
+    "Note": "Serverless Inference",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Replicate",
+    "BaseUrl": "https://api.replicate.com/v1",
+    "Model": "",
+    "Signup": "https://replicate.com/account/api-tokens",
+    "Note": "Offene Modelle, pay-per-second",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Scaleway Generative",
+    "BaseUrl": "https://api.scaleway.ai/v1",
+    "Model": "",
+    "Signup": "https://console.scaleway.com/iam/api-keys",
+    "Note": "EU-Cloud, guenstig",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Hetzner Inference",
+    "BaseUrl": "https://inference.hetzner.com/api/v1",
+    "Model": "",
+    "Signup": "https://console.hetzner.cloud/",
+    "Note": "EU, sehr guenstig",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "AI21 Studio",
+    "BaseUrl": "https://api.ai21.com/studio/v1",
+    "Model": "",
+    "Signup": "https://studio.ai21.com/",
+    "Note": "Jamba-Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Upstage Solar",
+    "BaseUrl": "https://api.upstage.ai/v1",
+    "Model": "solar-pro",
+    "Signup": "https://console.upstage.ai/",
+    "Note": "Koreanische Solar-Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Writer",
+    "BaseUrl": "https://api.writer.com/v1",
+    "Model": "",
+    "Signup": "https://dev.writer.com/",
+    "Note": "Palmyra-Enterprise-Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Qwen Cloud (DashScope)",
+    "BaseUrl": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+    "Model": "",
+    "Signup": "https://modelstudio.console.alibabacloud.com/",
+    "Note": "Alibaba Qwen, guenstig",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "MiniMax",
+    "BaseUrl": "https://api.minimax.io/v1",
+    "Model": "",
+    "Signup": "https://platform.minimax.io/",
+    "Note": "MiniMax-M*-Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "StepFun",
+    "BaseUrl": "https://api.stepfun.com/v1",
+    "Model": "",
+    "Signup": "https://platform.stepfun.com/",
+    "Note": "Step-Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Synthetic.new",
+    "BaseUrl": "https://api.synthetic.new/openai/v1",
+    "Model": "",
+    "Signup": "https://synthetic.new/",
+    "Note": "Guinige GPT-Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Morph",
+    "BaseUrl": "https://api.morphllm.com/v1",
+    "Model": "",
+    "Signup": "https://morphllm.com/",
+    "Note": "Fast-Apply/Coding-Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Perplexity Sonar",
+    "BaseUrl": "https://api.perplexity.ai",
+    "Model": "sonar",
+    "Signup": "https://www.perplexity.ai/settings/api",
+    "Note": "Search-augmentierte Antworten",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "LlamaGate",
+    "BaseUrl": "https://llamagate.ai/v1",
+    "Model": "",
+    "Signup": "https://llamagate.ai/",
+    "Note": "Offene Modelle, guenstig",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Modal",
+    "BaseUrl": "https://api.modal.ai/v1",
+    "Model": "",
+    "Signup": "https://modal.com/",
+    "Note": "Serverless GPU + LLMs",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Nscale Inference",
+    "BaseUrl": "https://inference.api.nscale.com/v1",
+    "Model": "",
+    "Signup": "https://nscale.com/",
+    "Note": "EU-Inference",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Nube.sh",
+    "BaseUrl": "https://ai.nube.sh/api/v1",
+    "Model": "",
+    "Signup": "https://nube.sh/",
+    "Note": "OpenAI-kompatibler Endpoint",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "OpenAdapter",
+    "BaseUrl": "https://api.openadapter.in/v1",
+    "Model": "",
+    "Signup": "https://openadapter.in/",
+    "Note": "Multi-Provider-Aggregator",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "ZenMux",
+    "BaseUrl": "https://zenmux.ai/api/v1",
+    "Model": "",
+    "Signup": "https://zenmux.ai/",
+    "Note": "Aggregator, guenstig",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "DigitalOcean GenAI",
+    "BaseUrl": "https://inference.do-ai.run/v1",
+    "Model": "",
+    "Signup": "https://cloud.digitalocean.com/",
+    "Note": "Managed Inference",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "BytePlus Ark",
+    "BaseUrl": "https://ark.ap-southeast.bytepluses.com/api/v3",
+    "Model": "",
+    "Signup": "https://www.byteplus.com/",
+    "Note": "Doubao/Seed, guenstig",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Baichuan",
+    "BaseUrl": "https://api.baichuan-ai.com/v1",
+    "Model": "",
+    "Signup": "https://platform.baichuan-ai.com/",
+    "Note": "Chinesische Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Yi (01.AI LingYi)",
+    "BaseUrl": "https://api.lingyiwanwu.com/v1",
+    "Model": "",
+    "Signup": "https://platform.lingyiwanwu.com/",
+    "Note": "Yi-Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "InternLM",
+    "BaseUrl": "https://chat.intern-ai.org.cn/api/v1",
+    "Model": "",
+    "Signup": "https://internlm-chat.intern-ai.org.cn/",
+    "Note": "InternLM-Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "SenseNova (SenseTime)",
+    "BaseUrl": "https://token.sensenova.cn/v1",
+    "Model": "",
+    "Signup": "https://platform.sensenova.cn/",
+    "Note": "Chinesische Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Tencent Hunyuan",
+    "BaseUrl": "https://api.hunyuan.cloud.tencent.com/v1",
+    "Model": "",
+    "Signup": "https://console.cloud.tencent.com/hunyuan",
+    "Note": "Hunyuan-Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Baidu Qianfan",
+    "BaseUrl": "https://qianfan.baidubce.com/v2",
+    "Model": "",
+    "Signup": "https://console.bce.baidu.com/qianfan",
+    "Note": "ERNIE-Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "GigaChat (Sber)",
+    "BaseUrl": "https://gigachat.devices.sberbank.ru/api/v1",
+    "Model": "",
+    "Signup": "https://developers.sber.ru/",
+    "Note": "Russische Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Sarvam AI",
+    "BaseUrl": "https://api.sarvam.ai/v1",
+    "Model": "sarvam-m",
+    "Signup": "https://dashboard.sarvam.ai/",
+    "Note": "Indische Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "W&B Inference",
+    "BaseUrl": "https://api.inference.wandb.ai/v1",
+    "Model": "",
+    "Signup": "https://wandb.ai/",
+    "Note": "Ueber W&B-Account",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Predibase",
+    "BaseUrl": "https://serving.app.predibase.com/v1",
+    "Model": "",
+    "Signup": "https://predibase.com/",
+    "Note": "Fine-tuned Serving",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "ModelScope",
+    "BaseUrl": "https://api-inference.modelscope.cn/v1",
+    "Model": "",
+    "Signup": "https://modelscope.cn/",
+    "Note": "Chinesische Modelle, teils gratis",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Cline (API)",
+    "BaseUrl": "https://api.cline.bot/api/v1",
+    "Model": "",
+    "Signup": "https://cline.bot/",
+    "Note": "Cline-Provider-API",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Factory AI",
+    "BaseUrl": "https://api.factory.ai/v1",
+    "Model": "",
+    "Signup": "https://factory.ai/",
+    "Note": "Droid-Coding-Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Codestral (direct)",
+    "BaseUrl": "https://codestral.mistral.ai/v1",
+    "Model": "codestral-latest",
+    "Signup": "https://console.mistral.ai/",
+    "Note": "Mistral-Coding-Modell, direkter Endpoint",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "NanoGPT",
+    "BaseUrl": "https://nano-gpt.com/api/v1",
+    "Model": "",
+    "Signup": "https://nano-gpt.com/",
+    "Note": "Guinige API, grosse Modellvielfalt",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "cheaperinference",
+    "BaseUrl": "https://api.cheaperinference.com/v1",
+    "Model": "",
+    "Signup": "https://cheaperinference.com/",
+    "Note": "GuellsterAggregator (OmniRoute/FreeLLMAPI-Team), sehr guenstig",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "AI/ML API",
+    "BaseUrl": "https://api.aimlapi.com/v1",
+    "Model": "",
+    "Signup": "https://aimlapi.com/",
+    "Note": "Vielfach-Provider-Aggregator, guenstig",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "CrofAI",
+    "BaseUrl": "https://crof.ai/v1",
+    "Model": "",
+    "Signup": "https://crof.ai/",
+    "Note": "Offene/Unzensierte Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Typhoon (SCB10X)",
+    "BaseUrl": "https://api.opentyphoon.ai/v1",
+    "Model": "",
+    "Signup": "https://opentyphoon.ai/",
+    "Note": "Thailaendische LLMs, teils gratis",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "BluesMinds",
+    "BaseUrl": "https://api.bluesminds.com/v1",
+    "Model": "",
+    "Signup": "https://bluesminds.com/",
+    "Note": "Unzensierte Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Grokified",
+    "BaseUrl": "https://api.grokified.com/v1",
+    "Model": "",
+    "Signup": "https://grokified.com/",
+    "Note": "Guinige Grok-Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Charm Hyper",
+    "BaseUrl": "https://hyper.charm.land/v1",
+    "Model": "",
+    "Signup": "https://charm.land/",
+    "Note": "Unzensierte Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "FreeModel.dev",
+    "BaseUrl": "https://api.freemodel.dev/v1",
+    "Model": "",
+    "Signup": "https://freemodel.dev/",
+    "Note": "Kostenlose Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "FreetheAI",
+    "BaseUrl": "https://api.freetheai.org/v1",
+    "Model": "",
+    "Signup": "https://freetheai.org/",
+    "Note": "Kostenlose Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "FriendliAI",
+    "BaseUrl": "https://api.friendli.ai/serverless/v1",
+    "Model": "",
+    "Signup": "https://friendli.ai/",
+    "Note": "Serverless, guenstig",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "PublicAI",
+    "BaseUrl": "https://api.publicai.co/v1",
+    "Model": "",
+    "Signup": "https://publicai.co/",
+    "Note": "Offene Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "DGrid",
+    "BaseUrl": "https://api.dgrid.ai/v1",
+    "Model": "",
+    "Signup": "https://dgrid.ai/",
+    "Note": "Dezentrale Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "OpenVecta",
+    "BaseUrl": "https://api.openvecta.com/v1",
+    "Model": "",
+    "Signup": "https://openvecta.com/",
+    "Note": "Offene Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "LLM-Kiwi",
+    "BaseUrl": "https://api.llm.kiwi/v1",
+    "Model": "",
+    "Signup": "https://llm.kiwi/",
+    "Note": "Guiniger Gateway",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "LLMGateway.io",
+    "BaseUrl": "https://api.llmgateway.io/v1",
+    "Model": "",
+    "Signup": "https://llmgateway.io/",
+    "Note": "Multi-Provider-Router",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Speka",
+    "BaseUrl": "https://speka.me/v1",
+    "Model": "",
+    "Signup": "https://speka.me/",
+    "Note": "Unzensierte Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "VoidAI",
+    "BaseUrl": "https://api.voidai.app/v1",
+    "Model": "",
+    "Signup": "https://voidai.app/",
+    "Note": "Unzensierte Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Uncensored.com",
+    "BaseUrl": "https://api.uncensored.com/api/v1",
+    "Model": "",
+    "Signup": "https://uncensored.com/",
+    "Note": "Unzensierte Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Onomeo",
+    "BaseUrl": "https://onomeo.com/v1",
+    "Model": "",
+    "Signup": "https://onomeo.com/",
+    "Note": "Offene Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Yolo-Auto",
+    "BaseUrl": "https://yolo-auto.com/v1",
+    "Model": "",
+    "Signup": "https://yolo-auto.com/",
+    "Note": "Router, guenstig",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "TokenReply",
+    "BaseUrl": "https://api.tokenreply.com/v1",
+    "Model": "",
+    "Signup": "https://tokenreply.com/",
+    "Note": "Router, guenstig",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "TokenHarbor",
+    "BaseUrl": "https://tokenharbor.ai/v1",
+    "Model": "",
+    "Signup": "https://tokenharbor.ai/",
+    "Note": "Router, guenstig",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "TokenMarket",
+    "BaseUrl": "https://api.tokensmarket.ai/v1",
+    "Model": "",
+    "Signup": "https://tokensmarket.ai/",
+    "Note": "Router, guenstig",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "OfoxAI",
+    "BaseUrl": "https://api.ofox.ai/v1",
+    "Model": "",
+    "Signup": "https://ofox.ai/",
+    "Note": "Aggregator",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "ZyloAI",
+    "BaseUrl": "https://api.zyloai.net/v1",
+    "Model": "",
+    "Signup": "https://zyloai.net/",
+    "Note": "Router",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "MNN-AI",
+    "BaseUrl": "https://api.mnnai.ru/v1",
+    "Model": "",
+    "Signup": "https://mnnai.ru/",
+    "Note": "Russische Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "SeekAI",
+    "BaseUrl": "https://seekai.cc/v1",
+    "Model": "",
+    "Signup": "https://seekai.cc/",
+    "Note": "Freemium",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "HelixMind",
+    "BaseUrl": "https://helixmind.online/v1",
+    "Model": "",
+    "Signup": "https://helixmind.online/",
+    "Note": "Router",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "HelyxAI",
+    "BaseUrl": "https://helyxai.space/v1",
+    "Model": "",
+    "Signup": "https://helyxai.space/",
+    "Note": "Router",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Chenzk",
+    "BaseUrl": "https://chenzk.top/v1",
+    "Model": "",
+    "Signup": "https://chenzk.top/",
+    "Note": "Unzensierte Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "DahL Inference",
+    "BaseUrl": "https://inference.dahl.global/v1",
+    "Model": "",
+    "Signup": "https://dahl.global/",
+    "Note": "Serverless, guenstig",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "ByteZ",
+    "BaseUrl": "https://api.bytez.com/models/v2/openai/v1",
+    "Model": "",
+    "Signup": "https://bytez.com/",
+    "Note": "OpenAI-kompatibel",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Dit.ai",
+    "BaseUrl": "https://api.dit.ai/v1",
+    "Model": "",
+    "Signup": "https://dit.ai/",
+    "Note": "Router",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Unifcially",
+    "BaseUrl": "https://api.unifically.com/v1",
+    "Model": "",
+    "Signup": "https://unifically.com/",
+    "Note": "Offene Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "MaxAI",
+    "BaseUrl": "https://api.maxai.me",
+    "Model": "",
+    "Signup": "https://maxai.me/",
+    "Note": "Freemium",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "1min.AI",
+    "BaseUrl": "https://api.1min.ai/api",
+    "Model": "",
+    "Signup": "https://1min.ai/",
+    "Note": "All-in-one KI-Suite",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Nous Research",
+    "BaseUrl": "https://inference-api.nousresearch.com/v1",
+    "Model": "hermes-3-llama-3.1-405b",
+    "Signup": "https://portal.nousresearch.com/",
+    "Note": "Hermes/DisTral-Modelle",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Syntx",
+    "BaseUrl": "https://api.syntx.ai/api/v1",
+    "Model": "",
+    "Signup": "https://syntx.ai/",
+    "Note": "Router",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "TwinMind",
+    "BaseUrl": "https://api2.twinmind.com/api/v3",
+    "Model": "",
+    "Signup": "https://twinmind.com/",
+    "Note": "Router",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "Regolo",
+    "BaseUrl": "https://api.regolo.ai/v1",
+    "Model": "",
+    "Signup": "https://regolo.ai/",
+    "Note": "Router",
+    "Kind": "cloud"
+  },
+  {
+    "Name": "ParalonCloud",
+    "BaseUrl": "https://paraloncloud.com/v1",
+    "Model": "",
+    "Signup": "https://paraloncloud.com/",
+    "Note": "Router",
+    "Kind": "cloud"
+  }
+]

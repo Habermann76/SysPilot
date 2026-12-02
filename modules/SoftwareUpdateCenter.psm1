@@ -675,7 +675,7 @@ $script:MgSlugs = @{
 }
 
 function Get-SysPilotUpdateCatalog {
-    return @(
+    $cat = @(
         # ---- Browser ----
         @{ Cat='Browser'; Name='Google Chrome';            WingetId='Google.Chrome';                 Page='https://www.google.com/chrome/' },
         @{ Cat='Browser'; Name='Microsoft Edge';           WingetId='Microsoft.Edge';                Page='https://www.microsoft.com/edge' },
@@ -920,6 +920,34 @@ function Get-SysPilotUpdateCatalog {
         if (-not $_.Mg -and $script:MgSlugs.ContainsKey($_.Name)) { $_.Mg = $script:MgSlugs[$_.Name] }
         $_
     }
+    # Remote-Katalog (GitHub catalog/apps.json - ohne Release pflegbar):
+    # bekannte Namen werden Feld-fuer-Feld ergaenzt/ueberschrieben
+    # (Korrekturen ohne Release), neue Apps werden angehaengt.
+    if (Get-Command Get-SysPilotRemoteCatalog -ErrorAction SilentlyContinue) {
+        $remote = Get-SysPilotRemoteCatalog -Name 'apps' -TtlHours 12 -TimeoutSec 6
+        if ($remote) {
+            $byName = @{}
+            foreach ($a in $cat) { $byName[[string]$a.Name.ToLower()] = $a }
+            foreach ($r in @($remote)) {
+                $rn = [string]$r.Name
+                if (-not $rn) { continue }
+                $ex = $byName[$rn.ToLower()]
+                if ($ex) {
+                    foreach ($prop in $r.PSObject.Properties) {
+                        $v = $prop.Value
+                        if ($null -ne $v -and "$v" -ne '') { $ex[$prop.Name] = $v }
+                    }
+                } else {
+                    $h = @{}
+                    foreach ($prop in $r.PSObject.Properties) { $h[$prop.Name] = $prop.Value }
+                    if (-not $h['Mg'] -and $script:MgSlugs.ContainsKey($rn)) { $h['Mg'] = $script:MgSlugs[$rn] }
+                    $cat += $h
+                    $byName[$rn.ToLower()] = $h
+                }
+            }
+        }
+    }
+    return @($cat)
 }
 
 function Get-SysPilotUpdateCatalogCategories {

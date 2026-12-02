@@ -1,0 +1,1498 @@
+[
+  {
+    "Cat": "Browser",
+    "Name": "Google Chrome",
+    "WingetId": "Google.Chrome",
+    "Page": "https://www.google.com/chrome/"
+  },
+  {
+    "Cat": "Browser",
+    "Name": "Microsoft Edge",
+    "WingetId": "Microsoft.Edge",
+    "Page": "https://www.microsoft.com/edge"
+  },
+  {
+    "Cat": "Browser",
+    "Name": "Mozilla Firefox",
+    "WingetId": "Mozilla.Firefox",
+    "Page": "https://www.mozilla.org/firefox/"
+  },
+  {
+    "Cat": "Browser",
+    "Name": "Brave Browser",
+    "WingetId": "Brave.Brave",
+    "Page": "https://brave.com/download/"
+  },
+  {
+    "Cat": "Browser",
+    "Name": "Opera",
+    "WingetId": "Opera.Opera",
+    "Page": "https://www.opera.com/download"
+  },
+  {
+    "Cat": "Browser",
+    "Name": "Vivaldi",
+    "WingetId": "Vivaldi.Vivaldi",
+    "Page": "https://vivaldi.com/download/"
+  },
+  {
+    "Cat": "Browser",
+    "Name": "Zen Browser",
+    "Gh": "zen-browser/desktop",
+    "Page": "https://zen-browser.app/"
+  },
+  {
+    "Cat": "Browser",
+    "Name": "Waterfox",
+    "Gh": "WaterfoxCo/Waterfox",
+    "Page": "https://www.waterfox.net/"
+  },
+  {
+    "Cat": "Browser",
+    "Name": "Thorium Browser",
+    "Gh": "Alex313031/Thorium",
+    "Page": "https://thorium.rocks/"
+  },
+  {
+    "Cat": "Browser",
+    "Name": "LibreWolf",
+    "Page": "https://librewolf.net/"
+  },
+  {
+    "Cat": "Browser",
+    "Name": "Mullvad Browser",
+    "Page": "https://mullvad.net/browser/"
+  },
+  {
+    "Cat": "Browser",
+    "Name": "Tor Browser",
+    "WingetId": "TorProject.TorBrowser",
+    "Page": "https://www.torproject.org/download/"
+  },
+  {
+    "Cat": "Netzwerk & VPN",
+    "Name": "Tailscale",
+    "WingetId": "tailscale.tailscale",
+    "Gh": "tailscale/tailscale",
+    "Page": "https://tailscale.com/download"
+  },
+  {
+    "Cat": "Netzwerk & VPN",
+    "Name": "ZeroTier",
+    "Gh": "zerotier/ZeroTierOne",
+    "Page": "https://www.zerotier.com/download/"
+  },
+  {
+    "Cat": "Netzwerk & VPN",
+    "Name": "OpenVPN",
+    "WingetId": "OpenVPNTechnologies.OpenVPN",
+    "Page": "https://openvpn.net/download-open-vpn/"
+  },
+  {
+    "Cat": "Netzwerk & VPN",
+    "Name": "WireGuard",
+    "WingetId": "WireGuard.WireGuard",
+    "Page": "https://www.wireguard.com/install/"
+  },
+  {
+    "Cat": "Netzwerk & VPN",
+    "Name": "Cloudflare WARP",
+    "WingetId": "Cloudflare.Warp",
+    "Page": "https://one.one.one.one/"
+  },
+  {
+    "Cat": "Netzwerk & VPN",
+    "Name": "NordVPN",
+    "WingetId": "NordSecurity.NordVPN",
+    "Page": "https://nordvpn.com/download/"
+  },
+  {
+    "Cat": "Netzwerk & VPN",
+    "Name": "Proton VPN",
+    "WingetId": "Proton.ProtonVPN",
+    "Page": "https://protonvpn.com/download"
+  },
+  {
+    "Cat": "Netzwerk & VPN",
+    "Name": "Windscribe",
+    "WingetId": "Windscribe.Windscribe",
+    "Page": "https://windscribe.com/install/"
+  },
+  {
+    "Cat": "Netzwerk & VPN",
+    "Name": "Mullvad VPN",
+    "Page": "https://mullvad.net/en/download/"
+  },
+  {
+    "Cat": "Netzwerk & VPN",
+    "Name": "Syncthing",
+    "WingetId": "Syncthing.Syncthing",
+    "Gh": "syncthing/syncthing",
+    "Page": "https://syncthing.net/downloads/"
+  },
+  {
+    "Cat": "Netzwerk & VPN",
+    "Name": "rclone",
+    "WingetId": "Rclone.Rclone",
+    "Gh": "rclone/rclone",
+    "Page": "https://rclone.org/downloads/"
+  },
+  {
+    "Cat": "Netzwerk & VPN",
+    "Name": "LocalSend",
+    "WingetId": "LocalSend.LocalSend",
+    "Gh": "localsend/localsend",
+    "Page": "https://localsend.org/"
+  },
+  {
+    "Cat": "Multimedia",
+    "Name": "VLC media player",
+    "WingetId": "VideoLAN.VLC",
+    "Page": "https://www.videolan.org/vlc/"
+  },
+  {
+    "Cat": "Multimedia",
+    "Name": "MPC-HC",
+    "WingetId": "clsid2.mpc-hc",
+    "Gh": "clsid2/mpc-hc",
+    "Page": "https://www.mpc-hc.org/"
+  },
+  {
+    "Cat": "Multimedia",
+    "Name": "mpv.net",
+    "Gh": "mpvnet-player/mpv.net",
+    "Page": "https://mpv.net/"
+  },
+  {
+    "Cat": "Multimedia",
+    "Name": "mpv",
+    "Gh": "mpv-player/mpv",
+    "Page": "https://mpv.io/"
+  },
+  {
+    "Cat": "Multimedia",
+    "Name": "PotPlayer",
+    "WingetId": "Daum.PotPlayer",
+    "Page": "https://potplayer.daum.net/"
+  },
+  {
+    "Cat": "Multimedia",
+    "Name": "foobar2000",
+    "Page": "https://www.foobar2000.org/download"
+  },
+  {
+    "Cat": "Multimedia",
+    "Name": "AIMP",
+    "WingetId": "AIMP.AIMP",
+    "Page": "https://www.aimp.ru/"
+  },
+  {
+    "Cat": "Multimedia",
+    "Name": "MusicBee",
+    "Page": "https://getmusicbee.com/"
+  },
+  {
+    "Cat": "Multimedia",
+    "Name": "Spotify",
+    "WingetId": "Spotify.Spotify",
+    "Page": "https://www.spotify.com/download/"
+  },
+  {
+    "Cat": "Multimedia",
+    "Name": "OBS Studio",
+    "WingetId": "OBSProject.OBSStudio",
+    "Gh": "obsproject/obs-studio",
+    "Page": "https://obsproject.com/"
+  },
+  {
+    "Cat": "Multimedia",
+    "Name": "HandBrake",
+    "WingetId": "HandBrake.HandBrake",
+    "Gh": "HandBrake/HandBrake",
+    "Page": "https://handbrake.fr/"
+  },
+  {
+    "Cat": "Multimedia",
+    "Name": "LosslessCut",
+    "Gh": "mifi/lossless-cut",
+    "Page": "https://losslesscut.app/"
+  },
+  {
+    "Cat": "Multimedia",
+    "Name": "Shutter Encoder",
+    "Page": "https://www.shutterencoder.com/"
+  },
+  {
+    "Cat": "Multimedia",
+    "Name": "FFmpeg",
+    "WingetId": "Gyan.FFmpeg",
+    "Gh": "BtbN/FFmpeg-Builds",
+    "Page": "https://ffmpeg.org/download.html"
+  },
+  {
+    "Cat": "Multimedia",
+    "Name": "yt-dlp",
+    "WingetId": "yt-dlp.yt-dlp",
+    "Gh": "yt-dlp/yt-dlp",
+    "Page": "https://github.com/yt-dlp/yt-dlp"
+  },
+  {
+    "Cat": "Multimedia",
+    "Name": "aria2",
+    "WingetId": "aria2.aria2",
+    "Gh": "aria2/aria2",
+    "Page": "https://aria2.github.io/"
+  },
+  {
+    "Cat": "Multimedia",
+    "Name": "Audacity",
+    "WingetId": "Audacity.Audacity",
+    "Gh": "audacity/audacity",
+    "Page": "https://www.audacityteam.org/"
+  },
+  {
+    "Cat": "Multimedia",
+    "Name": "LMMS",
+    "WingetId": "LMMS.LMMS",
+    "Gh": "LMMS/lmms",
+    "Page": "https://lmms.io/"
+  },
+  {
+    "Cat": "Multimedia",
+    "Name": "MuseScore",
+    "Gh": "musescore/MuseScore",
+    "Page": "https://musescore.org/"
+  },
+  {
+    "Cat": "Multimedia",
+    "Name": "iTunes",
+    "WingetId": "Apple.iTunes",
+    "Page": "https://www.apple.com/itunes/"
+  },
+  {
+    "Cat": "Media-Center",
+    "Name": "Kodi",
+    "Desc": "Open-Source Media-Center",
+    "WingetId": "XBMCFoundation.Kodi",
+    "Gh": "xbmc/xbmc",
+    "Page": "https://kodi.tv/"
+  },
+  {
+    "Cat": "Media-Center",
+    "Name": "KodiRoll Build",
+    "Desc": "Kodi-Build: Wizard + Addons (xstream, PlayForFun, Live-TV) - laeuft in Kodi unter Win/Android/TV",
+    "Page": "https://rolling-playforfun.de/app/",
+    "Note": "Install: Kodi > Einstellungen > File Manager > Source https://tinyurl.com/kodiroll > plugin.program.kodiroll.zip > Kodiroll Universal Build. APK-Variante (Android/Fire TV): kodiroll.apk auf derselben Seite"
+  },
+  {
+    "Cat": "Media-Center",
+    "Name": "VYPN",
+    "Desc": "Browser mit VPN + Media-Center (mhub-Quellen)",
+    "Page": "https://www.vypn.net/download",
+    "Note": "Direkt-Download Win64: https://www.vypn.net/update/download?app=net.vypn.app&platform=windows&arch=x86_64 - auch als Android-TV-App"
+  },
+  {
+    "Cat": "Media-Center",
+    "Name": "Plex",
+    "Desc": "Medien-Streaming Client",
+    "WingetId": "Plex.Plex",
+    "Gh": "plex-inc",
+    "Page": "https://www.plex.tv/"
+  },
+  {
+    "Cat": "Media-Center",
+    "Name": "Plex Media Server",
+    "Desc": "Eigener Medienserver (Client+Server)",
+    "WingetId": "Plex.PlexMediaServer",
+    "Page": "https://www.plex.tv/download/"
+  },
+  {
+    "Cat": "Media-Center",
+    "Name": "Plex HTPC",
+    "Desc": "Plex-Frontend fuer HTPCs",
+    "WingetId": "Plex.PlexHTPC",
+    "Page": "https://www.plex.tv/"
+  },
+  {
+    "Cat": "Media-Center",
+    "Name": "Plexamp",
+    "Desc": "Plex-Musik-Client",
+    "WingetId": "Plex.Plexamp",
+    "Page": "https://www.plex.tv/plexamp/"
+  },
+  {
+    "Cat": "Media-Center",
+    "Name": "Jellyfin Server",
+    "Desc": "Freier Medienserver (Open Source)",
+    "WingetId": "Jellyfin.Server",
+    "Gh": "jellyfin/jellyfin",
+    "Page": "https://jellyfin.org/"
+  },
+  {
+    "Cat": "Media-Center",
+    "Name": "Jellyfin Media Player",
+    "Desc": "Jellyfin-Client fuer Windows",
+    "WingetId": "Jellyfin.JellyfinMediaPlayer",
+    "Gh": "jellyfin/jellyfin-media-player",
+    "Page": "https://jellyfin.org/clients/"
+  },
+  {
+    "Cat": "Media-Center",
+    "Name": "Emby",
+    "Desc": "Medienserver + Client",
+    "WingetId": "9NBLGGH4T70L",
+    "Page": "https://emby.media/",
+    "WingetSource": "msstore"
+  },
+  {
+    "Cat": "Media-Center",
+    "Name": "Stremio",
+    "Desc": "Streaming-Client mit Addons",
+    "WingetId": "Stremio.Stremio",
+    "Gh": "Stremio/stremio-shell",
+    "Page": "https://www.strem.io/"
+  },
+  {
+    "Cat": "Media-Center",
+    "Name": "Moonfin",
+    "Desc": "Open-Source Jellyfin-Client",
+    "WingetId": "Moonfin.Moonfin",
+    "Gh": "Moonfin-Client/Moonfin-Core",
+    "Page": "https://github.com/Moonfin-Client/Moonfin-Core"
+  },
+  {
+    "Cat": "Media-Center",
+    "Name": "Navidrome",
+    "Desc": "Musik-Streaming-Server",
+    "WingetId": "Navidrome.Navidrome",
+    "Gh": "navidrome/navidrome",
+    "Page": "https://www.navidrome.org/"
+  },
+  {
+    "Cat": "Media-Center",
+    "Name": "Madsonic",
+    "Desc": "Subsonic-Fork: Musik/Medien-Server",
+    "Gh": "madsonic/madsonic",
+    "Page": "https://madsonic.com/"
+  },
+  {
+    "Cat": "Media-Center",
+    "Name": "Universal Media Server",
+    "Desc": "DLNA/UPnP Medienserver",
+    "WingetId": "UniversalMediaServer.UniversalMediaServer",
+    "Page": "https://www.universalmediaserver.com/"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "Microsoft PowerToys",
+    "WingetId": "Microsoft.PowerToys",
+    "Gh": "microsoft/PowerToys",
+    "Page": "https://learn.microsoft.com/windows/powertoys/"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "Flow Launcher",
+    "WingetId": "Flow-Launcher.Flow-Launcher",
+    "Gh": "Flow-Launcher/Flow.Launcher",
+    "Page": "https://www.flowlauncher.com/"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "Everything",
+    "WingetId": "voidtools.Everything",
+    "Page": "https://www.voidtools.com/"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "Files",
+    "Gh": "files-community/Files",
+    "Page": "https://files.community/"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "ExplorerPatcher",
+    "Gh": "valinet/ExplorerPatcher",
+    "Page": "https://github.com/valinet/ExplorerPatcher"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "Windhawk",
+    "Gh": "ramensoftware/windhawk",
+    "Page": "https://windhawk.net/"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "TranslucentTB",
+    "Gh": "TranslucentTB/TranslucentTB",
+    "Page": "https://github.com/TranslucentTB/TranslucentTB"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "MicaForEveryone",
+    "Gh": "MicaForEveryone/MicaForEveryone",
+    "Page": "https://github.com/MicaForEveryone/MicaForEveryone"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "EarTrumpet",
+    "Gh": "File-New-Project/EarTrumpet",
+    "Page": "https://eartrumpet.app/"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "ShareX",
+    "WingetId": "ShareX.ShareX",
+    "Gh": "ShareX/ShareX",
+    "Page": "https://getsharex.com/"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "Greenshot",
+    "WingetId": "Greenshot.Greenshot",
+    "Gh": "greenshot/greenshot",
+    "Page": "https://getgreenshot.org/"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "Flameshot",
+    "Gh": "flameshot-org/flameshot",
+    "Page": "https://flameshot.org/"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "ScreenToGif",
+    "Gh": "NickeManarin/ScreenToGif",
+    "Page": "https://www.screentogif.com/"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "CopyQ",
+    "Gh": "hluk/CopyQ",
+    "Page": "https://hluk.github.io/CopyQ/"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "Ditto",
+    "WingetId": "Ditto.Ditto",
+    "Page": "https://ditto-cp.sourceforge.io/"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "AutoHotkey",
+    "WingetId": "AutoHotkey.AutoHotkey",
+    "Gh": "autohotkey/AutoHotkey",
+    "Page": "https://www.autohotkey.com/"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "espanso",
+    "Gh": "espanso/espanso",
+    "Page": "https://espanso.org/"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "NotepadNext",
+    "Gh": "dail8859/NotepadNext",
+    "Page": "https://www.notepad-next.com/"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "Notepad++",
+    "WingetId": "Notepad++.Notepad++",
+    "Page": "https://notepad-plus-plus.org/"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "Obsidian",
+    "WingetId": "Obsidian.Obsidian",
+    "Gh": "obsidianmd/obsidian-releases",
+    "Page": "https://obsidian.md/"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "Joplin",
+    "Gh": "laurent22/joplin",
+    "Page": "https://joplinapp.org/"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "Logseq",
+    "Gh": "logseq/logseq",
+    "Page": "https://logseq.com/"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "Zettlr",
+    "Gh": "Zettlr/Zettlr",
+    "Page": "https://www.zettlr.com/"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "MarkText",
+    "Gh": "marktext/marktext",
+    "Page": "https://marktext.app/"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "draw.io",
+    "WingetId": "JGraph.Draw",
+    "Gh": "jgraph/drawio-desktop",
+    "Page": "https://www.drawio.com/"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "Typora",
+    "Page": "https://typora.io/"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "Krita",
+    "WingetId": "KDE.Krita",
+    "Page": "https://krita.org/"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "Inkscape",
+    "WingetId": "Inkscape.Inkscape",
+    "Page": "https://inkscape.org/"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "GIMP",
+    "WingetId": "GIMP.GIMP",
+    "Page": "https://www.gimp.org/"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "Blender",
+    "WingetId": "BlenderFoundation.Blender",
+    "Page": "https://www.blender.org/"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "Figma",
+    "WingetId": "Figma.Figma",
+    "Page": "https://www.figma.com/downloads/"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "Zoom",
+    "WingetId": "Zoom.Zoom",
+    "Page": "https://zoom.us/download"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "Slack",
+    "WingetId": "SlackTechnologies.Slack",
+    "Page": "https://slack.com/downloads/windows"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "Discord",
+    "WingetId": "Discord.Discord",
+    "Page": "https://discord.com/download"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "Telegram Desktop",
+    "WingetId": "Telegram.TelegramDesktop",
+    "Gh": "telegramdesktop/tdesktop",
+    "Page": "https://telegram.org/"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "Signal",
+    "Gh": "signalapp/Signal-Desktop",
+    "Page": "https://signal.org/download/"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "Element",
+    "Gh": "element-hq/element-desktop",
+    "Page": "https://element.io/"
+  },
+  {
+    "Cat": "Produktivitaet",
+    "Name": "Mattermost",
+    "Gh": "mattermost/desktop",
+    "Page": "https://mattermost.com/download/"
+  },
+  {
+    "Cat": "Entwickler",
+    "Name": "Visual Studio Code",
+    "WingetId": "Microsoft.VisualStudioCode",
+    "Gh": "microsoft/vscode",
+    "Page": "https://code.visualstudio.com/"
+  },
+  {
+    "Cat": "Entwickler",
+    "Name": "VSCodium",
+    "WingetId": "VSCodium.VSCodium",
+    "Gh": "VSCodium/vscodium",
+    "Page": "https://vscodium.com/"
+  },
+  {
+    "Cat": "Entwickler",
+    "Name": "GitHub Desktop",
+    "WingetId": "GitHub.GitHubDesktop",
+    "Gh": "desktop/desktop",
+    "Page": "https://desktop.github.com/"
+  },
+  {
+    "Cat": "Entwickler",
+    "Name": "Git",
+    "WingetId": "Git.Git",
+    "Gh": "git-for-windows/git",
+    "Page": "https://git-scm.com/"
+  },
+  {
+    "Cat": "Entwickler",
+    "Name": "GitHub CLI",
+    "WingetId": "GitHub.cli",
+    "Gh": "cli/cli",
+    "Page": "https://cli.github.com/"
+  },
+  {
+    "Cat": "Entwickler",
+    "Name": "Node.js LTS",
+    "WingetId": "OpenJS.NodeJS.LTS",
+    "Gh": "nodejs/node",
+    "Page": "https://nodejs.org/"
+  },
+  {
+    "Cat": "Entwickler",
+    "Name": "Python",
+    "WingetId": "Python.Python.3.12",
+    "Gh": "python/cpython",
+    "Page": "https://www.python.org/"
+  },
+  {
+    "Cat": "Entwickler",
+    "Name": "uv",
+    "Gh": "astral-sh/uv",
+    "Page": "https://docs.astral.sh/uv/"
+  },
+  {
+    "Cat": "Entwickler",
+    "Name": "Go",
+    "WingetId": "GoLang.Go",
+    "Gh": "golang/go",
+    "Page": "https://go.dev/"
+  },
+  {
+    "Cat": "Entwickler",
+    "Name": "Docker Desktop",
+    "WingetId": "Docker.DockerDesktop",
+    "Gh": "docker/for-win",
+    "Page": "https://www.docker.com/products/docker-desktop/"
+  },
+  {
+    "Cat": "Entwickler",
+    "Name": "Podman Desktop",
+    "WingetId": "RedHat.PodmanDesktop",
+    "Gh": "containers/podman-desktop",
+    "Page": "https://podman-desktop.io/"
+  },
+  {
+    "Cat": "Entwickler",
+    "Name": "Postman",
+    "WingetId": "Postman.Postman",
+    "Page": "https://www.postman.com/downloads/"
+  },
+  {
+    "Cat": "Entwickler",
+    "Name": "Insomnia",
+    "WingetId": "Kong.Insomnia",
+    "Gh": "Kong/insomnia",
+    "Page": "https://insomnia.rest/"
+  },
+  {
+    "Cat": "Entwickler",
+    "Name": "Bruno",
+    "Gh": "usebruno/bruno",
+    "Page": "https://www.usebruno.com/"
+  },
+  {
+    "Cat": "Entwickler",
+    "Name": "DBeaver",
+    "WingetId": "DBeaver.DBeaverCommunity",
+    "Gh": "dbeaver/dbeaver",
+    "Page": "https://dbeaver.io/"
+  },
+  {
+    "Cat": "Entwickler",
+    "Name": "HeidiSQL",
+    "WingetId": "HeidiSQL.HeidiSQL",
+    "Page": "https://www.heidisql.com/"
+  },
+  {
+    "Cat": "Entwickler",
+    "Name": "Beekeeper Studio",
+    "Gh": "beekeeper-studio/beekeeper-studio",
+    "Page": "https://www.beekeeperstudio.io/"
+  },
+  {
+    "Cat": "Entwickler",
+    "Name": "Windows Terminal",
+    "WingetId": "Microsoft.WindowsTerminal",
+    "Gh": "microsoft/terminal",
+    "Page": "https://learn.microsoft.com/windows/terminal/"
+  },
+  {
+    "Cat": "Entwickler",
+    "Name": "PowerShell",
+    "WingetId": "Microsoft.PowerShell",
+    "Gh": "PowerShell/PowerShell",
+    "Page": "https://github.com/PowerShell/PowerShell"
+  },
+  {
+    "Cat": "Entwickler",
+    "Name": "Neovim",
+    "WingetId": "Neovim.Neovim",
+    "Gh": "neovim/neovim",
+    "Page": "https://neovim.io/"
+  },
+  {
+    "Cat": "Entwickler",
+    "Name": "Wireshark",
+    "WingetId": "WiresharkFoundation.Wireshark",
+    "Page": "https://www.wireshark.org/"
+  },
+  {
+    "Cat": "Entwickler",
+    "Name": "WinSCP",
+    "WingetId": "WinSCP.WinSCP",
+    "Page": "https://winscp.net/"
+  },
+  {
+    "Cat": "Entwickler",
+    "Name": "FileZilla",
+    "WingetId": "FileZilla.FileZilla.Client",
+    "Page": "https://filezilla-project.org/"
+  },
+  {
+    "Cat": "Entwickler",
+    "Name": "PuTTY",
+    "WingetId": "PuTTY.PuTTY",
+    "Page": "https://www.putty.org/"
+  },
+  {
+    "Cat": "Entwickler",
+    "Name": "NanaZip",
+    "Gh": "M2Team/NanaZip",
+    "Page": "https://github.com/M2Team/NanaZip"
+  },
+  {
+    "Cat": "System & Tools",
+    "Name": "7-Zip",
+    "WingetId": "7zip.7zip",
+    "Gh": "ip7z/7zip",
+    "Page": "https://www.7-zip.org/"
+  },
+  {
+    "Cat": "System & Tools",
+    "Name": "WinRAR",
+    "WingetId": "RARLab.WinRAR",
+    "Page": "https://www.rarlab.com/"
+  },
+  {
+    "Cat": "System & Tools",
+    "Name": "Bandizip",
+    "WingetId": "Bandisoft.Bandizip",
+    "Page": "https://www.bandisoft.com/bandizip/"
+  },
+  {
+    "Cat": "System & Tools",
+    "Name": "WinDirStat",
+    "WingetId": "WinDirStat.WinDirStat",
+    "Gh": "winDirStat/winDirStat",
+    "Page": "https://windirstat.net/"
+  },
+  {
+    "Cat": "System & Tools",
+    "Name": "WizTree",
+    "WingetId": "AntibodySoftware.WizTree",
+    "Page": "https://diskanalyzer.com/"
+  },
+  {
+    "Cat": "System & Tools",
+    "Name": "CrystalDiskInfo",
+    "WingetId": "CrystalDewWorld.CrystalDiskInfo",
+    "Gh": "hiyohiyo/CrystalDiskInfo",
+    "Page": "https://crystalmark.info/"
+  },
+  {
+    "Cat": "System & Tools",
+    "Name": "CrystalDiskMark",
+    "WingetId": "CrystalDewWorld.CrystalDiskMark",
+    "Gh": "hiyohiyo/CrystalDiskMark",
+    "Page": "https://crystalmark.info/"
+  },
+  {
+    "Cat": "System & Tools",
+    "Name": "HWiNFO",
+    "WingetId": "REALiX.HWiNFO",
+    "Page": "https://www.hwinfo.com/"
+  },
+  {
+    "Cat": "System & Tools",
+    "Name": "CPU-Z",
+    "WingetId": "CPUID.CPU-Z",
+    "Page": "https://www.cpuid.com/softwares/cpu-z.html"
+  },
+  {
+    "Cat": "System & Tools",
+    "Name": "GPU-Z",
+    "WingetId": "TechPowerUp.GPU-Z",
+    "Page": "https://www.techpowerup.com/gpuz/"
+  },
+  {
+    "Cat": "System & Tools",
+    "Name": "FanControl",
+    "WingetId": "Rem0o.FanControl",
+    "Gh": "Rem0o/FanControl.Releases",
+    "Page": "https://getfancontrol.com/"
+  },
+  {
+    "Cat": "System & Tools",
+    "Name": "LibreHardwareMonitor",
+    "WingetId": "LibreHardwareMonitor.LibreHardwareMonitor",
+    "Gh": "LibreHardwareMonitor/LibreHardwareMonitor",
+    "Page": "https://github.com/LibreHardwareMonitor/LibreHardwareMonitor"
+  },
+  {
+    "Cat": "System & Tools",
+    "Name": "OpenHardwareMonitor",
+    "WingetId": "OpenHardwareMonitor.OpenHardwareMonitor",
+    "Gh": "OpenHardwareMonitor/OpenHardwareMonitor",
+    "Page": "https://openhardwaremonitor.org/"
+  },
+  {
+    "Cat": "System & Tools",
+    "Name": "Bulk Crap Uninstaller",
+    "WingetId": "Klocman.BulkCrapUninstaller",
+    "Gh": "Klocman/Bulk-Crap-Uninstaller",
+    "Page": "https://www.bcuninstaller.com/"
+  },
+  {
+    "Cat": "System & Tools",
+    "Name": "SumatraPDF",
+    "WingetId": "SumatraPDF.SumatraPDF",
+    "Gh": "sumatrapdfreader/sumatrapdf",
+    "Page": "https://www.sumatrapdfreader.org/"
+  },
+  {
+    "Cat": "System & Tools",
+    "Name": "KeePassXC",
+    "WingetId": "KeePassXC.KeePassXC",
+    "Gh": "keepassxreboot/keepassxc",
+    "Page": "https://keepassxc.org/"
+  },
+  {
+    "Cat": "System & Tools",
+    "Name": "Ventoy",
+    "WingetId": "Ventoy.Ventoy",
+    "Gh": "ventoy/Ventoy",
+    "Page": "https://www.ventoy.net/"
+  },
+  {
+    "Cat": "System & Tools",
+    "Name": "Rufus",
+    "WingetId": "Rufus.Rufus",
+    "Gh": "pbatard/rufus",
+    "Page": "https://rufus.ie/"
+  },
+  {
+    "Cat": "System & Tools",
+    "Name": "FreeFileSync",
+    "WingetId": "FreeFileSync.FreeFileSync",
+    "Page": "https://freefilesync.org/"
+  },
+  {
+    "Cat": "System & Tools",
+    "Name": "VirtualDesktop",
+    "WingetId": "MScholtes.VirtualDesktop",
+    "Gh": "MScholtes/VirtualDesktop",
+    "Page": "https://github.com/MScholtes/VirtualDesktop"
+  },
+  {
+    "Cat": "System & Tools",
+    "Name": "Process Lasso",
+    "WingetId": "Bitsum.ProcessLasso",
+    "Page": "https://bitsum.com/"
+  },
+  {
+    "Cat": "System & Tools",
+    "Name": "TreeSize Free",
+    "WingetId": "JAMSoftware.TreeSizeFree",
+    "Page": "https://www.jamsoftware.com/treesize-free"
+  },
+  {
+    "Cat": "System & Tools",
+    "Name": "Mem Reduct",
+    "WingetId": "henrypp.memreduct",
+    "Gh": "henrypp/memreduct",
+    "Page": "https://github.com/henrypp/memreduct"
+  },
+  {
+    "Cat": "System & Tools",
+    "Name": "Special K",
+    "Gh": "Kaldaien/SpecialK",
+    "Page": "https://kaldaien.net/ca_SPECIALK.html"
+  },
+  {
+    "Cat": "System & Tools",
+    "Name": "IrfanView",
+    "WingetId": "IrfanView.IrfanView",
+    "Page": "https://www.irfanview.com/"
+  },
+  {
+    "Cat": "System & Tools",
+    "Name": "FastStone Image Viewer",
+    "WingetId": "FastStone.FSIV",
+    "Page": "https://www.faststone.org/"
+  },
+  {
+    "Cat": "System & Tools",
+    "Name": "Calibre",
+    "WingetId": "Calibre-Project.Calibre",
+    "Page": "https://calibre-ebook.com/"
+  },
+  {
+    "Cat": "System & Tools",
+    "Name": "qBittorrent",
+    "WingetId": "qBittorrent.qBittorrent",
+    "Gh": "qBittorrent/qBittorrent",
+    "Page": "https://www.qbittorrent.org/"
+  },
+  {
+    "Cat": "System & Tools",
+    "Name": "TeraCopy",
+    "WingetId": "CodeSector.TeraCopy",
+    "Page": "https://codesector.com/teracopy"
+  },
+  {
+    "Cat": "System & Tools",
+    "Name": "FastCopy",
+    "WingetId": "FastCopy.FastCopy",
+    "Page": "https://fastcopy.jp/"
+  },
+  {
+    "Cat": "System & Tools",
+    "Name": "PeaZip",
+    "WingetId": "PeaZip.Peazip",
+    "Page": "https://peazip.github.io/"
+  },
+  {
+    "Cat": "Sicherheit",
+    "Name": "Malwarebytes",
+    "WingetId": "Malwarebytes.Malwarebytes",
+    "Page": "https://www.malwarebytes.com/"
+  },
+  {
+    "Cat": "Sicherheit",
+    "Name": "Bitwarden",
+    "WingetId": "Bitwarden.Bitwarden",
+    "Gh": "bitwarden/clients",
+    "Page": "https://bitwarden.com/download/"
+  },
+  {
+    "Cat": "Sicherheit",
+    "Name": "1Password",
+    "WingetId": "1Password.1Password",
+    "Page": "https://1password.com/downloads/"
+  },
+  {
+    "Cat": "Sicherheit",
+    "Name": "AdGuard Home",
+    "Gh": "AdguardTeam/AdGuardHome",
+    "Page": "https://adguard.com/adguard-home/overview.html"
+  },
+  {
+    "Cat": "Sicherheit",
+    "Name": "BleachBit",
+    "WingetId": "BleachBit.BleachBit",
+    "Gh": "bleachbit/bleachbit",
+    "Page": "https://www.bleachbit.org/"
+  },
+  {
+    "Cat": "Sicherheit",
+    "Name": "Kaspersky",
+    "Page": "https://www.kaspersky.de/downloads/"
+  },
+  {
+    "Cat": "Sicherheit",
+    "Name": "ESET",
+    "Page": "https://www.eset.com/de/download/home/"
+  },
+  {
+    "Cat": "Sicherheit",
+    "Name": "Bitdefender",
+    "Page": "https://www.bitdefender.de/consumer/free/"
+  },
+  {
+    "Cat": "Sicherheit",
+    "Name": "SUPERAntiSpyware",
+    "Page": "https://www.superantispyware.com/"
+  },
+  {
+    "Cat": "Sicherheit",
+    "Name": "HitmanPro",
+    "Page": "https://www.sophos.com/de-de/products/hitman/"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Claude Desktop",
+    "Desc": "Anthropics Desktop-App fuer Claude (Chat, Projects)",
+    "WingetId": "Anthropic.Claude",
+    "Page": "https://claude.com/download"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Claude Code",
+    "Desc": "KI-Coding-Agent im Terminal (Anthropic)",
+    "WingetId": "Anthropic.ClaudeCode",
+    "Page": "https://claude.com/product/claude-code"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Claude Platform CLI",
+    "Desc": "CLI fuer Claude Platform/API-Verwaltung",
+    "WingetId": "Anthropic.Ant",
+    "Page": "https://docs.anthropic.com/"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Microsoft Copilot",
+    "Desc": "Microsofts KI-Assistent (Windows, Office, Browser)",
+    "WingetId": "Microsoft.Copilot",
+    "Page": "https://copilot.microsoft.com/"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Gemini Desktop",
+    "Desc": "Googles KI-Assistent als Windows-App",
+    "WingetId": "Google.GeminiDesktop",
+    "Page": "https://gemini.google.com/app"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Devin",
+    "Desc": "Autonomer KI-Softwareingenieur (Cognition)",
+    "WingetId": "Codeium.Windsurf",
+    "Page": "https://devin.ai/"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Windsurf",
+    "Desc": "KI-Code-Editor (Ex-Codeium, Devin-Macher)",
+    "Page": "https://windsurf.com/"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Perplexity",
+    "Desc": "Perplexitys KI-Suchmaschine als Windows-App (Store)",
+    "WingetId": "9P9XG917PWCJ",
+    "Page": "https://www.perplexity.ai/",
+    "Note": "Nur als MSIX/Store-App erhaeltlich (auch Web-Installer nutzt Store-System) - Alternative: Comet Browser",
+    "WingetSource": "msstore"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Comet Browser",
+    "Desc": "Perplexitys KI-Browser (eingebaute KI-Suche)",
+    "WingetId": "Perplexity.Comet",
+    "Page": "https://www.perplexity.ai/comet"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Ollama",
+    "Desc": "Lokale LLMs starten/verwalten (OpenAI-kompatible API)",
+    "WingetId": "Ollama.Ollama",
+    "Gh": "ollama/ollama",
+    "Page": "https://ollama.com/"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "LM Studio",
+    "Desc": "GUI fuer lokale LLMs (Modelle, Chat, API-Server)",
+    "WingetId": "ElementLabs.LMStudio",
+    "Page": "https://lmstudio.ai/"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "llama.cpp",
+    "Desc": "C/C++-Inferenz-Engine fuer GGUF-Modelle",
+    "Gh": "ggml-org/llama.cpp",
+    "Page": "https://github.com/ggml-org/llama.cpp",
+    "DetectPaths": [
+      "C:\\llama.cpp"
+    ]
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "GPT4All",
+    "Desc": "Desktop-Chat fuer lokale LLMs (Nomic AI)",
+    "Gh": "nomic-ai/gpt4all",
+    "Page": "https://www.nomic.ai/gpt4all"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Jan",
+    "Desc": "Open-Source ChatGPT-Alternative, 100% offline",
+    "WingetId": "Jan.Jan",
+    "Gh": "janhq/jan",
+    "Page": "https://jan.ai/"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "KoboldCpp",
+    "Desc": "Ein-File GGUF-Runner mit KoboldAI-UI",
+    "Gh": "LostRuins/koboldcpp",
+    "Page": "https://github.com/LostRuins/koboldcpp"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "text-generation-webui",
+    "Desc": "Desktop-App fuer lokale LLMs mit Web-UI",
+    "Gh": "oobabooga/text-generation-webui",
+    "Page": "https://github.com/oobabooga/text-generation-webui"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "LocalAI",
+    "Desc": "Open-Source AI-Engine: LLMs, Vision, Voice, Bilder",
+    "Gh": "mudler/LocalAI",
+    "Page": "https://localai.io/"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "ExLlamaV2",
+    "Desc": "Schnelle GPU-Inferenz-Bibliothek fuer LLMs",
+    "Gh": "turboderp-org/exllamav2",
+    "Page": "https://github.com/turboderp-org/exllamav2"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "llama-swap",
+    "Desc": "Wechselt automatisch Modelle in lokalen AI-Servern",
+    "Gh": "mostlygeek/llama-swap",
+    "Page": "https://github.com/mostlygeek/llama-swap"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Cherry Studio",
+    "Desc": "AI-Workspace: Modelle, Agenten, Produktivitaet",
+    "Gh": "CherryHQ/cherry-studio",
+    "Page": "https://www.cherry-ai.com/"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Chatbox",
+    "Desc": "Leichtgewichtiger Desktop-KI-Client",
+    "Gh": "chatboxai/chatbox",
+    "Page": "https://chatboxai.app/"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Msty",
+    "Desc": "Native Desktop-App fuer KI-Modelle (lokal+Cloud)",
+    "Page": "https://msty.app/"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "AnythingLLM",
+    "Desc": "Lokales RAG/Agent-Framework mit Desktop-App",
+    "Gh": "Mintplex-Labs/anything-llm",
+    "Page": "https://anythingllm.com/"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "NextChat",
+    "Desc": "Zero-Config KI-Chat (Web/iOS/Android/Windows)",
+    "Gh": "ChatGPTNextWeb/NextChat",
+    "Page": "https://nextchat.dev/"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "LobeChat",
+    "Desc": "Moderne Chat-UI mit Agents, MCP, Skills",
+    "Gh": "lobehub/lobe-chat",
+    "Page": "https://lobehub.com/"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Open WebUI",
+    "Desc": "User-freundliche KI-Oberflaeche (Ollama-kompatibel)",
+    "Gh": "open-webui/open-webui",
+    "Page": "https://openwebui.com/"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "LibreChat",
+    "Desc": "ChatGPT-Klon mit Agents, MCP, Multi-User",
+    "Gh": "danny-avila/LibreChat",
+    "Page": "https://www.librechat.ai/"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Witsy",
+    "Desc": "Schneller nativer Desktop-KI-Client",
+    "Page": "https://witsy.app/"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Khoj",
+    "Desc": "Persoenlicher AI-Second-Brain (Suche, Agents)",
+    "Gh": "khoj-ai/khoj",
+    "Page": "https://khoj.dev/"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Perplexica",
+    "Desc": "Selbst-gehostete Perplexity-Alternative",
+    "Gh": "ItzCrazyKns/Perplexica",
+    "Page": "https://github.com/ItzCrazyKns/Perplexica"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Onyx",
+    "Desc": "Open-Source AI-Platform (Chat, Search, Agents)",
+    "Gh": "onyx-dot-app/onyx",
+    "Page": "https://www.onyx.app/"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Kotaemon",
+    "Desc": "RAG-Tool zum Chatten mit eigenen Dokumenten",
+    "Gh": "Cinnamon/kotaemon",
+    "Page": "https://cinnamon.github.io/kotaemon/"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "SillyTavern",
+    "Desc": "Power-User-Frontend fuer LLMs (Rollenspiele)",
+    "Gh": "SillyTavern/SillyTavern",
+    "Page": "https://sillytavern.app/"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Dify",
+    "Desc": "Visuelle AI-Workflow/RAG-Plattform",
+    "Gh": "langgenius/dify",
+    "Page": "https://dify.ai/"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Flowise",
+    "Desc": "Visueller Builder fuer AI-Agents und Workflows",
+    "Gh": "FlowiseAI/Flowise",
+    "Page": "https://flowiseai.com/"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Langflow",
+    "Desc": "Visueller Builder fuer AI-Agents (Drag&Drop)",
+    "WingetId": "Langflow.Langflow",
+    "Gh": "langflow-ai/langflow",
+    "Page": "https://www.langflow.org/"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Aider",
+    "Desc": "KI-Pair-Programming im Terminal",
+    "Gh": "Aider-AI/aider",
+    "Page": "https://aider.chat/"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Open Interpreter",
+    "Desc": "Coding-Agent: fuehrt Code aus, bearbeitet Dateien",
+    "Gh": "OpenInterpreter/open-interpreter",
+    "Page": "https://docs.openinterpreter.com/"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Goose",
+    "Desc": "Open-Source AI-Agent (Block): Code ausfuehren/editieren",
+    "Gh": "block/goose",
+    "Page": "https://block.github.io/goose/"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "opencode",
+    "Desc": "Open-Source Coding-Agent im Terminal (npm)",
+    "Gh": "sst/opencode",
+    "Page": "https://opencode.ai/",
+    "NpmPkg": "opencode-ai",
+    "DetectCmds": [
+      "opencode"
+    ]
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Gemini CLI",
+    "Desc": "Gemini direkt im Terminal (Google, Open Source)",
+    "Gh": "google-gemini/gemini-cli",
+    "Page": "https://github.com/google-gemini/gemini-cli",
+    "NpmPkg": "@google/gemini-cli"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Codex CLI",
+    "Desc": "OpenAI-Coding-Agent im Terminal",
+    "WingetId": "OpenAI.Codex",
+    "Gh": "openai/codex",
+    "Page": "https://github.com/openai/codex"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Cline",
+    "Desc": "VS-Code-Extension: autonomer Coding-Agent",
+    "Page": "https://cline.bot/",
+    "DetectPaths": [
+      "C:\\Users\\haber\\AppData\\Roaming\\Code\\User\\globalStorage\\saoudrizwan.claude-dev"
+    ]
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Continue",
+    "Desc": "Open-Source Coding-Agent (VS Code/JetBrains)",
+    "Gh": "continuedev/continue",
+    "Page": "https://www.continue.dev/"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Tabby",
+    "Desc": "Self-hosted AI-Coding-Assistant",
+    "WingetId": "TabbyML.Tabby",
+    "Gh": "TabbyML/tabby",
+    "Page": "https://tabbyml.com/"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Void Editor",
+    "Desc": "Open-Source Code-Editor mit KI (Cursor-Alternative)",
+    "Gh": "voideditor/void",
+    "Page": "https://voideditor.com/"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Zed",
+    "Desc": "Schneller Code-Editor mit integrierter KI",
+    "WingetId": "ZedIndustries.Zed",
+    "Gh": "zed-industries/zed",
+    "Page": "https://zed.dev/"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Trae",
+    "Desc": "KI-IDE von ByteDance",
+    "Page": "https://www.trae.ai/"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Melty",
+    "Desc": "Agentic Code-Editor",
+    "Gh": "meltylabs/melty",
+    "Page": "https://github.com/meltylabs/melty"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Pieces",
+    "Desc": "AI-Context-Manager fuer Entwickler (Memory)",
+    "Page": "https://pieces.app/"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Supermaven",
+    "Desc": "KI-Code-Completion",
+    "Page": "https://supermaven.com/"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "PocketAI Hub",
+    "Desc": "Privater Offline-KI-Client (Modelle auf dem Geraet)",
+    "Page": "https://pocketaihub.com/download",
+    "Note": "Privater Offline-KI-Client (Win/macOS/Linux/iOS/Android), Direkt-Download v1.0.39"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "Layla (Desktop)",
+    "Desc": "Lokaler AI-Assistent (Tools, Memory, LLMs)",
+    "Gh": "PapaKoftes/Layla",
+    "Page": "https://github.com/PapaKoftes/Layla",
+    "Note": "Lokaler AI-Assistent per Install-Skript; Web-UI http://localhost:8000/ui; mobile App: layla-network.ai"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "FreeLLMAPI",
+    "Desc": "Router: 87 Free-LLM-Provider hinter einem /v1-Endpunkt",
+    "Gh": "tashfeenahmed/freellmapi",
+    "Page": "https://freellmapi.co/",
+    "Setup": "freellmapi",
+    "SetupLabel": "FreeLLMAPI einrichten (Docker/Sync/keys.env)",
+    "Note": "Self-hosted Router: 87 Free-Provider hinter einem /v1-Endpunkt (Docker, localhost:3001)"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "OmniRoute",
+    "Desc": "AI-Gateway: 375 Provider, Auto-Fallback, MCP/A2A",
+    "Gh": "cheaper-inference/OmniRoute",
+    "Page": "https://omniroute.online/",
+    "NpmPkg": "omniroute",
+    "Setup": "omniroute",
+    "SetupLabel": "OmniRoute einrichten (Token/Sync/Keys)",
+    "Note": "npm i -g omniroute -> http://localhost:20128 - AI-Gateway mit 375 Providern"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "9router",
+    "Desc": "AI-Router: 40+ Provider, Auto-Fallback, RTK-Token-Sparer",
+    "Gh": "decolua/9router",
+    "Page": "https://9router.com/",
+    "NpmPkg": "9router",
+    "Setup": "9router",
+    "SetupLabel": "9router einrichten (Start/Passwort/Sync)",
+    "Note": "npm i -g 9router -> lokaler Router (Port 20128, paralleler Betrieb zu OmniRoute auf 20130 empfohlen)"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "freelm",
+    "Desc": "Free-LLM-Aggregator als Python/Node-Lib + CLI",
+    "Gh": "shihabshahrier/freelm",
+    "Page": "https://github.com/shihabshahrier/freelm",
+    "NpmPkg": "freelm",
+    "PipPkg": "freelm",
+    "Setup": "freelm",
+    "SetupLabel": "freelm einrichten (Env-Vars/Serve)",
+    "Note": "pip install freelm oder npm i freelm - Free-LLM-Aggregator"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "MCP Inspector",
+    "Desc": "Debugging-UI fuer MCP-Server (npx)",
+    "Gh": "modelcontextprotocol/servers",
+    "Page": "https://modelcontextprotocol.io/",
+    "NpmPkg": "@modelcontextprotocol/inspector",
+    "Note": "MCP-Server testen/debuggen (npx)"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "MCPDeskClient",
+    "Desc": "Windows-nativer MCP-Desktop-Client (WinUI3)",
+    "Gh": "clatonhendricks/MCPDeskClient",
+    "Page": "https://github.com/clatonhendricks/MCPDeskClient",
+    "Note": "Windows-nativer MCP-Desktop-Client (WinUI3)"
+  },
+  {
+    "Cat": "KI-Apps",
+    "Name": "MCP-Server (Win ODR)",
+    "Desc": "Windows-eigene MCP-Registry (On-Device Registry)",
+    "Page": "https://learn.microsoft.com/windows/ai/mcp/overview",
+    "Note": "Windows On-Device Registry: odr.exe mcp list zeigt registrierte MCP-Server",
+    "DetectCmds": [
+      "odr.exe"
+    ]
+  }
+]

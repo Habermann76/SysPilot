@@ -4513,6 +4513,52 @@ function Get-SysPilotModuleLinks {
     return $links
 }
 
+function Get-SysPilotRemoteCatalog {
+    <# Remote-Katalog aus dem oeffentlichen SysPilot-Repo:
+       catalog/<Name>.json auf main. Cache in
+       %LOCALAPPDATA%\SysPilot\catalog-cache mit TTL, damit Menue-
+       Aufrufe nicht jedes Mal das Netz treffen. Gibt $null bei
+       Fehler/Offline - Aufrufer nutzen dann den eingebauten
+       Fallback. So lassen sich Provider-/App-Listen ohne Release
+       erweitern. #>
+    param(
+        [Parameter(Mandatory)][string]$Name,   # z.B. 'providers', 'apps'
+        [int]$TtlHours = 6,
+        [int]$TimeoutSec = 8
+    )
+    $cacheDir = Join-Path $env:LOCALAPPDATA 'SysPilot\catalog-cache'
+    if (-not (Test-Path $cacheDir)) { New-Item -ItemType Directory -Path $cacheDir -Force | Out-Null }
+    $cacheFile = Join-Path $cacheDir "$Name.json"
+    $metaFile  = Join-Path $cacheDir "$Name.fetched"
+
+    # Cache frisch genug -> direkt aus Cache
+    if ((Test-Path $cacheFile) -and (Test-Path $metaFile)) {
+        $age = (Get-Date) - (Get-Item $metaFile).LastWriteTime
+        if ($age.TotalHours -lt $TtlHours) {
+            try { return (Get-Content $cacheFile -Raw -Encoding UTF8 | ConvertFrom-Json) } catch {}
+        }
+    }
+
+    $url = "https://raw.githubusercontent.com/Habermann76/SysPilot/main/catalog/$Name.json"
+    try {
+        $resp = Invoke-WebRequest -Uri $url -TimeoutSec $TimeoutSec -UseBasicParsing -Headers @{ 'User-Agent'='SysPilot' } -ErrorAction Stop
+        $json = $resp.Content
+        # Kurze Validierung: muss JSON-Array oder -Object sein
+        $null = $json | ConvertFrom-Json -ErrorAction Stop
+        Set-Content -Path $cacheFile -Value $json -Encoding UTF8 -NoNewline
+        (Get-Item $metaFile -ErrorAction SilentlyContinue) | Out-Null
+        if (-not (Test-Path $metaFile)) { New-Item -ItemType File -Path $metaFile -Force | Out-Null }
+        return ($json | ConvertFrom-Json)
+    } catch {
+        # Offline/Repo weg -> alter Cache als Fallback (unbegrenzt alt,
+        # lieber veraltet als nichts)
+        if (Test-Path $cacheFile) {
+            try { return (Get-Content $cacheFile -Raw -Encoding UTF8 | ConvertFrom-Json) } catch {}
+        }
+        return $null
+    }
+}
+
 Export-ModuleMember -Function ConvertTo-SysPilotArgString, Test-SysPilotAdmin, Assert-SysPilotAdmin, Restart-SysPilotElevated,
     Write-SysPilotLog, Write-SysPilotDebug, Get-SysPilotLogFiles, Get-SysPilotConfig, Reset-SysPilotConfig, Set-SysPilotConfigValue, Test-NameMatch,
     Get-SysPilotProcessByName, New-SysPilotBackup, Get-SysPilotBackupDir, Get-SysPilotBackups, Restore-SysPilotServices,
@@ -4544,4 +4590,4 @@ Export-ModuleMember -Function ConvertTo-SysPilotArgString, Test-SysPilotAdmin, A
     Resolve-SysPilotExePath, Get-SysPilotWingetExeLocal,
     Test-SysPilotInternet, Wait-SysPilotInternet, Invoke-SysPilotHttpRequest,
     Install-SysPilotYtDlp, Get-SysPilotFfmpegPath, Install-SysPilotFfmpeg,
-    Ensure-SysPilotPrereqs
+    Ensure-SysPilotPrereqs, Get-SysPilotRemoteCatalog
