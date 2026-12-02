@@ -10,9 +10,9 @@
 
 ### Meine Software ist Hobby & Donationware
 
-Meine Programme (z. B. **SysPilot**) sind Hobby-Projekte von mir — kostenlos,
-Open Source, ohne Werbung, ohne Telemetrie. Wenn sie dir gefallen und dir
-helfen, freue ich mich über eine freiwillige Spende:
+Meine Programme (z. B. **SysPilot**, **Cumiland**) sind Hobby-Projekte
+von mir — kostenlos, Open Source, ohne Werbung, ohne Telemetrie. Wenn sie
+dir gefallen und dir helfen, freue ich mich über eine freiwillige Spende:
 **„If you like it, donate what you want."**
 
 **Wofür das Geld geht:** Ganz ehrlich — Pizza, Döner, Kaffee, Dekotabak,
@@ -47,9 +47,10 @@ Freude machen willst — dann spende, was du willst. Jeder Euro hilft.
 
 ### My software is hobby & donationware
 
-My programs (e.g. **SysPilot**) are hobby projects of mine — free, open
-source, no ads, no telemetry. If you like them and they help you, I'd
-appreciate a voluntary donation: **"If you like it, donate what you want."**
+My programs (e.g. **SysPilot**, **Cumiland**) are hobby projects of mine —
+free, open source, no ads, no telemetry. If you like them and they help
+you, I'd appreciate a voluntary donation: **"If you like it, donate what
+you want."**
 
 **What the money goes to:** Honestly — pizza, döner, coffee, rolling tobacco,
 and if enough comes in: VS Code with Copilot and maybe a self-hosted AI
@@ -84,9 +85,12 @@ Du kannst dort **einmalig** Trinkgeld geben oder eine **monatliche
 Mitgliedschaft** abschliessen — der Betrag ist jedes Mal frei waehlbar.
 Ko-fi ist kostenlos, der Spender zahlt nur die Zahlungsgebuehr.
 In SysPilot: Hauptfenster → Button **„Spenden"** (QR-Code inklusive).
+In Cumiland (Android-TV-App, Alpha): beim ersten Start oder über
+Einstellungen → **„Spenden / Ueber"** (QR-Code inklusive).
 
 **🇬🇧** Preferred option: [ko-fi.com/Habermann76](https://ko-fi.com/Habermann76)
 You can give a **one-time** tip or sign up for a **monthly membership** —
 the amount is your choice every time. Ko-fi is free for creators, the
 donor only pays the payment fee. In SysPilot: main window → **"Donate"**
-button (includes QR code).
+button (includes QR code). In Cumiland (Android TV app, alpha): on first
+start or via Settings → **"Donate / About"** (includes QR code).
