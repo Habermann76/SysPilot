@@ -1780,7 +1780,10 @@ function Set-PlanWithFeedback {
 }
 
 # --- Spenden-Fenster (Ko-fi + Stripe, QR-Codes) ---
+# -AutoCloseSec > 0: Fenster schliesst sich nach N Sekunden von selbst
+# (Auto-Start-Hinweis: kurz, wegklickbar, stoert nicht).
 function Show-SysPilotDonateWindow {
+    param([int]$AutoCloseSec = 0)
     $kofiUrl  = 'https://ko-fi.com/Habermann76'
     $stripeUrl = 'https://buy.stripe.com/00waEYchZ9wmcHl2Zv2Ji02'
     $donateXaml = @"
@@ -1878,6 +1881,12 @@ function Show-SysPilotDonateWindow {
         if (Test-Path $donateMd) { Start-Process $donateMd } else { Start-Process 'https://github.com/Habermann76/SysPilot/blob/main/DONATE.md' }
     })
     $script:_donateCtrl.BtnClose.Add_Click({ $dwin.Close() })
+    if ($AutoCloseSec -gt 0) {
+        $dclose = New-Object System.Windows.Threading.DispatcherTimer
+        $dclose.Interval = [TimeSpan]::FromSeconds($AutoCloseSec)
+        $dclose.Add_Tick({ try { $dwin.Close() } catch {}; $dclose.Stop() })
+        $dclose.Start()
+    }
     $dwin.ShowDialog() | Out-Null
 }
 
@@ -3103,11 +3112,25 @@ try {
         if (-not $hst.Running) { [void](Start-SysPilotHerbertApi) }
     }
 } catch {}
+# Spenden-Hinweis bei jedem Start: nach 8s kurz aufpoppen, nach 12s
+# von selbst weg (oder jederzeit per Schliessen). Nicht stoeren:
+# wird uebersprungen, waehrend ein Spiel laeuft.
+$donateTimer = New-Object System.Windows.Threading.DispatcherTimer
+$donateTimer.Interval = [TimeSpan]::FromSeconds(8)
+$donateTimer.Add_Tick({
+    $donateTimer.Stop()
+    try {
+        if (-not (Test-SysPilotGamingActive)) { Show-SysPilotDonateWindow -AutoCloseSec 12 }
+    } catch {}
+})
+$donateTimer.Start()
+
 # ShowDialog zeigt das Fenster selbst an (bzw. laesst es versteckt bei Tray);
 # Show() vorher wirft "ShowDialog kann nur fuer ausgeblendete Fenster".
 $win.ShowDialog() | Out-Null
 $timer.Stop()
 $showTimer.Stop()
+$donateTimer.Stop()
 if ($healthTimer) { $healthTimer.Stop() }
 $updStart.Stop(); $updPoll.Stop()
 $kiWatch.Stop(); $kiPoll.Stop()

@@ -1,5 +1,20 @@
 # SysPilot — Roadmap
 
+## Version 0.9.5.7
+
+- ✅ **Remote-Kataloge**: `catalog/providers.json` (135) +
+  `catalog/apps.json` (223) auf GitHub — Provider/Apps ohne
+  Release pflegbar (`Get-SysPilotRemoteCatalog`, TTL-Cache,
+  Fallback eingebaut)
+- ✅ **Opal-Manager**: `Show-SysPilotOpalMenu` im VPN-Menue —
+  Tunnel-Status, Config wechseln (TCP-first), WLAN-Verwaltung
+  (`wifi.set_config`-Schema verifiziert)
+- ✅ **Cumiland-Sideload**: eigener APK-Release in
+  `Get-SysPilotTvApps`; Repo public
+- ✅ **Spenden-Dialog**: bei jedem Start kurz (8s Delay,
+  12s Auto-Close, Skip bei Gaming)
+- ✅ `version.txt` = 0.9.5.7
+
 ## Version 0.9.5.6
 
 - ✅ **VPN-Fleet ausgebaut**: ProtonVPN Free (Opal-Gruppe 87600,

@@ -1,3 +1,42 @@
+# SysPilot 0.9.5.7 beta
+
+## Remote-Kataloge, Opal-Manager & Spenden-Hinweis bei jedem Start
+
+Kleine Version mit grosser Wirkung: Katalog-Pflege ohne Releases,
+ein eigener Opal-Manager und der Spenden-Dialog, der jetzt bei
+jedem Start kurz vorbeischaut.
+
+### Remote-Kataloge — Provider & Apps ohne Release
+
+- `Get-SysPilotRemoteCatalog` (Common.psm1) laedt
+  `catalog/providers.json` + `catalog/apps.json` von
+  `raw.githubusercontent.com/Habermann76/SysPilot/main/catalog/`
+- TTL-Cache in `%LOCALAPPDATA%\SysPilot\catalog-cache`, Fallback
+  auf den eingebauten Katalog (offline-sicher)
+- `Get-SysPilotAiProviderCatalog`: Remote-Eintraege mit bekanntem
+  Namen ueberschreiben Felder, neue werden angehaengt —
+  **135 Provider live verifiziert**
+- `Get-SysPilotUpdateCatalog`: gleiche Mechanik fuer die 223
+  Software-Apps — **neue Apps = JSON-Commit auf GitHub**
+
+### Opal-Manager (VPN-Menue)
+
+- `Show-SysPilotOpalMenu`: Zugang (DPAPI), Tunnel-Status aller
+  Tunnels + Exit-IP, Config wechseln (44 Kandidaten, TCP zuerst),
+  WLAN-Verwaltung (SSID/Passwort pro Band)
+- `wifi.set_config`-Schema gegen terraform-provider-glinet
+  verifiziert: `iface_name=default_radio0/1`, Passwort-Feld `key`,
+  Radio-Werte muessen mitgeschickt werden
+
+### Sonstiges
+
+- **Cumiland** (eigene Android-TV-App, 220 Tube-Sites) steht als
+  erster Eintrag im TV-Sideload-Katalog — Repo jetzt public,
+  Release-APK direkt ladbar
+- **Spenden-Dialog** poppt nach 8s auf und schliesst sich nach
+  12s von selbst — bei JEDEM Start, wegklickbar, wird
+  uebersprungen waehrend ein Spiel laeuft
+
 # SysPilot 0.9.5.6 beta
 
 ## VPN-Fleet ausgebaut: ProtonVPN Free, TV-VPN, Notfall-Fleet & Zubehoer-Shopping

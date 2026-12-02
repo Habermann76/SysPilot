@@ -1,4 +1,4 @@
-# SysPilot 0.9.5.6 beta — Dein intelligenter PC-Autopilot
+# SysPilot 0.9.5.7 beta — Dein intelligenter PC-Autopilot
 
 Kostenlose, offene Alternative zu Camomile Pro — aber cleverer und mit mehr Funktionen.
 Reines PowerShell, bewusst keine Electron-App: klein und schlank, ohne Telemetrie,
@@ -128,6 +128,27 @@ diese Seite hier der richtige Einstieg; die Notes sind für alle,
 die den Fortschritt von Version zu Version verfolgen wollen.
 
 ---
+
+## Version 0.9.5.7 beta
+
+### Was ist neu? (Remote-Kataloge, Opal-Manager, Spenden-Hinweis)
+
+- **Provider & App-Kataloge auf GitHub**: `catalog/providers.json`
+  (135 KI-Provider) und `catalog/apps.json` (223 Apps) werden live
+  aus dem Repo geladen — neue Provider/Apps oder Korrekturen brauchen
+  **kein Release mehr**, nur ein JSON-Commit. Fallback auf den
+  eingebauten Katalog bei Offline
+- **Opal-Manager** (VPN-Menue): Tunnel-Status aller VPN-Tunnel,
+  Config wechseln (TCP zuerst — kommt durch Freifunk),
+  WLAN-Verwaltung (SSID/Passwort pro Band), Zugang einrichten
+- **Cumiland im TV-Sideload-Katalog**: die eigene Android-TV-App
+  (220 Tube-Sites) steht jetzt ganz oben in den TV-Apps — Repo
+  ist oeffentlich, APK direkt aus dem Release ladbar
+- **Spenden-Hinweis bei jedem Start**: das Ko-fi/Stripe-Fenster
+  poppt nach 8s kurz auf und schliesst sich nach 12s von selbst —
+  wegklickbar, stoert nicht (uebersprungen waehrend ein Spiel laeuft)
+
+Ausfuehrliche Session-Doku: `release-notes.md`
 
 ## Version 0.9.5.6 beta
 

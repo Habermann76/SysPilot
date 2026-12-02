@@ -97,7 +97,17 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
 - Nicht verwenden: Simultanes $args +=-Füllen
 
 ## Aktuelle Version
-- **0.9.5.6** ist der aktuelle Stand (neu: **VPN-Fleet** —
+- **0.9.5.7** ist der aktuelle Stand (neu: **Remote-Kataloge** —
+  `catalog/providers.json` (135) + `catalog/apps.json` (223) werden
+  live aus dem oeffentlichen GitHub-Repo geladen, TTL-Cache +
+  Fallback; Provider/Apps ohne Release pflegbar;
+  **Opal-Manager** `Show-SysPilotOpalMenu` im VPN-Menue —
+  Tunnel-Status, Config wechseln TCP-first, WLAN-Verwaltung mit
+  verifiziertem `wifi.set_config`-Schema; **Cumiland** im
+  TV-Sideload-Katalog (Repo public, APK im Release);
+  **Spenden-Dialog** bei jedem Start kurz (8s/12s Auto-Close,
+  Skip bei Gaming));
+- **0.9.5.6** (Vorversion; neu: **VPN-Fleet** —
   ProtonVPN-Free-Gruppe 87600 (9 TCP-Configs, unlimited, kein
   Churn), Notfall-Fleet-Gruppe 93959 (13 oeffentliche
   TCP-Configs von telexy.net/VPNGate, untrusted — nur Notfall),
