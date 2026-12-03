@@ -1492,6 +1492,13 @@ Wenn GitHub MCP nicht funktioniert, nicht abbrechen: `scripts\github-fallback.ps
   Collaborator-Anleitung. `Get-SysPilotHerbertKnowledge` hängt
   `Get-SysPilotKnowledgePromptBlock` an (12 neueste, gekürzt) —
   alle Chat-Pfade nutzen es automatisch. Menu: Herbert-API > [W]
-  Wissen; KiActions wissen-sync/wissen-menu. **Falle:** `param
+  Wissen; KiActions wissen-sync/wissen-menu. Repo: privates
+  `Habermann76/herbert-wiki` (knowledge/<login>-<rechner>.json).
+  **Discord-Bot** `discord-bot/` (discord.py+aiohttp, self-hosted):
+  /setup repo+channel mappen, Auto-Sync Embeds, /wissen-Suche,
+  /status; config data/guilds.json, PAT pro Guild.
+  **Falle:** `param
   $Input` ist die PS-Automatik-Variable — nie als Paramnamen
-  verwenden (ConvertTo-SysPilotGithubRepo-Bug, gefixt).
+  verwenden (ConvertTo-SysPilotGithubRepo-Bug, gefixt);
+  Invoke-RestMethod JSON-Arrays kommen als EIN Object[]-Element —
+  in Invoke-SysPilotGithubApi explizit enumeriert (422-Fix).
