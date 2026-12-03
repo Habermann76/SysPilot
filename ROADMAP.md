@@ -1,5 +1,28 @@
 # SysPilot — Roadmap
 
+## Version 0.9.5.8
+
+- ✅ **Herbert-Wissensdatenbank**: lokaler Store
+  `%LOCALAPPDATA%\SysPilot\herbert-knowledge\` mit
+  verified-Flag; `Get-SysPilotHerbertKnowledge` injiziert die
+  neuesten Eintraege in den System-Prompt (alle Chat-Pfade)
+- ✅ **Team-Sync via GitHub**: privates Repo,
+  `knowledge/<login>-<rechner>.json` pro Geraet (keine
+  Merge-Konflikte), PAT DPAPI, REST-API pull/push;
+  Beitritts-Assistent + Owner-Setup im Wissen-Menue
+  (`KiActions wissen-sync/wissen-menu`)
+- ✅ **Chats verwalten**: `Show-SysPilotHerbertChatsWindow`
+  — Einzellöschung, älter-als-X-Tage, alle; Button in der
+  Herbert-Toolbar (beide Ansichten)
+- ✅ **discord-bot/**: discord.py-Bot fuer Team-Server
+  (`/setup`, Auto-Sync-Embeds, `/wissen`-Suche) — im Repo,
+  self-hostbar
+- ✅ **Fixes**: FreeLLMAPI Session-Token via
+  `/api/auth/desktop-session` (kein cmdline-Token mehr);
+  PS5.1-JSON-Array-Sha-Fix in `Invoke-SysPilotGithubApi`;
+  `$Input`-Automatikvariablen-Falle
+- ✅ `version.txt` = 0.9.5.8
+
 ## Version 0.9.5.7
 
 - ✅ **Remote-Kataloge**: `catalog/providers.json` (135) +

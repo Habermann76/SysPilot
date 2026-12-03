@@ -1,3 +1,60 @@
+# SysPilot 0.9.5.8 beta
+
+## Herbert-Wissensdatenbank (lokal + Team), Chat-Verwaltung & Discord-Bot
+
+Herbert lernt jetzt: Jede verifizierte Loesung landet in seiner
+Wissensdatenbank und wird automatisch in spaeteren Chats
+verwendet. Teams koennen ihr Wissen per privatem GitHub-Repo
+teilen — mit gefuehrtem Beitritts-Assistenten und optionalem
+Discord-Bot.
+
+### Wissensdatenbank
+
+- `%LOCALAPPDATA%\SysPilot\herbert-knowledge\` — lokale Eintraege
+  (Thema, Frage, Antwort, Tags, verified-Flag, Autor); die 12
+  neuesten werden automatisch in den Herbert-System-Prompt
+  injiziert (alle Chat-Pfade: GUI, Vollbild, CLI, API)
+- **Team-Sync via privatem GitHub-Repo**: `knowledge/<login>-<rechner>.json`
+  pro Geraet — jede Datei gehoert einem Autor, keine
+  Merge-Konflikte; Zugang = GitHub-Collaborators
+- **Beitritts-Assistent** `[W] Wissen -> [J] Team beitreten`:
+  Repo-Link parsen, PAT anlegen/anleiten, Login automatisch
+  erkennen, Repo-Zugriff mit Retry, erster Sync
+- **Owner-Setup** `[O]`: legt das private Repo per API an,
+  schreibt README, oeffnet Collaborator-Seite
+- Menue: KI-Assistenz -> Herbert-API -> **[W] Wissen**
+  (Suchen / Eintrag / Liste / Sync / Team beitreten|trennen)
+- PAT DPAPI-verschluesselt in `ai-assist.json`
+  (`KnowledgeRepo`, `KnowledgeAuthor`, `KnowledgePat`)
+
+### Chats verwalten
+
+- Neuer **"Chats"-Button** in der Herbert-Toolbar (beide
+  Ansichten): Liste aller gespeicherten Chats mit Datum,
+  Nachrichten-Anzahl, Groesse — Einzellöschung per Klick
+  oder Entf, "aelter als X Tage" loeschen, "alle" loeschen
+- `Show-SysPilotHerbertChatsWindow` (AiAssist.psm1)
+
+### discord-bot/ (Repo)
+
+- Fertiger discord.py-Bot fuer Team-Server: `/setup repo:<owner/repo>`,
+  Auto-Sync alle 5 Min (SHA-Diff, Embeds), `/wissen <frage>`,
+  `/sync`, `/status` — multi-tenant via `data/guilds.json`,
+  self-hostbar (README mit systemd-Unit + .env.example)
+
+### Fixes
+
+- **FreeLLMAPI-Sync**: Token kommt seit App-Version 0.16 nicht
+  mehr per Kommandozeile — SysPilot holt das Session-Token
+  jetzt selbst via `POST /api/auth/desktop-session`
+  (loopback-only)
+- **Knowledge-Sync**: PS5.1-JSON-Array-Falle behoben — Arrays
+  kommen als einzelnes Object[]-Element, sha wurde zum
+  3er-Konstrukt (GitHub 422); jetzt explizit enumeriert.
+  `param $Input`-Falle: `$Input` ist PS-Automatikvariable —
+  Parameter umbenannt
+- TV-Setup-Menulabel nennt jetzt Cumiland explizit
+
 # SysPilot 0.9.5.7 beta
 
 ## Remote-Kataloge, Opal-Manager & Spenden-Hinweis bei jedem Start

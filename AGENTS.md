@@ -97,7 +97,23 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
 - Nicht verwenden: Simultanes $args +=-Füllen
 
 ## Aktuelle Version
-- **0.9.5.7** ist der aktuelle Stand (neu: **Remote-Kataloge** —
+- **0.9.5.8** ist der aktuelle Stand (neu: **Herbert-
+  Wissensdatenbank** — lokaler Store `%LOCALAPPDATA%\SysPilot\
+  herbert-knowledge\` (verified-Flag, Auto-Injection in den
+  System-Prompt aller Chat-Pfade), **Team-Sync** via privatem
+  GitHub-Repo `knowledge/<login>-<rechner>.json` pro Geraet,
+  Beitritts-Assistent `[W] Wissen -> [J]` + Owner-Setup `[O]`
+  im Herbert-API-Menue, PAT DPAPI (`KnowledgeRepo`/
+  `KnowledgeAuthor`/`KnowledgePat`); **Chats verwalten** —
+  `Show-SysPilotHerbertChatsWindow` (Einzellöschung, älter-
+  als-X-Tage, alle) + Toolbar-Button in beiden Ansichten;
+  **discord-bot/** im Repo (discord.py, /setup pro Guild,
+  Auto-Sync-Embeds, /wissen-Suche, self-hostbar); **Fixes** —
+  FreeLLMAPI-Token via `/api/auth/desktop-session` (kein
+  cmdline-Token mehr), PS5.1-JSON-Array-Falle in
+  `Invoke-SysPilotGithubApi` (sha 3er-Konstrukt → 422),
+  `$Input`-Automatikvariablen-Falle);
+- **0.9.5.7** (Vorversion; neu: **Remote-Kataloge** —
   `catalog/providers.json` (135) + `catalog/apps.json` (223) werden
   live aus dem oeffentlichen GitHub-Repo geladen, TTL-Cache +
   Fallback; Provider/Apps ohne Release pflegbar;

@@ -1,4 +1,4 @@
-# SysPilot 0.9.5.7 beta — Dein intelligenter PC-Autopilot
+# SysPilot 0.9.5.8 beta — Dein intelligenter PC-Autopilot
 
 Kostenlose, offene Alternative zu Camomile Pro — aber cleverer und mit mehr Funktionen.
 Reines PowerShell, bewusst keine Electron-App: klein und schlank, ohne Telemetrie,
@@ -135,6 +135,32 @@ diese Seite hier der richtige Einstieg; die Notes sind für alle,
 die den Fortschritt von Version zu Version verfolgen wollen.
 
 ---
+
+## Version 0.9.5.8 beta
+
+### Was ist neu? (Herbert-Wissensdatenbank, Team-Sync, Chats, Discord-Bot)
+
+- **Wissensdatenbank**: Herbert speichert verifizierte
+  Loesungswege lokal (`%LOCALAPPDATA%\SysPilot\
+  herbert-knowledge\`) und nutzt sie automatisch in allen
+  Chats — lernt mit jedem behobenen Problem
+- **Team-Wissen per privatem GitHub-Repo**: jeder schreibt
+  seine eigene Datei `knowledge/<login>-<rechner>.json` (keine
+  Merge-Konflikte), Zugang ueber GitHub-Collaborators.
+  Beitritts-Assistent (`Herbert-API -> [W] Wissen -> [J]`)
+  fuehrt durch Repo-Link, Token, Login-Erkennung und Sync;
+  Owner-Setup `[O]` legt das Repo per API an
+- **Chats verwalten**: neuer Button in Herbert listet alle
+  gespeicherten Chats — einzeln, nach Alter oder alle
+  loeschen (vorher nur per Entf-Taste in der Vollbild-Sidebar)
+- **discord-bot/** im Repo: fertiger Bot fuer Team-Server
+  (Auto-Posts neuer Eintraege, `/wissen`-Suche, `/setup` pro
+  Server) — self-hostbar, optional
+- **Fix**: FreeLLMAPI-Sync holt sich das Session-Token jetzt
+  selbst (`/api/auth/desktop-session`) — die App uebergibt es
+  seit v0.16 nicht mehr per Kommandozeile
+
+Ausfuehrliche Session-Doku: `release-notes.md`
 
 ## Version 0.9.5.7 beta
 
