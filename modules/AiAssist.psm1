@@ -8624,6 +8624,133 @@ function Set-SysPilotHerbertFullscreen {
     try { Write-SysPilotLog ("Herbert-Vollbildmodus: " + $(if($Enabled){'an'}else{'aus'})) } catch {}
 }
 
+function Show-SysPilotHerbertChatsWindow {
+    <# Chat-Verlauf verwalten - alles mit der Maus (kein Entf noetig):
+       Einzelloeschung, „aelter als X Tage" buendeln, „alle loeschen".
+       Chats = %LOCALAPPDATA%\SysPilot\herbert-chats\*.json.
+       -CurrentChatId markiert den gerade offenen Chat (bleibt im
+       Speicher - die Datei wird beim naechsten Speichern neu
+       angelegt, wenn sie geloescht wurde). #>
+    param($Owner = $null, [string]$CurrentChatId = '')
+    Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase -ErrorAction SilentlyContinue
+    $xaml = @"
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Pilot Herbert - Chats verwalten" Width="620" Height="520"
+        WindowStartupLocation="CenterOwner" Background="#FF1E1E2E"
+        Foreground="#FFEAEAF2" FontFamily="Segoe UI">
+  <Window.Resources>
+    <Style TargetType="Button">
+      <Setter Property="Background" Value="#FF2D2D44"/><Setter Property="Foreground" Value="#FFEAEAF2"/>
+      <Setter Property="BorderBrush" Value="#FF4A4A6A"/><Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="12,6"/><Setter Property="Margin" Value="4,0,0,0"/>
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="FontSize" Value="12"/>
+    </Style>
+    <Style TargetType="ComboBox">
+      <Setter Property="Background" Value="#FF252538"/><Setter Property="Foreground" Value="#FFEAEAF2"/>
+      <Setter Property="BorderBrush" Value="#FF4A4A6A"/><Setter Property="Padding" Value="6,3"/>
+    </Style>
+    <Style TargetType="ListBoxItem">
+      <Setter Property="Padding" Value="8,5"/><Setter Property="Foreground" Value="#FFEAEAF2"/>
+      <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#FF34344E"/></Trigger>
+        <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#CCE4EAF2"/><Setter Property="Foreground" Value="#FF1E1E2E"/></Trigger>
+      </Style.Triggers>
+    </Style>
+  </Window.Resources>
+  <Grid Margin="16">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <DockPanel>
+      <TextBlock Text="Chats verwalten" FontSize="18" FontWeight="Bold" Foreground="#FF4FC3F7"/>
+      <TextBlock x:Name="TxtCount" FontSize="11" Foreground="#FF9E9E9E" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+    </DockPanel>
+    <TextBlock Grid.Row="1" x:Name="TxtInfo" TextWrapping="Wrap" FontSize="11" Foreground="#FFB0B0C0" Margin="0,8,0,8"
+      Text="Gespeicherte Herbert-Chats (JSON-Dateien). Loeschen ist endgueltig - der aktuell geoeffnete Chat wird ggf. beim naechsten Gespraech wieder angelegt."/>
+    <ListBox x:Name="Lst" Grid.Row="2" Background="#FF14141E" BorderBrush="#FF4A4A6A"/>
+    <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
+      <Button x:Name="BtnDel" Content="Ausgewaehlte loeschen" ToolTip="Nur den markierten Chat endgueltig loeschen"/>
+      <TextBlock Text="Aelter als" VerticalAlignment="Center" Foreground="#FF9E9E9E" FontSize="11" Margin="14,0,4,0"/>
+      <ComboBox x:Name="CmbDays" Width="90" SelectedIndex="1">
+        <ComboBoxItem Content="7 Tage"/><ComboBoxItem Content="30 Tage"/>
+        <ComboBoxItem Content="90 Tage"/><ComboBoxItem Content="365 Tage"/>
+      </ComboBox>
+      <Button x:Name="BtnOld" Content="Aeltere loeschen" ToolTip="Alle Chats loeschen, die aelter als die gewaehlte Zeit sind"/>
+      <Button x:Name="BtnAll" Content="Alle loeschen" ToolTip="Kompletten Chat-Verlauf endgueltig loeschen"/>
+      <Button x:Name="BtnClose" Content="Schliessen"/>
+    </StackPanel>
+  </Grid>
+</Window>
+"@
+    $reader = New-Object System.Xml.XmlNodeReader ([xml]$xaml)
+    $win = [Windows.Markup.XamlReader]::Load($reader)
+    if ($Owner) { try { $win.Owner = $Owner } catch {} }
+    $lst = $win.FindName('Lst'); $txtCount = $win.FindName('TxtCount')
+    $btnDel = $win.FindName('BtnDel'); $btnOld = $win.FindName('BtnOld')
+    $btnAll = $win.FindName('BtnAll'); $btnClose = $win.FindName('BtnClose')
+    $cmbDays = $win.FindName('CmbDays')
+    $dir = Get-SysPilotHerbertChatDir
+
+    $days = @(7,30,90,365)
+    $refresh = {
+        $lst.Items.Clear()
+        $chats = @(Get-SysPilotHerbertChats)
+        $totalKb = 0
+        foreach ($c in $chats) {
+            $f = Join-Path $dir "$($c.Id).json"
+            if (Test-Path $f) { $totalKb += [math]::Round((Get-Item $f).Length/1KB,1) }
+            $cur = if ($c.Id -eq $CurrentChatId) { '  (offen)' } else { '' }
+            $li = New-Object Windows.Controls.ListBoxItem
+            $li.Content = "$($c.Title)$cur`n$($c.Updated.ToString('dd.MM.yyyy HH:mm')) - $($c.Count) Nachrichten"
+            $li.Tag = $c.Id
+            $lst.Items.Add($li)
+        }
+        $txtCount.Text = "$($chats.Count) Chats, $totalKb KB"
+        $btnDel.IsEnabled = ($lst.SelectedItem -ne $null)
+    }
+
+    $lst.Add_SelectionChanged({ $btnDel.IsEnabled = ($lst.SelectedItem -ne $null) })
+
+    $doDelete = {
+        param([string[]]$ids, [string]$what)
+        if (-not $ids -or $ids.Count -eq 0) { return 0 }
+        $wr = [Windows.MessageBox]::Show("$what`n`n$($ids.Count) Chat(s) endgueltig loeschen?",'Pilot Herbert','YesNo','Warning')
+        if ($wr -ne 'Yes') { return 0 }
+        $n = 0
+        foreach ($id in $ids) { if (Remove-SysPilotHerbertChat -Id $id) { $n++ } }
+        & $refresh
+        return $n
+    }
+
+    $btnDel.Add_Click({
+        $sel = $lst.SelectedItem
+        if (-not $sel) { return }
+        $id = [string]$sel.Tag
+        $title = ([string]$sel.Content) -split "`n" | Select-Object -First 1
+        [void](& $doDelete @($id) "Chat loeschen:`n$title")
+    })
+    $btnOld.Add_Click({
+        $idx = [Math]::Min($cmbDays.SelectedIndex, $days.Count-1)
+        if ($idx -lt 0) { $idx = 1 }
+        $cut = (Get-Date).AddDays(-$days[$idx])
+        $old = @(Get-SysPilotHerbertChats | Where-Object { $_.Updated -lt $cut } | ForEach-Object { $_.Id })
+        if (-not $old.Count) { [Windows.MessageBox]::Show("Keine Chats aelter als $($days[$idx]) Tage.",'Pilot Herbert','OK','Information') | Out-Null; return }
+        [void](& $doDelete $old "Alle Chats aelter als $($days[$idx]) Tage loeschen?")
+    })
+    $btnAll.Add_Click({
+        $all = @(Get-SysPilotHerbertChats | ForEach-Object { $_.Id })
+        if (-not $all.Count) { return }
+        [void](& $doDelete $all 'Den KOMPLETTEN Herbert-Chat-Verlauf loeschen?')
+    })
+    $btnClose.Add_Click({ $win.Close() })
+    $lst.Add_KeyDown({ param($s,$e)
+        if ($e.Key -eq 'Delete') { $btnDel.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) }
+    })
+    & $refresh
+    $win.ShowDialog() | Out-Null
+}
+
 function Show-SysPilotHerbertAssistant {
     <# Schwebender Herbert-Assistent (WPF):-Fenster, das sich
        rechts vom aufrufenden Fenster positioniert. Mit Kontext,
@@ -8730,6 +8857,7 @@ function Show-SysPilotHerbertAssistant {
         <Button x:Name="BtnManager" Content="Manager" ToolTip="Skills (skills.sh) + MCP-Konnektoren verwalten"/>
         <Button x:Name="BtnPerm" Content="Perm" ToolTip="Permissions: Modus (Fragen/Auto-allow/Bypass) + Overrides pro Aktion/MCP-Werkzeug"/>
         <Button x:Name="BtnExt" Content="MCP/Skills" ToolTip="Installierte MCP-Server + Skills im Ueberblick, Katalog oeffnen"/>
+        <Button x:Name="BtnChats" Content="Chats" ToolTip="Chat-Verlauf verwalten: einzelne loeschen, alte buendeln, alle loeschen"/>
         <Button x:Name="BtnFs" Content="Vollbild" ToolTip="Vollbild-Modus an/aus (wird gespeichert - auch beim naechsten Start)"/>
         <TextBlock Text="Provider:" VerticalAlignment="Center" Foreground="#FF9E9E9E" FontSize="11" Margin="10,0,4,0"/>
         <ComboBox x:Name="CmbProvider" Width="215" VerticalAlignment="Center" ToolTip="KI-Provider waehlen (Auto = Fallback-Kette ueber alle)"/>
@@ -8856,7 +8984,7 @@ function Show-SysPilotHerbertAssistant {
     if (-not $ctxLabel) { $ctxLabel = 'SysPilot' }
 
     $fc = @{}
-    foreach ($n in 'TxtCtx','TxtInput','BtnSend','BtnMic','BtnSpeak','BtnListen','BtnRoute','BtnFs','ChkPlanSep','CmbPlanProvider','CmbPlanModel','ChatBox','ChatScroll','BtnNewChat','BtnManager','BtnPerm','BtnExt','CmbProvider','CmbModel','TxtStatus','TxtRoute','SideBar','BtnSideProviders','BtnSideSuggest','BtnSideManager','BtnSidePerm','BtnSideExt','BtnSideNew','TxtSideStatus','LstChats') { $fc[$n] = $win.FindName($n) }
+    foreach ($n in 'TxtCtx','TxtInput','BtnSend','BtnMic','BtnSpeak','BtnListen','BtnRoute','BtnFs','ChkPlanSep','CmbPlanProvider','CmbPlanModel','ChatBox','ChatScroll','BtnNewChat','BtnManager','BtnPerm','BtnExt','BtnChats','CmbProvider','CmbModel','TxtStatus','TxtRoute','SideBar','BtnSideProviders','BtnSideSuggest','BtnSideManager','BtnSidePerm','BtnSideExt','BtnSideNew','TxtSideStatus','LstChats') { $fc[$n] = $win.FindName($n) }
     $fc.TxtCtx.Text = "Kontext: $ctxLabel"
 
     # --- Provider-/Modell-Auswahl ---
@@ -9054,6 +9182,9 @@ function Show-SysPilotHerbertAssistant {
     $fc.BtnManager.Add_Click({ try { Show-SysPilotHerbertManager | Out-Null } catch {} })
     $fc.BtnPerm.Add_Click({ try { Show-SysPilotHerbertPermissions -Owner $win | Out-Null } catch {} })
     $fc.BtnExt.Add_Click({ try { Show-SysPilotHerbertExtensions -Owner $win | Out-Null } catch {} })
+    $fc.BtnChats.Add_Click({
+        try { Show-SysPilotHerbertChatsWindow -Owner $win -CurrentChatId $st.chatId | Out-Null; & $refreshChatList } catch {}
+    })
 
     # === Chat-Verlauf (persistent unter %LOCALAPPDATA%\SysPilot\herbert-chats) ===
     # Geteilter Fenster-State: Event-Handler-Scriptbloecke laufen in
@@ -16079,6 +16210,7 @@ Export-ModuleMember -Function `
     Get-SysPilotHerbertPermissionOverride, Set-SysPilotHerbertPermissionOverride, `
     Test-SysPilotKiPermission, Show-SysPilotHerbertPermissions, Show-SysPilotHerbertExtensions, `
     Get-SysPilotHerbertChatDir, Save-SysPilotHerbertChat, Get-SysPilotHerbertChats, `
+    Show-SysPilotHerbertChatsWindow, `
     Read-SysPilotHerbertChat, Remove-SysPilotHerbertChat, `
     Get-SysPilotSkillDescription, Find-SysPilotSkillsPopular, `
     Get-SysPilotRssFeedDirectory, Show-SysPilotRssCenter, `
