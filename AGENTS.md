@@ -1476,3 +1476,22 @@ Wenn GitHub MCP nicht funktioniert, nicht abbrechen: `scripts\github-fallback.ps
   „älter als 7/30/90/365 Tage", „alle löschen" mit Confirm.
   Vollbild-Modus hat zusaetzlich LstChats-Selektion + Entf.
   Aktuell geoeffneter Chat ist markiert (offen).
+- **Herbert-Wissensdatenbank (0.9.5.8-dev, `bc64a35`)**: lokaler
+  Store `%LOCALAPPDATA%\SysPilot\herbert-knowledge\` (local.json +
+  remote\*.json), Einträge topic/question/answer/tags/verified/
+  author. **Team-Sync via privatem GitHub-Repo**: Layout
+  `knowledge/<github-login>-<rechner>.json` pro Gerät — jeder
+  schreibt nur die eigene Datei (keine Merge-Konflikte),
+  GitHub-Collaborators = Zugangskontrolle, PAT DPAPI in
+  ai-assist.json (KnowledgeRepo/KnowledgePatCipher/KnowledgeAuthor).
+  `Sync-SysPilotKnowledge` = pull+push via REST (Contents-API,
+  sha-Update). **Join-Wizard** `Show-SysPilotKnowledgeJoinWizard`:
+  Repo-Link parsen → PAT-Seite öffnen → /user-Login als Autor →
+  Repo-Zugriff mit Retry → erster Sync. **Owner-Setup**
+  `Show-SysPilotKnowledgeOwnerSetup`: Repo per API anlegen +
+  Collaborator-Anleitung. `Get-SysPilotHerbertKnowledge` hängt
+  `Get-SysPilotKnowledgePromptBlock` an (12 neueste, gekürzt) —
+  alle Chat-Pfade nutzen es automatisch. Menu: Herbert-API > [W]
+  Wissen; KiActions wissen-sync/wissen-menu. **Falle:** `param
+  $Input` ist die PS-Automatik-Variable — nie als Paramnamen
+  verwenden (ConvertTo-SysPilotGithubRepo-Bug, gefixt).
