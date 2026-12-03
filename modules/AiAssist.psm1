@@ -16325,7 +16325,11 @@ function Invoke-SysPilotGithubApi {
     if ($kcfg.Pat) { $hdr['Authorization'] = "Bearer $($kcfg.Pat)" }
     $p = @{ Uri="https://api.github.com$Path"; Method=$Method; Headers=$hdr; TimeoutSec=$TimeoutSec }
     if ($null -ne $Body) { $p['ContentType']='application/json'; $p['Body']=($Body | ConvertTo-Json -Depth 8 -Compress) }
-    return Invoke-RestMethod @p
+    $r = Invoke-RestMethod @p
+    # PS5.1-Falle: JSON-Arrays kommen als EIN Object[]-Element zurueck -
+    # explizit eine Ebene enumerieren, damit Aufrufer flache Listen sehen.
+    if ($null -eq $r) { return $null }
+    foreach ($item in @($r)) { $item }
 }
 
 function Get-SysPilotKnowledgeOwnFileName {
