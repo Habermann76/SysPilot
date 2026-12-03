@@ -1078,5 +1078,13 @@
     "Signup": "https://paraloncloud.com/",
     "Note": "Router",
     "Kind": "cloud"
+  },
+  {
+    "Name": "CoArena",
+    "BaseUrl": "https://coarena.ai/api/v1",
+    "Model": "",
+    "Signup": "https://coarena.ai/account/api/keys",
+    "Note": "Kostenloser Key, 24 Frontier-Modelle (u.a. Amazon Ergo 1.0, 1M Kontext) - OpenAI-kompatibel",
+    "Kind": "cloud"
   }
 ]
