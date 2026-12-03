@@ -3028,6 +3028,12 @@ function Get-SysPilotKiActions {
         @{ Id='browser-summarize'; Label='Seite zusammenfassen (Browser-MCP)'; Risk='low'; NeedsAdmin=$false
            Desc='Oeffnet eine URL im eigenen Browser (MCP), liest den Inhalt und fasst ihn per KI zusammen.'
            Run={ Invoke-SysPilotBrowserPageTask -Task 'summarize'; 'Zusammenfassung gestartet.' } }
+        @{ Id='wissen-sync'; Label='Wissens-Sync (Team via GitHub)'; Risk='low'; NeedsAdmin=$false
+           Desc='Synchronisiert die Herbert-Wissensdatenbank mit dem konfigurierten GitHub-Team-Repo (pull + push).'
+           Run={ $r = Sync-SysPilotKnowledge; "$($r.Message)" } }
+        @{ Id='wissen-menu'; Label='Wissensdatenbank oeffnen'; Risk='low'; NeedsAdmin=$false
+           Desc='Oeffnet das Herbert-Wissen-Menue: suchen, neue Eintraege, Team beitreten/anlegen, Sync.'
+           Run={ Show-SysPilotKnowledgeMenu; 'Wissen-Menue beendet.' } }
     )
 }
 
@@ -3174,7 +3180,7 @@ function Get-SysPilotHerbertKnowledge {
        proaktiv ADHS-verstaendlich erklaeren soll (kurze Schritte,
        klare Reihenfolge, typische Fallstricke). Als Textbloecke,
        die in den System-Prompt gehaengt werden. #>
-    return @(
+    $txt = @(
         @'
 TV/MOBIL-SIDELOAD (Android TV, Fire TV, Smartphone, Tablet):
 - Quellen: TroyPoint (troypoint.com/best-apps), F-Droid (nur FOSS), Obtainium (GitHub-Apps + Auto-Update), Aurora Store (Play Store ohne Google-Account), APKMirror (signatur-geprueft), TechDoctorUK/DocSquiffy-Downloads.
@@ -3308,6 +3314,13 @@ ALLGEMEIN (ADHS-gerechte Erklaerart):
 - Bei riskanten Aktionen (Loeschen, Registry, Dienste): erst erklaeren was passiert, dann Bestaetigung einholen.
 '@
     ) -join "`n`n"
+    # Dynamisches Eigen-/Team-Wissen (herbert-knowledge/*.json) anhaengen -
+    # nur die ~12 neuesten Eintraege, gekuerzt (Prompt-Budget schonen).
+    try {
+        $dyn = Get-SysPilotKnowledgePromptBlock
+        if ($dyn) { return ($txt + "`n`n" + $dyn) }
+    } catch {}
+    return $txt
 }
 
 function Invoke-SysPilotAiChat {
@@ -16006,6 +16019,7 @@ function Show-SysPilotHerbertApiMenu {
             @{ Label='[C] Claude-Code-Verknuepfung (Desktop, Anthropic-API)'; Color='Green'; Tag='claude' }
             @{ Label='[V] Continue (VS Code) eintragen'; Color='Green'; Tag='continue' }
             @{ Label='[O] Router-Sync (OmniRoute/FreeLLMAPI/freelm/9router)'; Color='Green'; Tag='omni' }
+            @{ Label='[W] Wissen (Herbert-Wissensdatenbank: lokal + Team via GitHub)'; Color='Green'; Tag='wissen' }
             @{ Label='[E] Browser-Extension installieren (Chrome/Firefox)'; Color='Cyan'; Tag='ext' }
             @{ Label='[P] Provider-API-Key-Assistent (Signup + Key eintragen)'; Color='Green'; Tag='pkey' }
             @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
@@ -16112,6 +16126,9 @@ function Show-SysPilotHerbertApiMenu {
             'omni' {
                 Show-SysPilotRouterSyncMenu
             }
+            'wissen' {
+                Show-SysPilotKnowledgeMenu
+            }
             'continue' {
                 if (Confirm-SysPilot 'Herbert in Continue (~\.continue\config.json) eintragen?') {
                     $r = Install-SysPilotContinueConfig
@@ -16123,6 +16140,445 @@ function Show-SysPilotHerbertApiMenu {
     }
 }
 
+# ==================== HERBERT WISSENSDB (lokal + Team via GitHub) ====================
+# Lokaler Store: %LOCALAPPDATA%\SysPilot\herbert-knowledge\local.json
+# Team-Store:    ...\herbert-knowledge\remote\<file>.json (pro Autor/Geraet)
+# Repo-Layout:   knowledge/<github-login>-<rechner>.json - jeder schreibt
+# nur die eigene Datei -> keine Merge-Konflikte, GitHub-Collaborators = Zugangs-
+# kontrolle (kein zusaetzliches Account-System noetig).
+
+function Get-SysPilotKnowledgeDir {
+    $d = Join-Path $env:LOCALAPPDATA 'SysPilot\herbert-knowledge'
+    if (-not (Test-Path $d)) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
+    return $d
+}
+
+function Get-SysPilotKnowledgeRemoteDir {
+    $d = Join-Path (Get-SysPilotKnowledgeDir) 'remote'
+    if (-not (Test-Path $d)) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
+    return $d
+}
+
+function Read-SysPilotKnowledgeFile {
+    param([Parameter(Mandatory)][string]$Path)
+    if (-not (Test-Path $Path)) { return @{ version=1; entries=@() } }
+    try {
+        $j = Get-Content $Path -Raw -Encoding UTF8 | ConvertFrom-Json
+        $entries = @()
+        if ($j.entries) { $entries = @($j.entries) }
+        elseif ($j -is [array]) { $entries = @($j) }
+        return @{ version=1; entries=$entries }
+    } catch { return @{ version=1; entries=@() } }
+}
+
+function Write-SysPilotKnowledgeFile {
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][object]$Data)
+    $dir = Split-Path $Path -Parent
+    if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+    @{ version=1; entries=@($Data.entries) } | ConvertTo-Json -Depth 8 | Set-Content $Path -Encoding UTF8
+}
+
+function Get-SysPilotKnowledgeConfig {
+    <# KnowledgeRepo = 'owner/repo' (oder URL), KnowledgePatCipher = DPAPI-Token,
+       KnowledgeAuthor = GitHub-Login. #>
+    $cfg = Read-SysPilotAiAssistConfig
+    return @{
+        Repo   = [string]$cfg.KnowledgeRepo
+        Pat    = ''
+        Author = [string]$cfg.KnowledgeAuthor
+    } | ForEach-Object {
+        if ($cfg.KnowledgePatCipher) { try { $_.Pat = Unprotect-SysPilotSecret $cfg.KnowledgePatCipher } catch {} }
+        $_
+    }
+}
+
+function Set-SysPilotKnowledgeConfig {
+    param([string]$Repo, [string]$Pat, [string]$Author)
+    $cfg = Read-SysPilotAiAssistConfig
+    if ($Repo)   { if ($cfg.PSObject.Properties['KnowledgeRepo'])   { $cfg.KnowledgeRepo = $Repo }   else { $cfg | Add-Member KnowledgeRepo $Repo } }
+    if ($Author) { if ($cfg.PSObject.Properties['KnowledgeAuthor']) { $cfg.KnowledgeAuthor = $Author } else { $cfg | Add-Member KnowledgeAuthor $Author } }
+    if ($Pat)    {
+        $cipher = Protect-SysPilotSecret $Pat
+        if ($cfg.PSObject.Properties['KnowledgePatCipher']) { $cfg.KnowledgePatCipher = $cipher } else { $cfg | Add-Member KnowledgePatCipher $cipher }
+    }
+    Write-SysPilotAiAssistConfig $cfg
+}
+
+function Get-SysPilotKnowledgeLocalFile { Join-Path (Get-SysPilotKnowledgeDir) 'local.json' }
+
+function Get-SysPilotKnowledgeEntries {
+    <# Alle Eintraege: lokal (source=local) + Team-Dateien (source=team).
+       Dedupe ueber id, lokal gewinnt. #>
+    $out = @(); $seen = @{}
+    $loc = Read-SysPilotKnowledgeFile (Get-SysPilotKnowledgeLocalFile)
+    foreach ($e in @($loc.entries)) {
+        $id = [string]$e.id; if (-not $id) { $id = [guid]::NewGuid().ToString() }
+        $seen[$id] = $true
+        $e | Add-Member -NotePropertyName source -NotePropertyValue 'local' -Force
+        $out += $e
+    }
+    foreach ($f in @(Get-ChildItem (Get-SysPilotKnowledgeRemoteDir) -Filter '*.json' -ErrorAction SilentlyContinue)) {
+        $r = Read-SysPilotKnowledgeFile $f.FullName
+        foreach ($e in @($r.entries)) {
+            $id = [string]$e.id
+            if ($id -and $seen.ContainsKey($id)) { continue }
+            if ($id) { $seen[$id] = $true }
+            $e | Add-Member -NotePropertyName source -NotePropertyValue 'team' -Force
+            $out += $e
+        }
+    }
+    return @($out | Sort-Object { try { [datetime]$_.updated } catch { [datetime]$_.created } } -Descending)
+}
+
+function Add-SysPilotKnowledgeEntry {
+    <# Fuegt einen Wissenseintrag lokal hinzu (sync faehig).
+       verified=$true heisst: der Loesungsweg wurde tatsaechlich getestet. #>
+    param(
+        [Parameter(Mandatory)][string]$Topic,
+        [Parameter(Mandatory)][string]$Question,
+        [Parameter(Mandatory)][string]$Answer,
+        [string[]]$Tags = @(),
+        [bool]$Verified = $true,
+        [string]$Author = ''
+    )
+    $kcfg = Get-SysPilotKnowledgeConfig
+    if (-not $Author) { $Author = if ($kcfg.Author) { $kcfg.Author } else { 'local' } }
+    $now = (Get-Date).ToString('o')
+    $entry = [ordered]@{
+        id       = [guid]::NewGuid().ToString()
+        topic    = $Topic.Trim()
+        question = $Question.Trim()
+        answer   = $Answer.Trim()
+        tags     = @($Tags)
+        verified = $Verified
+        author   = $Author
+        machine  = $env:COMPUTERNAME
+        created  = $now
+        updated  = $now
+    }
+    $f = Get-SysPilotKnowledgeLocalFile
+    $data = Read-SysPilotKnowledgeFile $f
+    $data.entries = @($data.entries) + @([pscustomobject]$entry)
+    Write-SysPilotKnowledgeFile -Path $f -Data $data
+    return $entry
+}
+
+function Remove-SysPilotKnowledgeEntry {
+    param([Parameter(Mandatory)][string]$Id)
+    $f = Get-SysPilotKnowledgeLocalFile
+    $data = Read-SysPilotKnowledgeFile $f
+    $keep = @($data.entries | Where-Object { [string]$_.id -ne $Id })
+    if ($keep.Count -eq @($data.entries).Count) { return @{ Ok=$false; Message='Eintrag nicht gefunden (nur lokale Eintraege sind loeschbar).' } }
+    $data.entries = $keep
+    Write-SysPilotKnowledgeFile -Path $f -Data $data
+    return @{ Ok=$true; Message='Eintrag geloescht.' }
+}
+
+function Find-SysPilotKnowledgeEntries {
+    <# Voltext-Suche ueber topic/question/answer/tags. #>
+    param([Parameter(Mandatory)][string]$Query, [int]$Top = 10)
+    $terms = @($Query.ToLower() -split '\s+' | Where-Object { $_.Length -gt 1 })
+    if ($terms.Count -eq 0) { return @() }
+    $hits = @()
+    foreach ($e in @(Get-SysPilotKnowledgeEntries)) {
+        $hay = ("$($e.topic) $($e.question) $($e.answer) $($e.tags -join ' ')").ToLower()
+        $score = 0; $all = $true
+        foreach ($t in $terms) { if ($hay.Contains($t)) { $score++ } else { $all = $false } }
+        if ($all) { $hits += [pscustomobject]@{ Entry=$e; Score=$score } }
+    }
+    return @($hits | Sort-Object Score -Descending | Select-Object -First $Top | ForEach-Object { $_.Entry })
+}
+
+function Get-SysPilotKnowledgePromptBlock {
+    <# Dynamischer Wissens-Block fuer den Herbert-System-Prompt:
+       die ~12 neuesten Eintraege, gekuerzt. -- beschaenkt die Groesse. #>
+    $entries = @(Get-SysPilotKnowledgeEntries | Select-Object -First 12)
+    if ($entries.Count -eq 0) { return '' }
+    $lines = foreach ($e in $entries) {
+        $ans = [string]$e.answer; if ($ans.Length -gt 350) { $ans = $ans.Substring(0,350) + '...' }
+        $vrf = if ($e.verified) { '' } else { ' [UNVERIFIZIERT]' }
+        "- [$($e.topic)] F: $($e.question) A: $ans$vrf (von $($e.author))"
+    }
+    return "GELERNtes WISSEN (aus eigener+Team-Erfahrung, verifizierte Loesungswege - bei passenden Fragen bevorzugen):`n$($lines -join "`n")"
+}
+
+function ConvertTo-SysPilotGithubRepo {
+    <# 'owner/repo', https://github.com/owner/repo(.git)(/...) -> 'owner/repo'. #>
+    param([Parameter(Mandatory)][string]$RepoInput)
+    $s = $RepoInput.Trim()
+    if ($s -match 'github\.com[/:]([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?(?:/|$)') {
+        return "$($Matches[1])/" + ($Matches[2] -replace '\.git$','')
+    }
+    if ($s -match '^([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?$') { return "$($Matches[1])/$($Matches[2])" }
+    return $null
+}
+
+function Invoke-SysPilotGithubApi {
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [string]$Method = 'Get',
+        [object]$Body = $null,
+        [int]$TimeoutSec = 20
+    )
+    $kcfg = Get-SysPilotKnowledgeConfig
+    $hdr = @{ 'Accept'='application/vnd.github+json'; 'X-GitHub-Api-Version'='2022-11-28'; 'User-Agent'='SysPilot-Herbert' }
+    if ($kcfg.Pat) { $hdr['Authorization'] = "Bearer $($kcfg.Pat)" }
+    $p = @{ Uri="https://api.github.com$Path"; Method=$Method; Headers=$hdr; TimeoutSec=$TimeoutSec }
+    if ($null -ne $Body) { $p['ContentType']='application/json'; $p['Body']=($Body | ConvertTo-Json -Depth 8 -Compress) }
+    return Invoke-RestMethod @p
+}
+
+function Get-SysPilotKnowledgeOwnFileName {
+    <# Dateiname im Repo: <login>-<rechner>.json - eindeutig pro Geraet,
+       auch wenn zwei PCs denselben GitHub-Account nutzen. #>
+    $kcfg = Get-SysPilotKnowledgeConfig
+    $who = if ($kcfg.Author) { $kcfg.Author } else { 'user' }
+    $mach = ($env:COMPUTERNAME -replace '[^A-Za-z0-9-]','').ToLower()
+    return ("{0}-{1}.json" -f ($who -replace '[^A-Za-z0-9-]','').ToLower(), $mach)
+}
+
+function Sync-SysPilotKnowledge {
+    <# Pull: alle knowledge/*.json aus dem Repo (ausser eigener Datei).
+       Push: eigene lokale Eintraege als <login>-<machine>.json hoch.
+       Rueckgabe @{Ok;Message;Pulled;Pushed;Error} #>
+    $kcfg = Get-SysPilotKnowledgeConfig
+    $res = @{ Ok=$false; Message=''; Pulled=0; Pushed=$false; Error='' }
+    $repo = ConvertTo-SysPilotGithubRepo $kcfg.Repo
+    if (-not $repo) { $res.Message='Kein Team-Repo konfiguriert (Menu: Wissen > Team beitreten).'; return $res }
+    if (-not $kcfg.Pat) { $res.Message='Kein GitHub-Token konfiguriert.'; return $res }
+    $own = Get-SysPilotKnowledgeOwnFileName
+    try {
+        # Repo-Info (default branch)
+        $ri = Invoke-SysPilotGithubApi "/repos/$repo"
+        $branch = [string]$ri.default_branch; if (-not $branch) { $branch = 'main' }
+        # Dateien im knowledge/-Ordner
+        $files = @()
+        try { $files = @(Invoke-SysPilotGithubApi "/repos/$repo/contents/knowledge") } catch {
+            # Ordner existiert noch nicht -> nur push (create)
+        }
+        $ownSha = $null
+        foreach ($f in @($files)) {
+            if ([string]$f.name -eq $own) { $ownSha = [string]$f.sha }
+            elseif ([string]$f.name -like '*.json') {
+                try {
+                    $c = Invoke-SysPilotGithubApi "/repos/$repo/contents/knowledge/$($f.name)"
+                    $b64 = [string]$c.content -replace '\s',''
+                    $bytes = [Convert]::FromBase64String($b64)
+                    $txt = [Text.Encoding]::UTF8.GetString($bytes)
+                    $dest = Join-Path (Get-SysPilotKnowledgeRemoteDir) ([string]$f.name)
+                    Set-Content -Path $dest -Value $txt -Encoding UTF8
+                    $res.Pulled++
+                } catch { $res.Error += "pull $($f.name): $($_.Exception.Message); " }
+            }
+        }
+        # Push eigener Eintraege
+        $local = Read-SysPilotKnowledgeFile (Get-SysPilotKnowledgeLocalFile)
+        if (@($local.entries).Count -gt 0) {
+            $payload = @{ entries = @($local.entries) } | ConvertTo-Json -Depth 8
+            $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($payload))
+            $body = @{ message = "knowledge sync $(Get-Date -Format 'yyyy-MM-dd HH:mm')"; content = $b64; branch = $branch }
+            if ($ownSha) { $body['sha'] = $ownSha }
+            Invoke-SysPilotGithubApi "/repos/$repo/contents/knowledge/$own" -Method Put -Body $body | Out-Null
+            $res.Pushed = $true
+        }
+        $res.Ok = $true
+        $res.Message = "Sync: $($res.Pulled) Team-Datei(en) geladen" + $(if($res.Pushed){', eigene Eintraege hochgeladen'}else{''}) + $(if($res.Error){" - Fehler: $($res.Error)"}else{''}) + '.'
+    } catch {
+        $res.Message = "Sync fehlgeschlagen: $($_.Exception.Message)"
+        if ($_.Exception.Response) {
+            try { $sr = New-Object IO.StreamReader($_.Exception.Response.GetResponseStream()); $res.Message += ' | ' + $sr.ReadToEnd().Substring(0,200) } catch {}
+        }
+    }
+    return $res
+}
+
+function Show-SysPilotKnowledgeJoinWizard {
+    <# Gefuehrter Beitritt zu einem Team-Wiki. Moeglichst viel automatisch:
+       Repo-Link parsen -> PAT-Anleitung + Browser -> Token pruefen ->
+       GitHub-Login automatisch als Autor -> Repo-Zugriff pruefen -> Sync. #>
+    Write-Host "`n  === Herbert-Wissen: Team beitreten ===" -ForegroundColor Cyan
+    Write-Host "  Du brauchst: GitHub-Account + Einladung des Team-Owners" -ForegroundColor DarkGray
+    $repoIn = Read-SysPilotInput 'Repo-Link oder owner/repo (z.B. github.com/max/team-wiki)' '' 'Knowledge'
+    if (-not $repoIn) { return }
+    $repo = ConvertTo-SysPilotGithubRepo $repoIn
+    if (-not $repo) { Write-Host '  [!] Ungueltiges Repo-Format.' -ForegroundColor Red; Read-SysPilotChoice 'Weiter mit Enter' | Out-Null; return }
+
+    Write-Host "`n  Token wird benoetigt (GitHub -> Settings -> Developer settings ->" -ForegroundColor Yellow
+    Write-Host "  Personal access tokens -> Fine-grained -> NUR dieses Repo, Recht: Contents read+write)." -ForegroundColor Yellow
+    Write-Host '  Die Token-Seite wird jetzt im Browser geoeffnet:' -ForegroundColor Yellow
+    try { Start-Process 'https://github.com/settings/personal-access-tokens/new' } catch {}
+    $pat = Read-SysPilotInput 'PAT einfuegen (ghp_... oder github_pat_..., leer = abbrechen)' '' 'GitHub-Token'
+    if (-not $pat) { return }
+    $pat = $pat.Trim()
+
+    # Token pruefen + Login holen
+    $oldCfg = Get-SysPilotKnowledgeConfig
+    Set-SysPilotKnowledgeConfig -Repo $repo -Pat $pat
+    try {
+        $me = Invoke-SysPilotGithubApi '/user'
+        $login = [string]$me.login
+        Write-Host "  GitHub-Account: $login" -ForegroundColor Green
+        Set-SysPilotKnowledgeConfig -Author $login
+    } catch {
+        Write-Host "  [!] Token ungueltig: $($_.Exception.Message)" -ForegroundColor Red
+        if ($oldCfg.Pat) { Set-SysPilotKnowledgeConfig -Repo $oldCfg.Repo -Pat $oldCfg.Pat -Author $oldCfg.Author }
+        Read-SysPilotChoice 'Weiter mit Enter' | Out-Null; return
+    }
+
+    # Repo-Zugriff pruefen (Einladung noetig)
+    $tries = 0
+    while ($tries -lt 3) {
+        try {
+            $null = Invoke-SysPilotGithubApi "/repos/$repo"
+            break
+        } catch {
+            $tries++
+            Write-Host "`n  [!] Repo '$repo' nicht erreichbar - wurdest du eingeladen?" -ForegroundColor Yellow
+            Write-Host "  Sage dem Owner: bitte GitHub-Nutzer '$login' als Collaborator zu '$repo' hinzufuegen." -ForegroundColor Yellow
+            Write-Host "  Danach hier Enter druecken und erneut testen." -ForegroundColor Yellow
+            Read-SysPilotChoice 'Enter = erneut pruefen, 'x' = abbrechen' | Out-Null
+            $k = Read-Host 'Nochmal pruefen? (j/x)'
+            if ($k -match '^(n|x|nein)$') { return }
+        }
+    }
+    $r = Sync-SysPilotKnowledge
+    Write-Host "`n  $($r.Message)" -ForegroundColor $(if($r.Ok){'Green'}else{'Red'})
+    if ($r.Ok) {
+        $n = @(Get-SysPilotKnowledgeEntries).Count
+        Write-Host "  Fertig - $n Wissenseintraege lokal verfuegbar (Menu: Wissen > Suchen)." -ForegroundColor Green
+    }
+    Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+}
+
+function Show-SysPilotKnowledgeOwnerSetup {
+    <# Team-Owner: privates Repo 'herbert-wiki' per API anlegen + Anleitung
+       fuer Einladungen. #>
+    Write-Host "`n  === Herbert-Wissen: Team-Wiki anlegen (Owner) ===" -ForegroundColor Cyan
+    $kcfg = Get-SysPilotKnowledgeConfig
+    if (-not $kcfg.Pat) {
+        Write-Host '  Zuerst GitHub-Token eintragen (Menu: Wissen > Team beitreten oder Token oben).' -ForegroundColor Yellow
+        Write-Host '  Oeffne: https://github.com/settings/tokens/new?scopes=repo&description=SysPilot-Wissen' -ForegroundColor Yellow
+        try { Start-Process 'https://github.com/settings/tokens/new?scopes=repo&description=SysPilot-Wissen' } catch {}
+        $pat = Read-SysPilotInput 'GitHub-Token (repo-Scope) einfuegen, leer = abbrechen' '' 'GitHub-Token'
+        if (-not $pat) { return }
+        Set-SysPilotKnowledgeConfig -Pat $pat.Trim()
+        $kcfg = Get-SysPilotKnowledgeConfig
+    }
+    $me = $null
+    try { $me = Invoke-SysPilotGithubApi '/user'; $login = [string]$me.login } catch {
+        Write-Host "  [!] Token pruefen fehlgeschlagen: $($_.Exception.Message)" -ForegroundColor Red
+        Read-SysPilotChoice 'Weiter mit Enter' | Out-Null; return
+    }
+    $name = Read-SysPilotInput "Repo-Name (Enter = herbert-wiki)" 'herbert-wiki' 'Repo'
+    if (-not $name) { $name = 'herbert-wiki' }
+    $repo = "$login/$name"
+    try {
+        $null = Invoke-SysPilotGithubApi "/repos/$repo"
+        Write-Host "  Repo existiert bereits: https://github.com/$repo" -ForegroundColor Green
+    } catch {
+        try {
+            $null = Invoke-SysPilotGithubApi '/user/repos' -Method Post -Body @{ name=$name; private=$true; description='Herbert team knowledge base (SysPilot)' }
+            Write-Host "  Repo angelegt: https://github.com/$repo (privat)" -ForegroundColor Green
+            Set-SysPilotKnowledgeConfig -Repo $repo -Author $login
+            # knowledge/-Ordner mit README anlegen
+            $readme = "# Herbert Wissen`n`nTeam-Wissensdatenbank fuer SysPilot/Herbert.`nJede Datei: knowledge/<github-login>-<rechner>.json`n`nEintraege werden automatisch von SysPilot synchronisiert."
+            $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($readme))
+            Invoke-SysPilotGithubApi "/repos/$repo/contents/knowledge/README.md" -Method Put -Body @{ message='init knowledge dir'; content=$b64; branch='main' } | Out-Null
+        } catch {
+            Write-Host "  [!] Repo-Anlage fehlgeschlagen: $($_.Exception.Message)" -ForegroundColor Red
+            Read-SysPilotChoice 'Weiter mit Enter' | Out-Null; return
+        }
+    }
+    Write-Host "`n  Team-Einladung: Repo -> Settings -> Collaborators -> Add people`n  -> GitHub-Username des Members eintragen (oder Invite-Link kopieren)." -ForegroundColor Cyan
+    try { Start-Process "https://github.com/$repo/settings/access" } catch {}
+    Write-Host "  Jeder Member braucht dann: SysPilot -> KI-Assistenz -> Herbert-API -> Wissen -> Team beitreten`n  (Repo-Link + eigenes GitHub-PAT, Contents read+write auf NUR diesem Repo)." -ForegroundColor DarkGray
+    Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+}
+
+function Show-SysPilotKnowledgeMenu {
+    <# Herbert-Wissensdatenbank: lokal + Team (GitHub). #>
+    while ($true) {
+        $kcfg = Get-SysPilotKnowledgeConfig
+        $repoTxt = if ($kcfg.Repo) { $kcfg.Repo } else { 'kein Team' }
+        $whoTxt = if ($kcfg.Author) { $kcfg.Author } else { '-' }
+        $entries = @(Get-SysPilotKnowledgeEntries)
+        $localN = @($entries | Where-Object source -eq 'local').Count
+        $teamN = @($entries | Where-Object source -eq 'team').Count
+        Write-Host "`n  ========================================================" -ForegroundColor Cyan
+        Write-Host "           HERBERT-WISSEN (lokal + Team)" -ForegroundColor Cyan
+        Write-Host "  ========================================================" -ForegroundColor Cyan
+        Write-Host "  Eintraege: $($entries.Count) (lokal $localN, Team $teamN) | Repo: $repoTxt | Autor: $whoTxt" -ForegroundColor DarkGray
+        $items = @(
+            @{ Label='[S] Wissen durchsuchen'; Color='Cyan'; Tag='search' }
+            @{ Label='[N] Neuer Eintrag (verifizierter Loesungsweg)'; Color='Green'; Tag='new' }
+            @{ Label='[L] Eintraege anzeigen'; Color='White'; Tag='list' }
+            @{ Label='[G] Team-Sync (pull + push)'; Color='Green'; Tag='sync' }
+            @{ Label='[J] Team beitreten (Assistent)'; Color='Green'; Tag='join' }
+            @{ Label='[O] Team-Wiki anlegen (Owner: Repo + Einladungen)'; Color='Cyan'; Tag='owner' }
+            @{ Label='[D] Team-Wissen entfernen (lokale Kopie)'; Color='Yellow'; Tag='leave' }
+            @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
+        )
+        $sel = Show-SysPilotArrowMenu -Items $items -Title 'Herbert-Wissen' -Footer 'Enter = Aktion, Esc = zurueck'
+        if ($null -eq $sel) { return }
+        switch ($sel) {
+            'search' {
+                $q = Read-SysPilotInput 'Suchbegriff (z.B. "awm videos" oder "vpn tcp")' '' 'Wissen'
+                if ($q) {
+                    $hits = @(Find-SysPilotKnowledgeEntries -Query $q -Top 8)
+                    if ($hits.Count -eq 0) { Write-Host '  Keine Treffer.' -ForegroundColor DarkYellow }
+                    foreach ($e in $hits) {
+                        Write-Host "`n  [$($e.topic)] ($($e.source)/$($e.author))" -ForegroundColor Cyan
+                        Write-Host "  F: $($e.question)"
+                        $a = [string]$e.answer; if ($a.Length -gt 300) { $a = $a.Substring(0,300)+'...' }
+                        Write-Host "  A: $a" -ForegroundColor DarkGray
+                    }
+                }
+                Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            }
+            'new' {
+                $topic = Read-SysPilotInput 'Thema (kurz, z.B. "Cumiland AWM-Scraping")' '' 'Thema'
+                if (-not $topic) { continue }
+                $ques = Read-SysPilotInput 'Frage/Ausgangslage' '' 'Frage'
+                $ans = Read-SysPilotInput 'Loesung/Antwort ( gern ausfuehrlich )' '' 'Antwort'
+                if (-not $ques -or -not $ans) { continue }
+                $tagsIn = Read-SysPilotInput 'Tags (kommagetrennt, optional)' '' 'Tags'
+                $tags = @(); if ($tagsIn) { $tags = @($tagsIn -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
+                $vrf = Confirm-SysPilot 'Wurde dieser Loesungsweg tatsaechlich getestet? (verified)'
+                $e = Add-SysPilotKnowledgeEntry -Topic $topic -Question $ques -Answer $ans -Tags $tags -Verified ([bool]$vrf)
+                Write-Host "  Gespeichert: [$($e.topic)] (id $($e.id.Substring(0,8)))" -ForegroundColor Green
+                Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            }
+            'list' {
+                $entries | Select-Object -First 25 | ForEach-Object {
+                    $d = try { ([datetime]$_.updated).ToString('dd.MM.') } catch { '?' }
+                    Write-Host ("  [{0}] {1} ({2}/{3}) {4}" -f $d, $_.topic, $_.source, $_.author, $(if($_.verified){''}else{'[UNVERIFIZIERT]'})) -ForegroundColor White
+                }
+                if ($entries.Count -gt 25) { Write-Host "  ... und $($entries.Count-25) weitere" -ForegroundColor DarkGray }
+                Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            }
+            'sync' {
+                $r = Sync-SysPilotKnowledge
+                Write-Host "`n  $($r.Message)" -ForegroundColor $(if($r.Ok){'Green'}else{'Yellow'})
+                Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            }
+            'join' { Show-SysPilotKnowledgeJoinWizard }
+            'owner' { Show-SysPilotKnowledgeOwnerSetup }
+            'leave' {
+                if (Confirm-SysPilot 'Alle lokalen + Team-Wissenseintraege endgueltig loeschen?') {
+                    $kd = Get-SysPilotKnowledgeDir
+                    Remove-Item $kd -Recurse -Force -ErrorAction SilentlyContinue
+                    Write-Host '  Wissensdatenbank geloescht.' -ForegroundColor Green
+                }
+                $cfg = Read-SysPilotAiAssistConfig
+                foreach ($p in 'KnowledgeRepo','KnowledgeAuthor','KnowledgePatCipher') {
+                    if ($cfg.PSObject.Properties[$p]) { $cfg.PSObject.Properties.Remove($p) }
+                }
+                Write-SysPilotAiAssistConfig $cfg
+                Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            }
+        }
+    }
+}
 
 Export-ModuleMember -Function `
     Get-SysPilotAiProviders, Test-SysPilotAiProvider, Test-SysPilotAiPortReachable, `
@@ -16228,7 +16684,12 @@ Export-ModuleMember -Function `
     Get-SysPilotLlamaAppInfo, Get-SysPilotLlamaAppModelDir, Get-SysPilotHardwareModelFit, `
     Test-SysPilotGgufFile, Get-SysPilotModelFiles, Show-SysPilotModelCleanup, `
     Register-SysPilotOllamaModel, Test-SysPilotOllamaModel, `
-    Get-SysPilotKiActions, Get-SysPilotKiActionProtocol, Invoke-SysPilotKiAction, Get-SysPilotHerbertKnowledge,
+    Get-SysPilotKiActions, Get-SysPilotKiActionProtocol, Invoke-SysPilotKiAction, Get-SysPilotHerbertKnowledge, `
+    Get-SysPilotKnowledgeDir, Get-SysPilotKnowledgeEntries, Add-SysPilotKnowledgeEntry, `
+    Remove-SysPilotKnowledgeEntry, Find-SysPilotKnowledgeEntries, Get-SysPilotKnowledgePromptBlock, `
+    Get-SysPilotKnowledgeConfig, Set-SysPilotKnowledgeConfig, Sync-SysPilotKnowledge, `
+    Show-SysPilotKnowledgeMenu, Show-SysPilotKnowledgeJoinWizard, Show-SysPilotKnowledgeOwnerSetup, `
+    ConvertTo-SysPilotGithubRepo, Invoke-SysPilotGithubApi, Get-SysPilotKnowledgeOwnFileName, `
     Get-SysPilotHerbertInterests, Set-SysPilotHerbertInterests, Get-SysPilotHerbertInterestTopics, Show-SysPilotHerbertInterestsSetup, `
     Get-SysPilotHerbertApiStatus, Start-SysPilotHerbertApi, Stop-SysPilotHerbertApi, `
     Ensure-SysPilotHerbertApi, Get-SysPilotHerbertApiIdleMinutes, Set-SysPilotHerbertApiIdleMinutes, `
