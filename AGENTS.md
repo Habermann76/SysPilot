@@ -1471,3 +1471,8 @@ Wenn GitHub MCP nicht funktioniert, nicht abbrechen: `scripts\github-fallback.ps
   Updates/Neuinstallationen ins Programmverzeichnis ueberschreiben
   nichts davon. Beim Hinzufuegen von Features NIEMALS User-Daten
   ins Installationsverzeichnis schreiben.
+- **Chat-Verwaltung**: `Show-SysPilotHerbertChatsWindow` — Mouse-
+  Dialog (Button „Chats" in Herbert, beide Modi): Einzellöschung,
+  „älter als 7/30/90/365 Tage", „alle löschen" mit Confirm.
+  Vollbild-Modus hat zusaetzlich LstChats-Selektion + Entf.
+  Aktuell geoeffneter Chat ist markiert (offen).
