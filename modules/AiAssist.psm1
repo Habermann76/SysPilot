@@ -15473,6 +15473,15 @@ function Get-SysPilotFreeLlmApiInfo {
         if ($proc -and $proc.CommandLine -match 'freeapi-token=([0-9a-f]+)') { $token = $Matches[1] }
     } catch {}
     $up = Test-SysPilotTcpPort -Port $port -TimeoutMs 600
+    if (-not $token -and $up) {
+        # Neuere Versionen (>=0.16) uebergeben das Dashboard-Token nicht per
+        # Kommandozeile. Loopback-only Endpoint holt ein Session-Token:
+        # POST /api/auth/desktop-session -> { token } (fuer /api/*-Auth).
+        try {
+            $sess = Invoke-RestMethod "http://127.0.0.1:$port/api/auth/desktop-session" -Method Post -TimeoutSec 8
+            if ($sess.token) { $token = [string]$sess.token }
+        } catch {}
+    }
     return @{ Installed=$true; DataDir=$data; Port=$port; Token=$token; Running=$up }
 }
 
