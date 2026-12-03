@@ -86,6 +86,13 @@ Provider-Kette. Dazu:
 - **Kontext-Assistent in jedem Modul**: Fast jedes Werkzeug hat
   seinen eigenen Herbert-Chat mit Modul-Kontext, Log-Tail und
   „Übernehmen"-Buttons für Reparatur-Aktionen
+- **Wissensdatenbank (lokal + Team)**: Herbert lernt verifizierte
+  Lösungswege in `%LOCALAPPDATA%\SysPilot\herbert-knowledge\` und
+  nutzt sie automatisch im Chat. Optional per **privatem
+  GitHub-Repo** mit dem Team teilen — geführter Beitritts-Assistent
+  (Repo-Link → Token → Sync), keine Extra-Accounts nötig;
+  `discord-bot/` im Repo ist eine optionale Discord-Brücke
+  (Auto-Posts + `/wissen`-Suche) für Team-Server
 - **Proaktiv**: Programm-Start-Hinweise, Bord-Ansagen,
   Log-Fehler-Watcher, KI-Suche/-News/-Intel im Provider-Menü
 
