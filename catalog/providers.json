@@ -1086,5 +1086,13 @@
     "Signup": "https://coarena.ai/account/api/keys",
     "Note": "Kostenloser Key, 24 Frontier-Modelle (u.a. Amazon Ergo 1.0, 1M Kontext) - OpenAI-kompatibel",
     "Kind": "cloud"
+  },
+  {
+    "Name": "Packet AI (Token Factory)",
+    "BaseUrl": "https://api.packet.ai/v1",
+    "Model": "nvidia-deepseek-v4-1-flash-nvfp4",
+    "Signup": "https://dash.packet.ai/auth/signup",
+    "Note": "Free-Key, OpenAI-kompatibel - DeepSeek V4.1 Flash (131K), MiniMax M3.1 Flash, Qwen2.5-1.5B; KOSTENLOS bis 16.12.2026, danach pay-per-token",
+    "Kind": "cloud"
   }
 ]
