@@ -1094,5 +1094,13 @@
     "Signup": "https://dash.packet.ai/auth/signup",
     "Note": "Free-Key, OpenAI-kompatibel - DeepSeek V4.1 Flash (131K), MiniMax M3.1 Flash, Qwen2.5-1.5B; KOSTENLOS bis 16.12.2026, danach pay-per-token",
     "Kind": "cloud"
+  },
+  {
+    "Name": "100MillionSeek",
+    "BaseUrl": "https://100milionseek.top/v1",
+    "Model": "deepseek-v4.1-flash-free",
+    "Signup": "https://100milionseek.top",
+    "Note": "Free-Key, OpenAI-kompatibel - DeepSeek V4.1 Flash, ~100-300 Mio Token/Tag (Promo-Zeitraeume variieren); DRITTPARTEI unbestaetigt - keine sensiblen Daten",
+    "Kind": "cloud"
   }
 ]
