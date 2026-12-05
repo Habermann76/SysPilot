@@ -1,4 +1,4 @@
-# SysPilot 0.9.5.9 beta — Dein intelligenter PC-Autopilot
+# SysPilot 0.9.5.10 beta — Dein intelligenter PC-Autopilot
 
 Kostenlose, offene Alternative zu Camomile Pro — aber cleverer und mit mehr Funktionen.
 Reines PowerShell, bewusst keine Electron-App: klein und schlank, ohne Telemetrie,
@@ -135,6 +135,17 @@ diese Seite hier der richtige Einstieg; die Notes sind für alle,
 die den Fortschritt von Version zu Version verfolgen wollen.
 
 ---
+
+## Version 0.9.5.10 beta
+
+### Was ist neu? (npm allowScripts Auto-Fix)
+
+- **npm-Install-Skripte**: blockierte postinstall-Skripte
+  (npm 12 Policy) werden automatisch in user+global .npmrc
+  erlaubt und der Install wiederholt — kein manuelles
+  `npm config set allow-scripts=...` mehr noetig
+- Gilt fuer PM-Updates/-Installationen, OmniRoute, 9router
+  und den SoftwareUpdateCenter-Katalog
 
 ## Version 0.9.5.9 beta
 

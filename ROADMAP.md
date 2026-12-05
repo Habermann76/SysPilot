@@ -1,5 +1,14 @@
 # SysPilot — Roadmap
 
+## Version 0.9.5.10
+
+- ✅ **npm allowScripts Auto-Fix**:
+  `Invoke-SysPilotNpmInstallGlobal` erkennt blockierte
+  Install-Skripte, merged in user+global .npmrc, retrytet —
+  in allen npm-Pfaden (PM-Upgrade/-Install, OmniRoute,
+  9router, Katalog)
+- ✅ `version.txt` = 0.9.5.10
+
 ## Version 0.9.5.9
 
 - ✅ **Provider-Katalog**: Packet AI (Token Factory,

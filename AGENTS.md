@@ -97,7 +97,11 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
 - Nicht verwenden: Simultanes $args +=-Füllen
 
 ## Aktuelle Version
-- **0.9.5.9** ist der aktuelle Stand (neu: **Provider-
+- **0.9.5.10** ist der aktuelle Stand (neu: **npm-
+  allowScripts-Auto-Fix** — `Invoke-SysPilotNpmInstallGlobal`
+  erkennt blockierte Install-Skripte, merged in user+global
+  .npmrc, retrytet; in allen npm-Pfaden);
+- **0.9.5.9** ist der bisherige Stand (neu: **Provider-
   Katalog** — Packet AI Token Factory (Free bis 16.12.2026),
   100MillionSeek, CoArena; **TV-Sideload-Katalog** —
   Rumbland + APK-Links v0.1.4; **Miniflux-Setup** —

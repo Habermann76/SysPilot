@@ -1,3 +1,36 @@
+# SysPilot 0.9.5.10 beta
+
+## Auto-Fix: npm-12 allowScripts-Block
+
+npm 12 blockiert Installationsskripte von Dependencies
+(postinstall/install/prepare) per allowScripts-Policy. Bisher
+mussten blockierte Pakete (z.B. protobufjs, better-sqlite3,
+keytar, sharp) manuell in der .npmrc erlaubt werden —
+UniGetUI-Updates meldeten „Installationsskripte nicht
+ausgefuehrt" und die Tools liefen ggf. nicht.
+
+- **`Invoke-SysPilotNpmInstallGlobal`**: `npm install -g` mit
+  Auto-Fix — erkennt die `install-scripts blocked`-Warnung,
+  merged die Paketnamen in **user- UND global-.npmrc**
+  (`allow-scripts`, kommagetrennt, Scoped Packages ok) und
+  wiederholt den Install einmal
+- **Global-.npmrc ist noetig**: elevated Kontexte (UniGetUI,
+  Admin-Shells) lesen die User-.npmrc nicht
+- Eingebaut in: PM-Upgrade, PM-Install, npm-Selbst-Update,
+  OmniRoute-Install, 9router-Install, SoftwareUpdateCenter-
+  Katalog
+- Parser `Get-SysPilotNpmBlockedScriptNames` tested gegen
+  echte npm-12-Warnungen (beide Ausgabeformen)
+
+### Hintergrund-Wissen (Herbert-Wissen, Team-synct)
+
+npm-allowScripts-Policy, elevated npmrc-Falle, keytar/EPERM
+bei laufender App, Node-26/nativ-Modul-Falle
+(better-sqlite3 11 -> 13.2.0 N-API-Prebuild), scoop-Download-
+Netzworkreset = retry.
+
+---
+
 # SysPilot 0.9.5.9 beta
 
 ## Neue KI-Provider & TV-Sideload-Katalog
