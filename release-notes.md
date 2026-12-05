@@ -1,3 +1,17 @@
+# SysPilot 0.9.5.18 beta
+
+## Fix-Release: VirusTotal-Oberflaeche
+
+- **VirusTotal-Fenster (WPF)**: API-Key-Eingabe (PasswordBox,
+  DPAPI), Statusanzeige, Verbindungstest, Datei-/URL-/Hash-Scan
+  im Hintergrund-Job (UI bleibt responsiv)
+- **SoftwareCenter > Mehr > Virenschutz** oeffnet jetzt das
+  Fenster statt des Konsolen-Menues; zusaetzlich Toolbox-Eintrag
+  „Sicherheit & Reparatur > Virenschutz (VirusTotal)"
+- **Fix**: DPAPI (System.Security) wird jetzt auf Modulebene
+  geladen + Scan-Job importiert Common.psm1 - Key-Erkennung im
+  Job-Kontext repariert
+
 # SysPilot 0.9.5.17 beta
 
 ## Sicherheit + Newsletter-Center

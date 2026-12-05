@@ -97,7 +97,10 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
 - Nicht verwenden: Simultanes $args +=-Füllen
 
 ## Aktuelle Version
-- **0.9.5.17** ist der aktuelle Stand (neu: **MCP-Security**
+- **0.9.5.18** ist der aktuelle Stand (Fix-Release: **VirusTotal-
+  Fenster** — WPF-API-Key-Eingabe, Scans als Hintergrund-Job,
+  SoftwareCenter > Mehr + Toolbox; DPAPI-Fix im Job-Kontext);
+- **0.9.5.17** ist der bisherige Stand (neu: **MCP-Security**
   — IoC-Sweep + npm-Supply-Chain-Check, **GGUF-Security-Scan**
   — Payload-Overlays + Template-Injection, **VirusTotal-Integration**
   — Hash/Upload/URL-Scan + SmartDownload-Check,

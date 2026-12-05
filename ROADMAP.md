@@ -1,5 +1,15 @@
 # SysPilot — Roadmap
 
+## Version 0.9.5.18
+
+- ✅ **VirusTotal-Fenster (WPF)**: API-Key-Eingabe (PasswordBox,
+  DPAPI), Verbindungstest, Datei-/URL-/Hash-Scan als
+  Hintergrund-Job; SoftwareCenter > Mehr > Virenschutz +
+  Toolbox-Eintrag
+- ✅ **Fix**: DPAPI-System.Security auf Modulebene + Common.psm1
+  im Scan-Job (Key-Erkennung repariert)
+- ✅ `version.txt` = 0.9.5.18
+
 ## Version 0.9.5.17
 
 - ✅ **MCP-Security**: IoC-Sweep (MIOU/Beretta) + npm-Supply-Chain-
