@@ -8626,6 +8626,235 @@ function Remove-SysPilotHerbertChat {
     return $false
 }
 
+# ==================== Herbert-Agenten (PocketAI/Layla-Style) ====================
+# Ein Agent = benanntes Profil fuer eine Aufgabe: eigene Persona
+# (System-Prompt-Zusatz), optionale Provider/Modell-Pins, Role
+# (act=normal / plan=guenstig), Fusion-Modus (guenstiger Entwurf +
+# staerkere Pruefung) und eigene Erinnerungen (!/remember).
+# Eingebaute Agents + eigene unter %LOCALAPPDATA%\SysPilot\herbert-agents.json.
+
+function Get-SysPilotHerbertAgentFile {
+    Join-Path $env:LOCALAPPDATA 'SysPilot\herbert-agents.json'
+}
+
+function Get-SysPilotHerbertAgentMemFile {
+    Join-Path $env:LOCALAPPDATA 'SysPilot\herbert-agent-memories.json'
+}
+
+function Get-SysPilotHerbertAgents {
+    <# Alle verfuegbaren Agenten: eingebaute Presets + eigene (JSON). #>
+    $builtin = @(
+        @{ Id='herbert';   Name='Herbert';        Desc='Standard-Assistent'; Provider=''; Model=''; Role='act'; Fusion=$false; SystemAdd=''; Keywords=@() }
+        @{ Id='auto';      Name='Auto (Adaptive)';Desc='Smart Budget waehlt Route+Modell selbst'; Provider=''; Model=''; Role='act'; Fusion=$false; SystemAdd='Waehl selbst das passende Vorgehen: kurze direkte Antworten fuer einfache Fragen, gruendliche Analyse fuer komplexe.'; Keywords=@() }
+        @{ Id='schnell';   Name='Schnell';        Desc='Guenstigstes Modell (Plan-Route) - ideal fuer kurze Alltagsfragen'; Provider=''; Model=''; Role='plan'; Fusion=$false; SystemAdd='Antworte so kurz und direkt wie moeglich.'; Keywords=@() }
+        @{ Id='tief';      Name='Tief';           Desc='Reasoning-Fokus: gruendliche Analyse, Selbstpruefung'; Provider=''; Model=''; Role='act'; Fusion=$false; SystemAdd='Denke gruendlich nach, pruefe deine eigene Antwort kritisch, gib eine strukturierte, begruendete Analyse.'; Keywords=@('analysier','vergleiche','begrunde','warum','evaluate','deep') }
+        @{ Id='fusion';    Name='Fusion';         Desc='Guenstiger Entwurf + staerkere Pruefung (2-Stufen)'; Provider=''; Model=''; Role='act'; Fusion=$true; SystemAdd=''; Keywords=@() }
+        @{ Id='recherche'; Name='Recherche';      Desc='Gruendliche, quellenbasierte Recherche ohne Halluzination'; Provider=''; Model=''; Role='act'; Fusion=$false; SystemAdd='Du bist ein Recherche-Assistent: strukturiere Informationen, trenne Fakten von Vermutungen, nenne Unsicherheiten explizit, erfinde keine Quellen.'; Keywords=@('recherche','suche','finde','quelle','studie','news') }
+        @{ Id='code';      Name='Code';           Desc='Senior-Entwickler: praeziser Code, Risiken, Erklaerungen'; Provider=''; Model=''; Role='act'; Fusion=$false; SystemAdd='Du bist ein Senior-Entwickler: schreibe praezisen, idiomatischen Code, nenne Risiken und Alternativen, erklaere kurz warum.'; Keywords=@('code','script','programmier','funktion','bug','powershell','python','fehler') }
+        @{ Id='schreiben'; Name='Schreiben';      Desc='Stil-assistent fuer Texte, E-Mails,Stories'; Provider=''; Model=''; Role='act'; Fusion=$false; SystemAdd='Du bist ein stilstarker Autor: klare, lebendige Sprache, zum Kontext und Ziel passende Form - nie kuenstlich aufgeblasen.'; Keywords=@('schreib','text','email','brief','story','aufsatz','formulierung') }
+        @{ Id='syspilot';  Name='SysPilot-Experte';Desc='Spezialisiert auf SysPilot, Windows-Tuning, Netzwerk, KI-Provider'; Provider=''; Model=''; Role='act'; Fusion=$false; SystemAdd='Du bist der SysPilot-Fachmann: kennt sich mit Windows-Wartung, PowerShell, Netzwerk, Treibern, VPN, Paketmanagern und der SysPilot-Architektur aus. Antworte mit konkreten Pfaden, Befehlen und Menue-Wegen.'; Keywords=@('syspilot','windows','treiber','netzwerk','vpn','registry','dienst','update') }
+    )
+    $out = @($builtin | ForEach-Object { [pscustomobject]$_ })
+    $f = Get-SysPilotHerbertAgentFile
+    if (Test-Path $f) {
+        try {
+            $j = Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json
+            foreach ($a in @($j.agents)) {
+                if ($builtin.Id -contains [string]$a.id) { continue }
+                $out += [pscustomobject]@{
+                    Id=[string]$a.id; Name=[string]$a.name; Desc=[string]$a.desc
+                    Provider=[string]$a.provider; Model=[string]$a.model
+                    Role=($(if($a.role){[string]$a.role}else{'act'}))
+                    Fusion=[bool]$a.fusion; SystemAdd=[string]$a.system
+                    Keywords=@($a.keywords | ForEach-Object { [string]$_ })
+                }
+            }
+        } catch {}
+    }
+    return $out
+}
+
+function Get-SysPilotHerbertAgent {
+    param([string]$Id = 'herbert')
+    return @(Get-SysPilotHerbertAgents | Where-Object { $_.Id -eq $Id } | Select-Object -First 1)
+}
+
+function Save-SysPilotHerbertAgent {
+    <# Legt/aktualisiert einen eigenen Agenten (builtin-Ids sind reserviert). #>
+    param([Parameter(Mandatory)][string]$Name, [string]$Desc = '',
+          [string]$Provider = '', [string]$Model = '',
+          [ValidateSet('act','plan')][string]$Role = 'act',
+          [bool]$Fusion = $false, [string]$SystemAdd = '',
+          [string[]]$Keywords = @(), [string]$Id = '')
+    if (-not $Id) { $Id = ($Name -replace '[^a-zA-Z0-9_-]','').ToLower(); if (-not $Id) { $Id = 'agent' } }
+    if (@('herbert','auto','schnell','tief','fusion','recherche','code','schreiben','syspilot') -contains $Id) {
+        return @{ Ok=$false; Error="Id '$Id' ist ein eingebauter Agent." }
+    }
+    $f = Get-SysPilotHerbertAgentFile
+    $j = [pscustomobject]@{ agents=@() }
+    if (Test-Path $f) { try { $j = Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json } catch {} }
+    $list = @($j.agents | Where-Object { [string]$_.id -ne $Id })
+    $list += [pscustomobject]@{ id=$Id; name=$Name; desc=$Desc; provider=$Provider; model=$Model
+        role=$Role; fusion=$Fusion; system=$SystemAdd; keywords=@($Keywords) }
+    @{ agents=$list } | ConvertTo-Json -Depth 6 | Set-Content $f -Encoding UTF8
+    return @{ Ok=$true; Id=$Id }
+}
+
+function Remove-SysPilotHerbertAgent {
+    param([Parameter(Mandatory)][string]$Id)
+    $f = Get-SysPilotHerbertAgentFile
+    if (-not (Test-Path $f)) { return $false }
+    $j = Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json
+    $keep = @($j.agents | Where-Object { [string]$_.id -ne $Id })
+    if ($keep.Count -eq @($j.agents).Count) { return $false }
+    @{ agents=$keep } | ConvertTo-Json -Depth 6 | Set-Content $f -Encoding UTF8
+    return $true
+}
+
+function Get-SysPilotHerbertAgentMemories {
+    <# Erinnerungen pro Agent (getrennt von der gemeinsamen Wissens-DB). #>
+    param([Parameter(Mandatory)][string]$Id)
+    $f = Get-SysPilotHerbertAgentMemFile
+    if (-not (Test-Path $f)) { return @() }
+    try {
+        $j = Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json
+        return @($j.$Id | ForEach-Object { [string]$_ })
+    } catch { return @() }
+}
+
+function Add-SysPilotHerbertAgentMemory {
+    param([Parameter(Mandatory)][string]$AgentId, [Parameter(Mandatory)][string]$Text)
+    $f = Get-SysPilotHerbertAgentMemFile
+    $j = [pscustomobject]@{}
+    if (Test-Path $f) { try { $j = Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json } catch {} }
+    $cur = @(Get-SysPilotHerbertAgentMemories -Id $AgentId)
+    $cur = @($cur | Where-Object { $_ -ne $Text.Trim() }) + @($Text.Trim())
+    if ($cur.Count -gt 50) { $cur = @($cur | Select-Object -Last 50) }
+    $props = @{}
+    foreach ($p in $j.PSObject.Properties) { if ($p.Name -ne $AgentId) { $props[$p.Name] = @($p.Value) } }
+    $props[$AgentId] = $cur
+    $obj = [ordered]@{}
+    foreach ($k in $props.Keys) { $obj[$k] = $props[$k] }
+    ($obj | ConvertTo-Json -Depth 4) | Set-Content $f -Encoding UTF8
+    return $cur.Count
+}
+
+function Remove-SysPilotHerbertAgentMemory {
+    param([Parameter(Mandatory)][string]$AgentId, [string]$Match = '')
+    $cur = @(Get-SysPilotHerbertAgentMemories -Id $AgentId)
+    if (-not $Match) { return 0 }
+    $keep = @($cur | Where-Object { $_ -notlike "*$Match*" })
+    $removed = $cur.Count - $keep.Count
+    if ($removed -gt 0) {
+        $f = Get-SysPilotHerbertAgentMemFile
+        $j = [pscustomobject]@{}
+        if (Test-Path $f) { try { $j = Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json } catch {} }
+        $props = [ordered]@{}
+        foreach ($p in $j.PSObject.Properties) { if ($p.Name -ne $AgentId) { $props[$p.Name] = @($p.Value) } }
+        if ($keep.Count -gt 0) { $props[$AgentId] = $keep }
+        ($props | ConvertTo-Json -Depth 4) | Set-Content $f -Encoding UTF8
+    }
+    return $removed
+}
+
+function Invoke-SysPilotHerbertMemoryCommand {
+    <# Behandelt '!/'-Chat-Befehle: !/remember, !/memories, !/forget,
+       !/agent, !/agents. Gibt @{Handled;Reply;NewAgentId} zurueck. #>
+    param([Parameter(Mandatory)][string]$Line, [string]$AgentId = 'herbert')
+    $r = @{ Handled=$false; Reply=''; NewAgentId='' }
+    $cmd = ($Line -split '\s+',2)
+    $verb = [string]$cmd[0]
+    $arg  = if ($cmd.Count -gt 1) { [string]$cmd[1].Trim() } else { '' }
+    switch ($verb) {
+        '!/remember' {
+            if (-not $arg) { $r.Reply='Nutzung: !/remember <was ich mir merken soll>'; break }
+            $n = Add-SysPilotHerbertAgentMemory -AgentId $AgentId -Text $arg
+            $r.Handled=$true; $r.Reply="Gemerkt ($n Eintraege fuer diesen Agent)."
+        }
+        '!/memories' {
+            $mem = @(Get-SysPilotHerbertAgentMemories -Id $AgentId)
+            $r.Handled=$true
+            if ($mem.Count -eq 0) { $r.Reply='Keine Erinnerungen fuer diesen Agent.' }
+            else {
+                $lines = @($mem | Select-Object -Last 15 | ForEach-Object -Begin {$i=1} -Process { "{0}. {1}" -f ($i++), $_ })
+                $r.Reply = "Erinnerungen ($($mem.Count)):`n$($lines -join "`n")`n`nLoeschen: !/forget <Textteil>"
+            }
+        }
+        '!/forget' {
+            if (-not $arg) { $r.Reply='Nutzung: !/forget <Textteil der Erinnerung>'; break }
+            $n = Remove-SysPilotHerbertAgentMemory -AgentId $AgentId -Match $arg
+            $r.Handled=$true; $r.Reply="$n Erinnerung(en) geloescht."
+        }
+        '!/agent' {
+            $agents = @(Get-SysPilotHerbertAgents)
+            $hit = @($agents | Where-Object { $_.Id -eq $arg -or $_.Name -like "*$arg*" } | Select-Object -First 1)
+            if (-not $hit.Count) { $r.Reply="Kein Agent '$arg'. Verfuegbar: $(($agents | ForEach-Object Name) -join ', ')"; break }
+            $r.Handled=$true; $r.NewAgentId=[string]$hit[0].Id
+            $r.Reply="Agent gewechselt zu '$($hit[0].Name)' - $($hit[0].Desc)"
+        }
+        '!/agents' {
+            $agents = @(Get-SysPilotHerbertAgents)
+            $r.Handled=$true
+            $r.Reply = "Agenten:`n" + (($agents | ForEach-Object { "- $($_.Name) [$($_.Id)] - $($_.Desc)" }) -join "`n") + "`n`nWechseln: !/agent <name>"
+        }
+        '!/help' {
+            $r.Handled=$true
+            $r.Reply = "Befehle: !/remember <text> | !/memories | !/forget <text> | !/agent <name> | !/agents | !/help"
+        }
+    }
+    return $r
+}
+
+function Invoke-SysPilotHerbertPromptHooks {
+    <# Devin/Claude-kompatible Lifecycle-Hooks: liest hooks.v1.json Dateien
+       (Projekt .devin/hooks.v1.json, ~/.devin/hooks.v1.json,
+       %APPDATA%\devin\hooks.v1.json, SysPilot herbert-hooks.json) und fuehrt
+       UserPromptSubmit-command-Hooks aus._stdout_ wird als Kontext
+       zurueckgegeben (laeuft max. ~6s insgesamt, still bei Fehlern). #>
+    param([Parameter(Mandatory)][string]$Prompt)
+    $files = @(
+        (Join-Path $PWD '.devin\hooks.v1.json'),
+        (Join-Path $env:USERPROFILE '.devin\hooks.v1.json'),
+        (Join-Path $env:APPDATA 'devin\hooks.v1.json'),
+        (Join-Path $env:LOCALAPPDATA 'SysPilot\herbert-hooks.json')
+    )
+    $ctx = @()
+    $budget = [Diagnostics.Stopwatch]::StartNew()
+    foreach ($f in $files) {
+        if ($budget.Elapsed.TotalSeconds -gt 6 -or -not (Test-Path $f)) { continue }
+        try { $j = Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json } catch { continue }
+        $ev = $j.hooks.UserPromptSubmit
+        if (-not $ev) { $ev = $j.UserPromptSubmit }
+        foreach ($m in @($ev)) {
+            foreach ($h in @($m.hooks) + @($m)) {
+                if ($budget.Elapsed.TotalSeconds -gt 6) { break }
+                $cmd = [string]$h.command
+                if ([string]$h.type -ne 'command' -or -not $cmd) { continue }
+                $payload = (@{ hook_event_name='UserPromptSubmit'; prompt=$Prompt } | ConvertTo-Json -Compress)
+                try {
+                    # Hook mit harter Timeout-Grenze (max. 4s je Hook) -
+                    # ein haengender Hook darf den Chat nicht einfrieren.
+                    $psi = [Diagnostics.ProcessStartInfo]::new()
+                    $psi.FileName = 'powershell.exe'
+                    $psi.Arguments = "-NoProfile -NonInteractive -Command $cmd"
+                    $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true
+                    $psi.UseShellExecute = $false
+                    $psi.CreateNoWindow = $true
+                    $p = [Diagnostics.Process]::Start($psi)
+                    $p.StandardInput.Write($payload); $p.StandardInput.Close()
+                    $txt = ''
+                    if ($p.WaitForExit(4000)) {
+                        $txt = $p.StandardOutput.ReadToEnd().Trim()
+                    } else { try { $p.Kill() } catch {} }
+                    try { $p.Dispose() } catch {}
+                    if ($txt) { $ctx += $txt }
+                } catch {}
+            }
+        }
+    }
+    return ($ctx | Select-Object -First 3) -join "`n---`n"
+}
+
 function Get-SysPilotHerbertFullscreen {
     <# Konfigurierbarer Vollbild-Modus fuer den Herbert-Assistenten
        (config.json -> Herbert.Fullscreen). #>
@@ -8881,6 +9110,9 @@ function Show-SysPilotHerbertAssistant {
         <Button x:Name="BtnExt" Content="MCP/Skills" ToolTip="Installierte MCP-Server + Skills im Ueberblick, Katalog oeffnen"/>
         <Button x:Name="BtnChats" Content="Chats" ToolTip="Chat-Verlauf verwalten: einzelne loeschen, alte buendeln, alle loeschen"/>
         <Button x:Name="BtnFs" Content="Vollbild" ToolTip="Vollbild-Modus an/aus (wird gespeichert - auch beim naechsten Start)"/>
+        <TextBlock Text="Agent:" VerticalAlignment="Center" Foreground="#FF9E9E9E" FontSize="11" Margin="10,0,4,0"
+                   ToolTip="Agent-Profil (PocketAI/Layla-Style): eigene Persona, Erinnerungen (!/remember) und Modell-Rolle pro Aufgabe. !/agents listet alle, !/agent wechselt."/>
+        <ComboBox x:Name="CmbAgent" Width="150" VerticalAlignment="Center" ToolTip="Agent-Profil waehlen - bestimmt Persona, Erinnerungen und Modell-Rolle"/>
         <TextBlock Text="Provider:" VerticalAlignment="Center" Foreground="#FF9E9E9E" FontSize="11" Margin="10,0,4,0"/>
         <ComboBox x:Name="CmbProvider" Width="215" VerticalAlignment="Center" ToolTip="KI-Provider waehlen (Auto = Fallback-Kette ueber alle)"/>
         <TextBlock Text="Modell:" VerticalAlignment="Center" Foreground="#FF9E9E9E" FontSize="11" Margin="10,0,4,0"/>
@@ -9006,7 +9238,7 @@ function Show-SysPilotHerbertAssistant {
     if (-not $ctxLabel) { $ctxLabel = 'SysPilot' }
 
     $fc = @{}
-    foreach ($n in 'TxtCtx','TxtInput','BtnSend','BtnMic','BtnSpeak','BtnListen','BtnRoute','BtnFs','ChkPlanSep','CmbPlanProvider','CmbPlanModel','ChatBox','ChatScroll','BtnNewChat','BtnManager','BtnPerm','BtnExt','BtnChats','CmbProvider','CmbModel','TxtStatus','TxtRoute','SideBar','BtnSideProviders','BtnSideSuggest','BtnSideManager','BtnSidePerm','BtnSideExt','BtnSideNew','TxtSideStatus','LstChats') { $fc[$n] = $win.FindName($n) }
+    foreach ($n in 'TxtCtx','TxtInput','BtnSend','BtnMic','BtnSpeak','BtnListen','BtnRoute','BtnFs','ChkPlanSep','CmbPlanProvider','CmbPlanModel','ChatBox','ChatScroll','BtnNewChat','BtnManager','BtnPerm','BtnExt','BtnChats','CmbProvider','CmbModel','CmbAgent','TxtStatus','TxtRoute','SideBar','BtnSideProviders','BtnSideSuggest','BtnSideManager','BtnSidePerm','BtnSideExt','BtnSideNew','TxtSideStatus','LstChats') { $fc[$n] = $win.FindName($n) }
     $fc.TxtCtx.Text = "Kontext: $ctxLabel"
 
     # --- Provider-/Modell-Auswahl ---
@@ -9038,6 +9270,17 @@ function Show-SysPilotHerbertAssistant {
             if ($hit.Count -gt 0) { $fc.CmbProvider.SelectedItem = $hit[0] }
             if ($last.Model) { $script:_herbPendingModel = $last.Model }
         }
+    } catch {}
+
+    # Agent-Profil (PocketAI/Layla-Style): Persona + Erinnerungen + Modell-Rolle
+    try {
+        $fc.CmbAgent.ItemsSource = @(Get-SysPilotHerbertAgents)
+        $fc.CmbAgent.DisplayMemberPath = 'Name'
+        $fc.CmbAgent.SelectedIndex = 0
+        $fc.CmbAgent.Add_SelectionChanged({
+            $sel = $fc.CmbAgent.SelectedItem
+            if ($sel -and $st) { $st.agentId = [string]$sel.Id; try { & $updateRoute } catch {} }
+        })
     } catch {}
 
     $script:_herbMdlJob = $null; $script:_herbMdlTimer = $null
@@ -9217,7 +9460,7 @@ function Show-SysPilotHerbertAssistant {
         rs=$null; ps=$null; async=$null
         micActive=$false; listenOn=$false; listenState='idle'
         trJob=$null; trAction=''; speakJobs=@()
-        provName=''; modelSel='' }
+        provName=''; modelSel=''; agentId='herbert' }
     $st.chatId = [guid]::NewGuid().ToString('N')
     $st.chatCreated = (Get-Date).ToString('o')
     $st.chatTitle = ''
@@ -9597,6 +9840,20 @@ function Show-SysPilotHerbertAssistant {
         if(-not $q -and $st.pendingImages.Count -eq 0){return}
         if($st.busy){return}
         if(-not $q){$q='(siehe Bild)'}
+        # '!/'-Befehle: Agenten-Erinnerungen + Agentenwechsel (lokal, kein KI-Call)
+        if ($q.StartsWith('!/')) {
+            $mc = Invoke-SysPilotHerbertMemoryCommand -Line $q -AgentId $st.agentId
+            $fc.TxtInput.Text=''
+            if ($mc.Handled) {
+                & $addMsg 'System' $mc.Reply '#9CCC65'
+                if ($mc.NewAgentId) {
+                    $st.agentId = $mc.NewAgentId
+                    try { $hit = @($fc.CmbAgent.Items | Where-Object { $_.Id -eq $mc.NewAgentId } | Select-Object -First 1); if ($hit.Count) { $fc.CmbAgent.SelectedItem = $hit[0] } } catch {}
+                    & $addMsg 'System' "Agent: $($mc.NewAgentId)" '#FF7A7A8C'
+                }
+                return
+            }
+        }
         $fc.TxtInput.Text=''
         $imgsToSend = @($st.pendingImages)
         $st.pendingImages = @()
@@ -9606,9 +9863,11 @@ function Show-SysPilotHerbertAssistant {
         $st.busy=$true;$fc.BtnSend.IsEnabled=$false;$fc.TxtInput.IsEnabled=$false
         $st.issueCount=0
         $script:_busySince = Get-Date
+        $agent0 = Get-SysPilotHerbertAgent -Id $st.agentId
+        $agentLbl = if ($agent0 -and $agent0.Id -ne 'herbert') { " [$($agent0.Name)]" } else { '' }
         $provLbl = if($st.provName){$st.provName}else{'Auto-Fallback'}
-        & $addMsg 'System' "Denke nach ... ($provLbl)" '#FF9E9E9E'
-        try { $fc.TxtStatus.Text = "Herbert arbeitet ($provLbl) ..." } catch {}
+        & $addMsg 'System' "Denke nach ... ($provLbl$agentLbl)" '#FF9E9E9E'
+        try { $fc.TxtStatus.Text = "Herbert arbeitet ($provLbl$agentLbl) ..." } catch {}
         try {
             # Persistenter Runspace: bleibt nach der Antwort offen -
             # naechste Nachricht laeuft im selben Herbert-Gehirn.
@@ -9620,8 +9879,24 @@ function Show-SysPilotHerbertAssistant {
                 $st.rs.SessionStateProxy.SetVariable('modUia',(Join-Path $modDir 'UiAutomation.psm1'))
             }
             if($st.ps){try{$st.ps.Dispose()}catch{}}
+            # Agent-Profil aufloesen (PocketAI/Layla-Style): Persona +
+            # Agenten-Gedaechtnis + Lifecycle-Hooks kommen in den System-Prompt.
+            $agent = Get-SysPilotHerbertAgent -Id $st.agentId
+            if (-not $agent) { $agent = Get-SysPilotHerbertAgent -Id 'herbert' }
+            $sysFull = [string](& $sysPrompt)
+            if ($agent.SystemAdd) { $sysFull += "`n`nAGENT-PROFIL '$($agent.Name)': $($agent.SystemAdd)" }
+            $amem = @(Get-SysPilotHerbertAgentMemories -Id $agent.Id)
+            if ($amem.Count -gt 0) {
+                $ml = (@($amem | Select-Object -Last 15) | ForEach-Object { "- $_" }) -join "`n"
+                $sysFull += "`n`nAGENTEN-GEDAEMCHTNIS (was du dir fuer '$($agent.Name)' gemerkt hast - beruecksichtigen, nicht erwaehnen):`n$ml"
+            }
+            $hookCtx = ''
+            try { $hookCtx = Invoke-SysPilotHerbertPromptHooks -Prompt $q } catch {}
+            if ($hookCtx) { $sysFull += "`n`nHOOK-KONTEXT (aus hooks.v1.json-Dateien):`n$hookCtx" }
             $st.rs.SessionStateProxy.SetVariable('prompt',$q)
-            $st.rs.SessionStateProxy.SetVariable('sysPrompt',(& $sysPrompt))
+            $st.rs.SessionStateProxy.SetVariable('sysPrompt',$sysFull)
+            $st.rs.SessionStateProxy.SetVariable('agentRole', $(if ($agent) { [string]$agent.Role } else { 'act' }))
+            $st.rs.SessionStateProxy.SetVariable('agentFusion', $(if ($agent) { [bool]$agent.Fusion } else { $false }))
             $st.rs.SessionStateProxy.SetVariable('hist',$st.history)
             $st.rs.SessionStateProxy.SetVariable('chatImgs',$imgsToSend)
             $st.tryQ = New-Object System.Collections.Concurrent.ConcurrentQueue[string]
@@ -9659,7 +9934,21 @@ function Show-SysPilotHerbertAssistant {
                         }
                     } catch {}
                 }
-                Invoke-SysPilotAiChat -Prompt $prompt -System $sysPrompt -History $hist -McpToolDefs $defs -Images $chatImgs -ProviderName $provName -Model $modelSel -TimeoutSec 300 -OnTry $onTry -OnStatus $onStatus
+                if ($agentFusion) {
+                    # Fusion (Devin-Style): guenstigeres Modell liefert einen
+                    # Vor-Entwurf (Plan-Route), das Hauptmodell prueft und
+                    # finalisiert. Entwurf fehlschlagen = normaler Call.
+                    $draft = Invoke-SysPilotAiChat -Prompt $prompt -System ($sysPrompt + "`n`n[Rolle: du bist der schnelle Vor-Entwurf in einem Zwei-Stufen-System - Antworte knapp als Rohentwurf, ohne Protokoll-Marker.]") -History $hist -Role 'plan' -TimeoutSec 120 -MaxTokens 900 -OnStatus $onStatus
+                    $draftTxt = if ($draft -and $draft.Ok -and $draft.Text) { [string]$draft.Text } else { '' }
+                    if ($draftTxt) {
+                        $sysF = $sysPrompt + "`n`nFUSION-MODUS: Ein schnelles/guenstigeres Modell hat diesen Vor-Entwurf geliefert:`n-----`n$draftTxt`n-----`nPruefe ihn kritisch (Fakten, Logik, Vollstaendigkeit, keine Halluzinationen), korrigiere und antworte final im normalen Protokoll-Stil."
+                        Invoke-SysPilotAiChat -Prompt $prompt -System $sysF -History $hist -McpToolDefs $defs -Images $chatImgs -ProviderName $provName -Model $modelSel -Role $agentRole -TimeoutSec 300 -OnTry $onTry -OnStatus $onStatus
+                    } else {
+                        Invoke-SysPilotAiChat -Prompt $prompt -System $sysPrompt -History $hist -McpToolDefs $defs -Images $chatImgs -ProviderName $provName -Model $modelSel -Role $agentRole -TimeoutSec 300 -OnTry $onTry -OnStatus $onStatus
+                    }
+                } else {
+                    Invoke-SysPilotAiChat -Prompt $prompt -System $sysPrompt -History $hist -McpToolDefs $defs -Images $chatImgs -ProviderName $provName -Model $modelSel -Role $agentRole -TimeoutSec 300 -OnTry $onTry -OnStatus $onStatus
+                }
             })
             $st.async=$st.ps.BeginInvoke()
             $poll.Start()
@@ -17516,6 +17805,10 @@ Export-ModuleMember -Function `
     Get-SysPilotHerbertChatDir, Save-SysPilotHerbertChat, Get-SysPilotHerbertChats, `
     Show-SysPilotHerbertChatsWindow, `
     Read-SysPilotHerbertChat, Remove-SysPilotHerbertChat, `
+    Get-SysPilotHerbertAgents, Get-SysPilotHerbertAgent, Save-SysPilotHerbertAgent, `
+    Remove-SysPilotHerbertAgent, Get-SysPilotHerbertAgentMemories, `
+    Add-SysPilotHerbertAgentMemory, Remove-SysPilotHerbertAgentMemory, `
+    Invoke-SysPilotHerbertMemoryCommand, Invoke-SysPilotHerbertPromptHooks, `
     Get-SysPilotSkillDescription, Find-SysPilotSkillsPopular, `
     Get-SysPilotRssFeedDirectory, Show-SysPilotRssCenter, `
     Get-SysPilotMinifluxConfig, Set-SysPilotMinifluxConfig, `
