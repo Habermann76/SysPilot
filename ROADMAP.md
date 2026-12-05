@@ -1,5 +1,15 @@
 # SysPilot — Roadmap
 
+## Version 0.9.5.16
+
+- ✅ **Herbert-Skins**: Schriftart/-groesse/-stil, alle Farben,
+  Hintergrund, Bild — 5 Presets + JSON-Skins, live wechselbar
+  (!/skin, !/skinformat)
+- ✅ **Herbert-Addons**: .psm1-Dateien in herbert-addons\ werden
+  automatisch in den Runspace geladen (!/addons, !/addonformat)
+- ✅ **HERBERT-ADDONS.md**: Anleitung + KI-Prompts
+- ✅ `version.txt` = 0.9.5.16
+
 ## Version 0.9.5.15
 
 - ✅ **Herbert-Agenten**: Agent-Profile (Persona, Provider/

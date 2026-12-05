@@ -8799,7 +8799,7 @@ function Invoke-SysPilotHerbertMemoryCommand {
         }
         '!/help' {
             $r.Handled=$true
-            $r.Reply = "Befehle: !/remember <text> | !/memories | !/forget <text> | !/agent <name> | !/agents | !/browse <url> | !/skin [name] | !/skinformat | !/addons | !/help"
+            $r.Reply = "Befehle: !/remember <text> | !/memories | !/forget <text> | !/agent <name> | !/agents | !/browse <url> | !/skin [name] | !/skinformat | !/addonformat | !/addons | !/help"
         }
     }
     return $r
@@ -9055,6 +9055,27 @@ Skin-JSON-Vorlage (in $env:LOCALAPPDATA\SysPilot\herbert-skins\<name>.json speic
 }
 Farben: #AARRGGBB. image: optionaler lokaler Bildpfad als Hintergrund.
 Frag einfach Herbert: 'erstelle mir einen Herbert-Skin' - die KI gibt dir JSON zum Speichern.
+"@
+        }
+        '!/addonformat' {
+            $r.Handled=$true
+            $r.Reply = @"
+Addon-Vorlage - speichere als .psm1 in $env:LOCALAPPDATA\SysPilot\herbert-addons\
+(neuer Chat noetig, damit das Addon geladen wird):
+
+<#
+  MeinAddons.psm1 - Herbert-Addon
+  Laeuft mit denselben Rechten wie SysPilot - nur vertrauenswuerdigen
+  Code verwenden. Alle oeffentlichen Funktionen via Export-ModuleMember.
+#>
+function Get-MeinAddonStatus { 'Addon geladen und bereit.' }
+function Invoke-MeinAddonAktion {
+    param([string]`$Text = '')
+    "Addon-Verarbeitung: `$Text"
+}
+Export-ModuleMember -Function Get-MeinAddonStatus, Invoke-MeinAddonAktion
+
+Anleitung + Prompts: HERBERT-ADDONS.md im SysPilot-Repo.
 "@
         }
         '!/addons' {

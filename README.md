@@ -1,4 +1,4 @@
-# SysPilot 0.9.5.15 beta — Dein intelligenter PC-Autopilot
+# SysPilot 0.9.5.16 beta — Dein intelligenter PC-Autopilot
 
 Kostenlose, offene Alternative zu Camomile Pro — aber cleverer und mit mehr Funktionen.
 Reines PowerShell, bewusst keine Electron-App: klein und schlank, ohne Telemetrie,
@@ -146,6 +146,16 @@ diese Seite hier der richtige Einstieg; die Notes sind für alle,
 die den Fortschritt von Version zu Version verfolgen wollen.
 
 ---
+
+## Version 0.9.5.16 beta
+
+### Was ist neu? (Herbert Skins + Addons)
+
+- **Skins**: Herbert-Chat anpassen — Schrift, Farben,
+  Hintergrund, Bild; `!/skin` im Chat, eigene JSON-Skins
+- **Addons**: eigene `.psm1`-Dateien automatisch geladen
+- **Anleitung**: `HERBERT-ADDONS.md` + `!/addonformat`,
+  `!/skinformat` Prompts
 
 ## Version 0.9.5.15 beta
 

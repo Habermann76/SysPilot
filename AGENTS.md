@@ -97,7 +97,10 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
 - Nicht verwenden: Simultanes $args +=-Füllen
 
 ## Aktuelle Version
-- **0.9.5.15** ist der aktuelle Stand (neu: **Herbert-Agenten**
+- **0.9.5.16** ist der aktuelle Stand (neu: **Herbert-Skins**
+  + **Addons** — anpassbares Aussehen, .psm1-Erweiterungen,
+  HERBERT-ADDONS.md);
+- **0.9.5.15** ist der bisherige Stand (neu: **Herbert-Agenten**
   — Agent-Profile/Manager, pro-Agent-Gedaechtnis, Fusion,
   !/browse Browser-Augen, Lifecycle-Hooks; Open-SysPilotTarget
   Handler-Guards gegen "unbekannte Anwendung");

@@ -1,3 +1,28 @@
+# SysPilot 0.9.5.16 beta
+
+## Herbert: Skins + Addons
+
+- **Skin-System**: Herbert-Chat anpassbar — Schriftart,
+  -groesse, kursiv, alle Farben, Hintergrundfarbe und
+  optionales Hintergrundbild. 5 Presets (Standard, Hell,
+  Sepia, Konsole, Minimal) + eigene JSON-Skins in
+  `%LOCALAPPDATA%\SysPilot\herbert-skins\`.
+- **Chat-Befehle**: `!/skin [name]` (live wechseln),
+  `!/skinformat` (JSON-Vorlage fuer KI-generierte Skins),
+  `!/addonformat` (psm1-Template), `!/addons` (Liste).
+- **Addon-System**: eigene `.psm1`-Dateien in
+  `%LOCALAPPDATA%\SysPilot\herbert-addons\` werden
+  automatisch in den Herbert-Runspace geladen — eigene
+  Funktionen ohne SysPilot-Update.
+- **Anleitung**: `HERBERT-ADDONS.md` im Repo — Addon-
+  Entwicklung, Skin-Felder, KI-Prompts zum Generieren.
+
+## Zuvor (0.9.5.15)
+
+- Herbert-Agenten (Profile/Manager/Gedaechtnis/Fusion/Hooks)
+- `!/browse` Browser-Augen via Browser-MCP
+- Open-SysPilotTarget Handler-Guards
+
 # SysPilot 0.9.5.15 beta
 
 ## Herbert-Agenten (PocketAI/Layla-Style)
