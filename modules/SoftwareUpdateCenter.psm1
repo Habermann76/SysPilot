@@ -3779,8 +3779,22 @@ $oq.Enqueue([pscustomobject]@{Type='search';Res=$r})
             'row' {
                 $r = $o.Row
                 $srcTxt = [string]$r.Source
-                $stTxt = ''
-                $fc.ucRows += [pscustomobject]@{ Name=[string]$r.Name; Installed=[string]$r.Installed; Available=[string]$r.Available; Source=$srcTxt; StatusText=$stTxt; Checked=$true; Orig=$r }
+                # Failed-State einmalig laden: Apps, die winget prinzipiell nicht
+                # kann (not-applicable/publisher, mehrfach gescheitert), werden
+                # markiert und vorab abgewählt - sonst wirkt die Pending-Zahl
+                # staendig wie ~25, obwohl Updates laufen.
+                if ($null -eq $fc.ucFailedMap) {
+                    $ust = Read-SysPilotUpdateState
+                    $fc.ucFailedMap = @{}
+                    foreach ($f in @($ust.Failed)) { $fc.ucFailedMap[[string]$f.Id.ToLower()] = $f }
+                    $fc.ucExplicit = @{}
+                    if ($ust.Items) { foreach ($p in $ust.Items.PSObject.Properties) { $fc.ucExplicit[[string]$p.Name.ToLower()] = $true } }
+                }
+                $rid = [string]$r.Id.ToLower()
+                $fk = $fc.ucFailedMap[$rid]
+                $na = $fk -and $fk.Kind -in @('not-applicable','publisher') -and [int]$fk.Count -ge 2 -and -not $fc.ucExplicit[$rid]
+                $stTxt = $(if($na){ "manuell noetig (x$([int]$fk.Count))" } else { '' })
+                $fc.ucRows += [pscustomobject]@{ Name=[string]$r.Name; Installed=[string]$r.Installed; Available=[string]$r.Available; Source=$srcTxt; StatusText=$stTxt; Checked=(-not $na); Orig=$r }
                 & $refreshUpdList
             }
             'upd' {
