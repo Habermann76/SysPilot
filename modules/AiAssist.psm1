@@ -16291,7 +16291,7 @@ function Get-SysPilotHerbertApiSnippets {
         mcpServers = @{
             herbert = @{
                 command = 'powershell'
-                args = @('-NoProfile','-ExecutionPolicy','Bypass','-File', $sp, '-Tool', 'herbertmcp')
+                args = @('-NoProfile','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-File', $sp, '-Tool', 'herbertmcp')
             }
         }
     } | ConvertTo-Json -Depth 8
@@ -16311,7 +16311,7 @@ function Install-SysPilotHerbertMcpConfig {
     $snip = Get-SysPilotHerbertApiSnippets
     $herbertEntry = @{
         command = 'powershell'
-        args = @('-NoProfile','-ExecutionPolicy','Bypass','-File', $snip.Script, '-Tool', 'herbertmcp')
+        args = @('-NoProfile','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-File', $snip.Script, '-Tool', 'herbertmcp')
     }
     switch ($Target) {
         'vscode'  { $path = Join-Path $env:APPDATA 'Code\User\mcp.json';        $rootKey = 'servers' }
