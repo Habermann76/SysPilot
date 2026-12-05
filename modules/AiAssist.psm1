@@ -8799,7 +8799,7 @@ function Invoke-SysPilotHerbertMemoryCommand {
         }
         '!/help' {
             $r.Handled=$true
-            $r.Reply = "Befehle: !/remember <text> | !/memories | !/forget <text> | !/agent <name> | !/agents | !/help"
+            $r.Reply = "Befehle: !/remember <text> | !/memories | !/forget <text> | !/agent <name> | !/agents | !/browse <url> (Seite lesen+zusammenfassen) | !/help"
         }
     }
     return $r
@@ -9002,6 +9002,187 @@ function Show-SysPilotHerbertChatsWindow {
     $win.ShowDialog() | Out-Null
 }
 
+function Show-SysPilotHerbertAgentsWindow {
+    <# Agenten-Manager (PocketAI/Layla-Style): eigene Agent-Profile mit
+       eigener Persona, Provider/Modell-Pin, Rolle (act/plan), Fusion-
+       Modus und Erinnerungen verwalten. Eingebaute Agents sind
+       schreibgeschuetzt - per „Neu" eigener Clone anlegbar.
+       Speicher: %LOCALAPPDATA%\SysPilot\herbert-agents.json #>
+    param($Owner = $null)
+    Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase -ErrorAction SilentlyContinue
+    $builtinIds = @('herbert','auto','schnell','tief','fusion','recherche','code','schreiben','syspilot')
+    $xaml = @"
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Pilot Herbert - Agenten" Width="760" Height="560"
+        WindowStartupLocation="CenterOwner" Background="#FF1E1E2E"
+        Foreground="#FFEAEAF2" FontFamily="Segoe UI">
+  <Window.Resources>
+    <Style TargetType="Button">
+      <Setter Property="Background" Value="#FF2D2D44"/><Setter Property="Foreground" Value="#FFEAEAF2"/>
+      <Setter Property="BorderBrush" Value="#FF4A4A6A"/><Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="12,6"/><Setter Property="Margin" Value="4,0,0,0"/>
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="FontSize" Value="12"/>
+    </Style>
+    <Style TargetType="TextBox">
+      <Setter Property="Background" Value="#FF252538"/><Setter Property="Foreground" Value="#FFEAEAF2"/>
+      <Setter Property="BorderBrush" Value="#FF4A4A6A"/><Setter Property="Padding" Value="6,4"/>
+    </Style>
+    <Style TargetType="ComboBox">
+      <Setter Property="Background" Value="#FF252538"/><Setter Property="Foreground" Value="#FFEAEAF2"/>
+      <Setter Property="BorderBrush" Value="#FF4A4A6A"/><Setter Property="Padding" Value="6,3"/>
+    </Style>
+    <Style TargetType="CheckBox"><Setter Property="Foreground" Value="#FFEAEAF2"/><Setter Property="FontSize" Value="12"/></Style>
+    <Style TargetType="TextBlock"><Setter Property="Foreground" Value="#FFEAEAF2"/></Style>
+    <Style TargetType="ListBoxItem">
+      <Setter Property="Padding" Value="8,5"/><Setter Property="Foreground" Value="#FFEAEAF2"/>
+      <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#FF34344E"/></Trigger>
+        <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#CCE4EAF2"/><Setter Property="Foreground" Value="#FF1E1E2E"/></Trigger>
+      </Style.Triggers>
+    </Style>
+  </Window.Resources>
+  <Grid Margin="16">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="240"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <DockPanel Grid.ColumnSpan="3">
+      <TextBlock Text="Herbert-Agenten" FontSize="18" FontWeight="Bold" Foreground="#FF4FC3F7"/>
+      <TextBlock x:Name="TxtHint" FontSize="11" Foreground="#FF9E9E9E" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+    </DockPanel>
+    <ListBox x:Name="Lst" Grid.Row="1" Background="#FF14141E" BorderBrush="#FF4A4A6A"/>
+    <StackPanel Grid.Row="2" Grid.Column="0" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,10,0,0">
+      <Button x:Name="BtnNew" Content="Neu" ToolTip="Eigenen Agenten anlegen (ID wird aus dem Namen gebildet)"/>
+      <Button x:Name="BtnDel" Content="Loeschen" ToolTip="Ausgewaehlten eigenen Agenten endgueltig loeschen"/>
+    </StackPanel>
+    <StackPanel Grid.Row="1" Grid.Column="2">
+      <TextBlock Text="Name" FontSize="11" Foreground="#FF9E9E9E"/>
+      <TextBox x:Name="TxtName" Margin="0,2,0,8"/>
+      <TextBlock Text="Beschreibung (kurz, fuer die Agenten-Liste)" FontSize="11" Foreground="#FF9E9E9E"/>
+      <TextBox x:Name="TxtDesc" Margin="0,2,0,8"/>
+      <TextBlock Text="Persona / System-Prompt-Zusatz (was dieser Agent besonders kann)" FontSize="11" Foreground="#FF9E9E9E"/>
+      <TextBox x:Name="TxtSystem" AcceptsReturn="True" TextWrapping="Wrap" Height="70" VerticalScrollBarVisibility="Auto" Margin="0,2,0,8"/>
+      <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+        <StackPanel Grid.Column="0">
+          <TextBlock Text="Provider-Pin (leer = Auto)" FontSize="11" Foreground="#FF9E9E9E"/>
+          <TextBox x:Name="TxtProvider" Margin="0,2,0,8"/>
+        </StackPanel>
+        <StackPanel Grid.Column="2">
+          <TextBlock Text="Modell-Pin (leer = auto)" FontSize="11" Foreground="#FF9E9E9E"/>
+          <TextBox x:Name="TxtModel" Margin="0,2,0,8"/>
+        </StackPanel>
+        <StackPanel Grid.Column="4">
+          <TextBlock Text="Rolle" FontSize="11" Foreground="#FF9E9E9E"/>
+          <ComboBox x:Name="CmbRole" Margin="0,2,0,8" SelectedIndex="0">
+            <ComboBoxItem Content="act (normal)" Tag="act"/><ComboBoxItem Content="plan (guenstig)" Tag="plan"/>
+          </ComboBox>
+        </StackPanel>
+      </Grid>
+      <CheckBox x:Name="ChkFusion" Content="Fusion-Modus: guenstiger Entwurf + staerkere Pruefung (2-stufig)" Margin="0,0,0,4"/>
+      <TextBlock Text="Keywords (Komma-getrennt - Auto-Vorschlag bei passenden Fragen)" FontSize="11" Foreground="#FF9E9E9E"/>
+      <TextBox x:Name="TxtKeywords" Margin="0,2,0,8"/>
+      <TextBlock x:Name="TxtMem" FontSize="11" Foreground="#FFB0B0C0" TextWrapping="Wrap" Margin="0,0,0,8"/>
+    </StackPanel>
+    <StackPanel Grid.Row="2" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
+      <Button x:Name="BtnSave" Content="Speichern" ToolTip="Eigenen Agenten speichern (herbert-agents.json)"/>
+      <Button x:Name="BtnClose" Content="Schliessen"/>
+    </StackPanel>
+  </Grid>
+</Window>
+"@
+    $win = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader ([xml]$xaml)))
+    if ($Owner) { try { $win.Owner = $Owner } catch {} }
+    if (Test-SysPilotWindowAlreadyOpen -Key 'syspilot-herbert-agents' -Win $win) { return }
+    try { Set-SysPilotWindowForeground -Win $win } catch {}
+    $lst = $win.FindName('Lst'); $txtHint = $win.FindName('TxtHint')
+    $tbN = $win.FindName('TxtName'); $tbD = $win.FindName('TxtDesc'); $tbS = $win.FindName('TxtSystem')
+    $tbP = $win.FindName('TxtProvider'); $tbM = $win.FindName('TxtModel'); $cmbR = $win.FindName('CmbRole')
+    $chkF = $win.FindName('ChkFusion'); $tbK = $win.FindName('TxtKeywords'); $tbMem = $win.FindName('TxtMem')
+    $btnNew = $win.FindName('BtnNew'); $btnDel = $win.FindName('BtnDel')
+    $btnSave = $win.FindName('BtnSave'); $btnClose = $win.FindName('BtnClose')
+    $curId = ''
+
+    $names = @{ act='act (normal)'; plan='plan (guenstig)' }
+    $refresh = {
+        $lst.Items.Clear()
+        foreach ($a in @(Get-SysPilotHerbertAgents)) {
+            $li = New-Object Windows.Controls.ListBoxItem
+            $tag = if ($builtinIds -contains $a.Id) { ' eingebaut' } else { ' eigen' }
+            $li.Content = "$($a.Name)$tag`n$($a.Desc)"
+            $li.Tag = $a.Id
+            $lst.Items.Add($li)
+        }
+        $txtHint.Text = "$(@(Get-SysPilotHerbertAgents).Count) Agenten - eingebaut schreibgeschuetzt"
+    }
+    $clearForm = {
+        $tbN.Text=''; $tbD.Text=''; $tbS.Text=''; $tbP.Text=''; $tbM.Text=''
+        $cmbR.SelectedIndex=0; $chkF.IsChecked=$false; $tbK.Text=''; $tbMem.Text=''
+    }
+    $loadAgent = {
+        param($id)
+        $curId = [string]$id
+        $a = Get-SysPilotHerbertAgent -Id $curId
+        & $clearForm
+        if (-not $a) { return }
+        $tbN.Text = [string]$a.Name; $tbD.Text = [string]$a.Desc; $tbS.Text = [string]$a.SystemAdd
+        $tbP.Text = [string]$a.Provider; $tbM.Text = [string]$a.Model
+        $tbK.Text = (@($a.Keywords) -join ', ')
+        $chkF.IsChecked = [bool]$a.Fusion
+        $ri = 0; if ([string]$a.Role -eq 'plan') { $ri = 1 }
+        try { $cmbR.SelectedIndex = $ri } catch {}
+        $isBuilt = $builtinIds -contains $a.Id
+        $btnSave.IsEnabled = (-not $isBuilt)
+        $btnDel.IsEnabled = (-not $isBuilt)
+        $tbN.IsEnabled = (-not $isBuilt); $tbD.IsEnabled = (-not $isBuilt); $tbS.IsEnabled = (-not $isBuilt)
+        $tbP.IsEnabled = (-not $isBuilt); $tbM.IsEnabled = (-not $isBuilt); $cmbR.IsEnabled = (-not $isBuilt)
+        $chkF.IsEnabled = (-not $isBuilt); $tbK.IsEnabled = (-not $isBuilt)
+        $mem = @(Get-SysPilotHerbertAgentMemories -Id $a.Id)
+        $tbMem.Text = if ($mem.Count) { "Gedaechtnis ($($mem.Count)):`n" + (($mem | Select-Object -Last 8) -join "`n") } else { 'Kein Gedaechtnis - im Chat: !/remember <text>' }
+    }
+    $lst.Add_SelectionChanged({
+        $sel = $lst.SelectedItem
+        if ($sel -and $sel.Tag) { & $loadAgent ([string]$sel.Tag) }
+    })
+    $btnNew.Add_Click({
+        & $clearForm
+        $curId = ''
+        $tbN.Text = 'Mein Agent'; $tbD.Text = ''; $tbS.Text = ''
+        $tbP.Text=''; $tbM.Text=''; $cmbR.SelectedIndex=0; $chkF.IsChecked=$false; $tbK.Text=''
+        foreach ($c in @($tbN,$tbD,$tbS,$tbP,$tbM,$tbK,$cmbR,$chkF)) { try { $c.IsEnabled = $true } catch {} }
+        $btnSave.IsEnabled = $true; $btnDel.IsEnabled = $false
+        $tbMem.Text = 'Neuer Agent - nach dem Speichern erscheint er in der Chat-Agenten-Liste.'
+    })
+    $btnSave.Add_Click({
+        $nm = "$($tbN.Text)".Trim()
+        if (-not $nm) { [Windows.MessageBox]::Show('Name fehlt.','Pilot Herbert','OK','Warning') | Out-Null; return }
+        $id = $(if ($curId) { $curId } else { ($nm -replace '[^a-zA-Z0-9_-]','').ToLower() })
+        $role = 'act'; try { $role = [string]$cmbR.SelectedItem.Tag } catch {}
+        $kw = @("$($tbK.Text)" -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+        $r = Save-SysPilotHerbertAgent -Id $id -Name $nm -Desc "$($tbD.Text)" -SystemAdd "$($tbS.Text)" `
+             -Provider "$($tbP.Text)".Trim() -Model "$($tbM.Text)".Trim() -Role $role `
+             -Fusion ([bool]$chkF.IsChecked) -Keywords $kw
+        if ($r.Ok) {
+            $curId = $r.Id
+            & $refresh
+            $hit = @($lst.Items | Where-Object { $_.Tag -eq $r.Id } | Select-Object -First 1)
+            if ($hit.Count) { $lst.SelectedItem = $hit[0] }
+        } else {
+            [Windows.MessageBox]::Show("Speichern fehlgeschlagen: $($r.Error)",'Pilot Herbert','OK','Warning') | Out-Null
+        }
+    })
+    $btnDel.Add_Click({
+        if (-not $curId) { return }
+        $wr = [Windows.MessageBox]::Show("Agent '$curId' endgueltig loeschen?`nSein Gedaechtnis bleibt erhalten (herbert-agent-memories.json).",'Pilot Herbert','YesNo','Warning')
+        if ($wr -ne 'Yes') { return }
+        [void](Remove-SysPilotHerbertAgent -Id $curId)
+        $curId=''; & $clearForm; & $refresh
+    })
+    $btnClose.Add_Click({ $win.Close() })
+    & $refresh
+    try { $lst.SelectedIndex = 0 } catch {}
+    $win.ShowDialog() | Out-Null
+}
+
 function Show-SysPilotHerbertAssistant {
     <# Schwebender Herbert-Assistent (WPF):-Fenster, das sich
        rechts vom aufrufenden Fenster positioniert. Mit Kontext,
@@ -9109,6 +9290,7 @@ function Show-SysPilotHerbertAssistant {
         <Button x:Name="BtnPerm" Content="Perm" ToolTip="Permissions: Modus (Fragen/Auto-allow/Bypass) + Overrides pro Aktion/MCP-Werkzeug"/>
         <Button x:Name="BtnExt" Content="MCP/Skills" ToolTip="Installierte MCP-Server + Skills im Ueberblick, Katalog oeffnen"/>
         <Button x:Name="BtnChats" Content="Chats" ToolTip="Chat-Verlauf verwalten: einzelne loeschen, alte buendeln, alle loeschen"/>
+        <Button x:Name="BtnAgents" Content="Agenten" ToolTip="Agent-Profile verwalten (PocketAI/Layla-Style): eigene Persona, Modell-Pin, Fusion, Erinnerungen"/>
         <Button x:Name="BtnFs" Content="Vollbild" ToolTip="Vollbild-Modus an/aus (wird gespeichert - auch beim naechsten Start)"/>
         <TextBlock Text="Agent:" VerticalAlignment="Center" Foreground="#FF9E9E9E" FontSize="11" Margin="10,0,4,0"
                    ToolTip="Agent-Profil (PocketAI/Layla-Style): eigene Persona, Erinnerungen (!/remember) und Modell-Rolle pro Aufgabe. !/agents listet alle, !/agent wechselt."/>
@@ -9238,7 +9420,7 @@ function Show-SysPilotHerbertAssistant {
     if (-not $ctxLabel) { $ctxLabel = 'SysPilot' }
 
     $fc = @{}
-    foreach ($n in 'TxtCtx','TxtInput','BtnSend','BtnMic','BtnSpeak','BtnListen','BtnRoute','BtnFs','ChkPlanSep','CmbPlanProvider','CmbPlanModel','ChatBox','ChatScroll','BtnNewChat','BtnManager','BtnPerm','BtnExt','BtnChats','CmbProvider','CmbModel','CmbAgent','TxtStatus','TxtRoute','SideBar','BtnSideProviders','BtnSideSuggest','BtnSideManager','BtnSidePerm','BtnSideExt','BtnSideNew','TxtSideStatus','LstChats') { $fc[$n] = $win.FindName($n) }
+    foreach ($n in 'TxtCtx','TxtInput','BtnSend','BtnMic','BtnSpeak','BtnListen','BtnRoute','BtnFs','ChkPlanSep','CmbPlanProvider','CmbPlanModel','ChatBox','ChatScroll','BtnNewChat','BtnManager','BtnPerm','BtnExt','BtnChats','CmbProvider','CmbModel','CmbAgent','BtnAgents','TxtStatus','TxtRoute','SideBar','BtnSideProviders','BtnSideSuggest','BtnSideManager','BtnSidePerm','BtnSideExt','BtnSideNew','TxtSideStatus','LstChats') { $fc[$n] = $win.FindName($n) }
     $fc.TxtCtx.Text = "Kontext: $ctxLabel"
 
     # --- Provider-/Modell-Auswahl ---
@@ -9449,6 +9631,9 @@ function Show-SysPilotHerbertAssistant {
     $fc.BtnExt.Add_Click({ try { Show-SysPilotHerbertExtensions -Owner $win | Out-Null } catch {} })
     $fc.BtnChats.Add_Click({
         try { Show-SysPilotHerbertChatsWindow -Owner $win -CurrentChatId $st.chatId | Out-Null; & $refreshChatList } catch {}
+    })
+    $fc.BtnAgents.Add_Click({
+        try { Show-SysPilotHerbertAgentsWindow -Owner $win | Out-Null } catch {}
     })
 
     # === Chat-Verlauf (persistent unter %LOCALAPPDATA%\SysPilot\herbert-chats) ===
@@ -9840,6 +10025,54 @@ function Show-SysPilotHerbertAssistant {
         if(-not $q -and $st.pendingImages.Count -eq 0){return}
         if($st.busy){return}
         if(-not $q){$q='(siehe Bild)'}
+        # '!/browse <url>' - Herbert-Augen: Seite im eigenen Browser
+        # (BrowserOS neo o.ae. via MCP) oeffnen, lesen, per KI zusammenfassen.
+        if ($q -match '^!/(browse|seite|page)\s+(\S+)') {
+            $fc.TxtInput.Text=''
+            $burl = $Matches[2]
+            if ($burl -notmatch '^https?://') { $burl = 'https://' + $burl }
+            & $addMsg 'System' "Oeffne $burl im eigenen Browser und fasse den Inhalt zusammen ..." '#FF9E9E9E'
+            try { $fc.TxtStatus.Text = 'Herbert: Browser-Recherche ...' } catch {}
+            $st.browseJob = Start-Job -ScriptBlock {
+                param($modDir,$url)
+                Import-Module (Join-Path $modDir 'Common.psm1') -Force -WarningAction SilentlyContinue
+                Import-Module (Join-Path $modDir 'AiAssist.psm1') -Force -WarningAction SilentlyContinue
+                Import-Module (Join-Path $modDir 'McpClient.psm1') -Force -WarningAction SilentlyContinue
+                $ctx = Get-SysPilotBrowserMcpContext
+                if (-not $ctx) { Write-Output 'KEIN-BROWSER-MCP'; return }
+                $nav = Invoke-SysPilotBrowserMcpCall -Server $ctx.Server -Tool $ctx.NavTool -Url $url
+                if (-not $nav.Ok) { Write-Output "NAV-FAIL: $($nav.Error)"; return }
+                Start-Sleep -Seconds 2
+                $rd = Invoke-SysPilotMcpTool -Server $ctx.Server -Tool $ctx.ReadTool -Arguments @{} -TimeoutSec 60
+                if (-not $rd.Ok) { $rd = Invoke-SysPilotMcpTool -Server $ctx.Server -Tool $ctx.ReadTool -Arguments @{format='markdown'} -TimeoutSec 60 }
+                $txt = [string]$rd.Text
+                if (-not $txt -or $txt.Length -lt 50) { Write-Output 'READ-FAIL'; return }
+                if ($txt.Length -gt 15000) { $txt = $txt.Substring(0,15000) + "`n...[gekuerzt]" }
+                $ai = Invoke-SysPilotAiChat -Prompt "Fasse den Inhalt dieser Seite zusammen (deutsch, knapp, Wichtiges zuerst, Quellen/Links am Ende):`n`nURL: $url`n`n$txt" -System 'Du bist ein Seite-Zusammenfasser.' -Role 'plan' -TimeoutSec 120
+                if ($ai.Ok) { Write-Output "=== $($ai.Provider)/$($ai.Model) ===`n$($ai.Text)" }
+                else { Write-Output $txt.Substring(0,[Math]::Min(3000,$txt.Length)) }
+            } -ArgumentList $modDir,$burl
+            if ($st.browseTimer) { try { $st.browseTimer.Stop() } catch {} }
+            $st.browseTimer = New-Object System.Windows.Threading.DispatcherTimer
+            $st.browseTimer.Interval = [timespan]::FromMilliseconds(900)
+            $st.browseTimer.Add_Tick({
+                if (-not $st.browseJob -or $st.browseJob.State -eq 'Running') { return }
+                try {
+                    $out = @(Receive-Job $st.browseJob -ErrorAction Stop) -join "`n"
+                    if ($out -match '^(KEIN-BROWSER-MCP|NAV-FAIL|READ-FAIL)') {
+                        & $addMsg 'System' "Browser-Recherche fehlgeschlagen ($out). Pruefe MCP-Server (z.B. BrowserOS neo) unter MCP/Skills." '#FFFF8A80'
+                    } else {
+                        & $addMsg 'Herbert' $out '#FFEAEAF2'
+                    }
+                } catch { & $addMsg 'System' "Browser-Recherche Fehler: $($_.Exception.Message)" '#FFFF8A80' }
+                try { $fc.TxtStatus.Text = 'bereit' } catch {}
+                try { $st.browseTimer.Stop() } catch {}
+                Remove-Job $st.browseJob -Force -ErrorAction SilentlyContinue
+                $st.browseJob = $null
+            })
+            $st.browseTimer.Start()
+            return
+        }
         # '!/'-Befehle: Agenten-Erinnerungen + Agentenwechsel (lokal, kein KI-Call)
         if ($q.StartsWith('!/')) {
             $mc = Invoke-SysPilotHerbertMemoryCommand -Line $q -AgentId $st.agentId
@@ -17809,6 +18042,7 @@ Export-ModuleMember -Function `
     Remove-SysPilotHerbertAgent, Get-SysPilotHerbertAgentMemories, `
     Add-SysPilotHerbertAgentMemory, Remove-SysPilotHerbertAgentMemory, `
     Invoke-SysPilotHerbertMemoryCommand, Invoke-SysPilotHerbertPromptHooks, `
+    Show-SysPilotHerbertAgentsWindow, `
     Get-SysPilotSkillDescription, Find-SysPilotSkillsPopular, `
     Get-SysPilotRssFeedDirectory, Show-SysPilotRssCenter, `
     Get-SysPilotMinifluxConfig, Set-SysPilotMinifluxConfig, `
