@@ -12243,6 +12243,89 @@ function Get-SysPilotRssFeedSuggestions {
     return $all
 }
 
+function Get-SysPilotNewsletterProviders {
+    <# Newsletter-Abo-Dienste/Portale: zentral Newsletter abonnieren
+       und verwalten (DE-Fokus: Behoerden, Medien-Netzwerke). #>
+    return @(
+        @{ Name='einnews';              Desc='DE News-Aggregator-Newsletter (Tagesschau, SPON, Focus ...)'; Url='https://www.einnews.com/' }
+        @{ Name='USER.ID (Ippen.Media)'; Desc='Medien-Login buendelt Newsletter-Abos ueber 80+ Portale: Merkur, tz, FR, kreiszeitung u.a.'; Url='https://user.id/' }
+        @{ Name='Bundesregierung';      Desc='Offizielle Newsletter der Bundesregierung (Themen-Newsletter, Mo-Fr)'; Url='https://www.bundesregierung.de/breg-de/service/newsletter' }
+        @{ Name='heise online';         Desc='heise-Newsletter: Tech, Sicherheit, Netzpolitik';            Url='https://www.heise.de/news/newsletter/' }
+        @{ Name='Golem';                Desc='Golem-Newsletter: IT-News, Tests, Hardware';                 Url='https://www.golem.de/newsletter/' }
+        @{ Name='t3n';                  Desc='t3n-Newsletter: Digital, KI, Business';                       Url='https://t3n.de/newsletter/' }
+        @{ Name='basicthinking';        Desc='Digital-Strategie, Organisationsentwicklung (Ippen)';        Url='https://basicthinking.de/' }
+        @{ Name='Inoreader';            Desc='RSS-Reader mit Newsletter-Support (Free-Tier) - Alternative zu Miniflux'; Url='https://www.inoreader.com/' }
+        @{ Name='Feedly';               Desc='RSS-Reader mit Newsletter-Funktion (Free-Tier)';               Url='https://feedly.com/' }
+        @{ Name='Newsletter-Tools.com'; Desc='Ueberblicks-Seite: Newsletter->RSS-Converter im Vergleich';   Url='https://www.newslettertools.com/readers/newsletter-to-rss/' }
+    )
+}
+
+function Install-SysPilotLetterFeed {
+    <# Gefuehrte LetterFeed-Installation: eigener Docker-Stack in
+       %LOCALAPPDATA%\SysPilot\letterfeed (unabhaengig vom Miniflux-
+       Stack, Port 8082). Fragt IMAP-Zugang ab, startet Container. #>
+    $dir = Join-Path $env:LOCALAPPDATA 'SysPilot\letterfeed'
+    Write-Host "`n  === LetterFeed-Installation (Docker) ===" -ForegroundColor Cyan
+    $docker = (Get-Command docker -ErrorAction SilentlyContinue).Source
+    if (-not $docker) { Write-Host '  [FAIL] Docker fehlt - zuerst Docker Desktop installieren.' -ForegroundColor Red; Read-SysPilotChoice 'Weiter mit Enter' | Out-Null; return }
+    $dok = $false
+    try { $sv = (& docker version --format '{{.Server.Version}}' 2>$null); $dok = ($LASTEXITCODE -eq 0 -and $sv) } catch {}
+    if (-not $dok) { Write-Host '  [FAIL] Docker Daemon laeuft nicht - Docker Desktop starten.' -ForegroundColor Red; Read-SysPilotChoice 'Weiter mit Enter' | Out-Null; return }
+    Write-Host '  IMAP-Zugang (Postfach, das LetterFeed scannt):' -ForegroundColor White
+    Write-Host '  Gmail: App-Passwort noetig -> myaccount.google.com/apppasswords' -ForegroundColor DarkYellow
+    $srv = Read-SysPilotInput 'IMAP-Server (z.B. imap.gmail.com)' 'imap.gmail.com'
+    if (-not $srv) { $srv = 'imap.gmail.com' }
+    $usr = Read-SysPilotInput 'IMAP-Username (E-Mail-Adresse)'
+    if (-not $usr) { Write-Host '  Abgebrochen.' -ForegroundColor DarkGray; Read-SysPilotChoice 'Weiter mit Enter' | Out-Null; return }
+    $pw = Read-SysPilotInput 'IMAP-Passwort/App-Passwort'
+    if (-not $pw) { Write-Host '  Abgebrochen.' -ForegroundColor DarkGray; Read-SysPilotChoice 'Weiter mit Enter' | Out-Null; return }
+    # Docker-Image-Name pruefen: offizielle Repo nutzt eigenen Build -
+    # sicherste Variante: docker-compose.yml aus dem Repo klonen?
+    # Wir nutzen das offizielle Image 'letterfeed' falls vorhanden,
+    # sonst Hinweis auf Repo-Compose. Image-Name aus Repo-README:
+    # 'ghcr.io/leonmuscode/letterfeed' ist unsicher - stattdessen
+    # Hinweis + Clone-Fallback.
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    $credFile = Join-Path $dir 'IMAP-ZUGANG.txt'
+    "LetterFeed IMAP`nServer: $srv`nUser: $usr`nPasswort: $pw`n`(nur lokal - nicht weitergeben)" | Set-Content $credFile -Encoding UTF8
+    Write-Host "  Zugang gespeichert: $credFile" -ForegroundColor DarkGray
+    $compose = @"
+services:
+  letterfeed:
+    image: letterfeed:latest
+    build: https://github.com/LeonMusCoden/LetterFeed.git#master
+    restart: unless-stopped
+    ports:
+      - "8082:3000"
+    environment:
+      LETTERFEED_APP_BASE_URL: http://localhost:8082
+      LETTERFEED_IMAP_SERVER: $srv
+      LETTERFEED_IMAP_USERNAME: $usr
+      LETTERFEED_IMAP_PASSWORD: $pw
+      LETTERFEED_MARK_AS_READ: "false"
+      LETTERFEED_EMAIL_CHECK_INTERVAL: "15"
+    volumes:
+      - letterfeed-data:/data
+volumes:
+  letterfeed-data:
+"@
+    $cf = Join-Path $dir 'docker-compose.yml'
+    $compose | Set-Content -Path $cf -Encoding UTF8
+    Write-Host "  Compose geschrieben: $cf" -ForegroundColor Green
+    Write-Host '  Starte Build+Stack (erster Lauf: Image-Build ~2-5 Min) ...' -ForegroundColor Cyan
+    Push-Location $dir
+    try {
+        $r = Invoke-SysPilotMonitoredProcess -FilePath 'docker' -ArgList @('compose','up','-d','--build') -Label 'LetterFeed-Setup' -TimeoutSec 600
+        if ($r.Ok) {
+            Write-Host '  [OK] LetterFeed laeuft: http://localhost:8082' -ForegroundColor Green
+            Open-SysPilotTarget 'http://localhost:8082'
+        } else { Write-Host "  [!] $($r.Message)" -ForegroundColor Red }
+    } finally { Pop-Location }
+    Write-Host '  Danach in der Web-UI: Absender (Newsletter) eintragen -> Feed-URLs abholen' -ForegroundColor DarkGray
+    Write-Host '  -> Miniflux importieren (RSS-Center > Miniflux importieren).' -ForegroundColor DarkGray
+    Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+}
+
 function Get-SysPilotNewsletterBridges {
     <# Newsletter->RSS-Bruecken: Dienste, die E-Mail-Newsletter in
        Feed-URLs verwandeln (KTN = gratis+ohne Account, Feedomo =
@@ -12298,12 +12381,23 @@ function Show-SysPilotNewsletterMenu {
     foreach ($b in (Get-SysPilotNewsletterBridges)) {
         $items += @{ Label="$($b.Name) - $($b.Fit)"; Color='Green'; Tag=$b }
     }
+    $items += @{ Label='[Anbieter] Newsletter-Portale (einnews, USER.ID, Bundesregierung ...)'; Color='Cyan'; Tag='providers' }
+    $items += @{ Label='[Setup] LetterFeed installieren (gefuehrt, Docker, IMAP)'; Color='Green'; Tag='setup' }
     $items += @{ Label='[Picks] Newsletter-Empfehlungen (DE+EN) oeffnen'; Color='Cyan'; Tag='picks' }
     $items += @{ Label='[Miniflux] Feed-URL in Miniflux importieren (Anleitung)'; Color='Yellow'; Tag='import' }
     $items += @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
     while ($true) {
-        $sel = Show-SysPilotArrowMenu -Items $items -Title 'Newsletter -> RSS' -Footer 'Enter = auswaehlen, Esc = zurueck'
+        $sel = Show-SysPilotArrowMenu -Items $items -Title 'Newsletter-Center' -Footer 'Enter = auswaehlen, Esc = zurueck'
         if ($null -eq $sel) { return }
+        if ($sel -eq 'providers') {
+            $pv = @(Get-SysPilotNewsletterProviders)
+            $pi = foreach ($p in $pv) { @{ Label="$($p.Name) - $($p.Desc)"; Color='White'; Tag=$p } }
+            $pi += @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
+            $p = Show-SysPilotArrowMenu -Items $pi -Title 'Newsletter-Portale/Abo-Dienste' -Footer 'Enter = Seite oeffnen'
+            if ($p -and $p.Url) { Open-SysPilotTarget $p.Url; Write-Host "  Geoeffnet: $($p.Url)" -ForegroundColor Green; Read-SysPilotChoice 'Weiter mit Enter' | Out-Null }
+            continue
+        }
+        if ($sel -eq 'setup') { Install-SysPilotLetterFeed; continue }
         if ($sel -eq 'picks') {
             $picks = @(Get-SysPilotNewsletterPicks)
             $pi = foreach ($p in $picks) { @{ Label="$($p.Name) - $($p.Desc)"; Color='White'; Tag=$p } }
@@ -18497,6 +18591,7 @@ Export-ModuleMember -Function `
     Get-SysPilotKiExtensions, Show-SysPilotKiExtensionsMenu, `
     Get-SysPilotRssReaderApps, Get-SysPilotRssFeedSuggestions, Show-SysPilotRssFeedsMenu, `
     Get-SysPilotNewsletterBridges, Get-SysPilotNewsletterPicks, Show-SysPilotNewsletterMenu, `
+    Get-SysPilotNewsletterProviders, Install-SysPilotLetterFeed, `
     Get-SysPilotKiBrowsers, Show-SysPilotKiBrowsersMenu, `
     Get-SysPilotKiEssentials, Get-SysPilotInstalledAppNames, Show-SysPilotKiEssentialsMenu, `
     Export-SysPilotRssOpml, Show-SysPilotMinifluxSetup, `
