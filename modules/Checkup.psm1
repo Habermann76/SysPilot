@@ -522,6 +522,37 @@ function Get-SysPilotCheckupItems {
         }
     }
 
+    $items += @{
+        Id = 'mcpsec'; Name = 'KI-Sicherheit (MCP-Malware + GGUF-Modelle)'; Kategorie = 'Sicherheit'
+        Erklaerung = 'Scannt auf Indicators of Compromise der MIOU/Beretta-MCP-Malware (fake MCP-Server auf GitHub, THN 12/2026: msedgeview.dll, CLSID-Hijack, rundll32, Payload-Pakete) UND prueft lokale GGUF-Modelldateien auf angehaengte Malware-Payloads + boesartige Chat-Templates (Malspark-Angriffe Nov 2026). Liest nur Dateianfaenge/-enden - keine Volldownloads, auch grosse Modelle sind schnell.'
+        NeedsAdmin = $false; AutoFix = $false; MenuAction = 'mcpsec'
+        Scan = {
+            $findings = @(); $problems = 0
+            $hasMcp = [bool](Get-Command Invoke-SysPilotMcpSecuritySweep -ErrorAction SilentlyContinue)
+            $hasGf = [bool](Get-Command Get-SysPilotModelFiles -ErrorAction SilentlyContinue)
+            $hasGs = [bool](Get-Command Test-SysPilotGgufSecurity -ErrorAction SilentlyContinue)
+            if ($hasMcp) {
+                $ioc = @(Invoke-SysPilotMcpSecuritySweep)
+                foreach ($x in $ioc) { $findings += $x }
+                $problems += $ioc.Count
+            }
+            $ggufBad = @(); $ggufN = 0
+            if ($hasGf -and $hasGs) {
+                foreach ($mf in @(Get-SysPilotModelFiles | Where-Object { $_.Art -eq 'file' } | Select-Object -First 40)) {
+                    $ggufN++
+                    $g = Test-SysPilotGgufSecurity -Path $mf.Path
+                    if ($g.Verdict -ne 'CLEAN') { $ggufBad += "$($g.Verdict): $(Split-Path $mf.Path -Leaf) - $($g.Findings -join '; ')" }
+                }
+                foreach ($x in $ggufBad) { $findings += $x }
+                $problems += $ggufBad.Count
+            }
+            @{ Found = ($problems -gt 0); Count = $problems; SizeMB = 0
+               Details = @($findings | Select-Object -First 8) + @("Geprueft: $ggufN GGUF-Dateien")
+               Summary = if ($problems -eq 0) { "Sauber - keine IoCs, $ggufN Modelle ok" } else { "$problems Auffaelligkeit(en)" } }
+        }
+        Fix = $null
+    }
+
     return $items
 }
 
@@ -846,6 +877,7 @@ function Show-SysPilotCheckup {
                 'bloat'      { if (Confirm-SysPilot 'Bloatware-Finder oeffnen?') { Show-SysPilotBloatManager } }
                 'optimizers' { if (Confirm-SysPilot 'Optimizer-Manager oeffnen?') { Show-SysPilotOptimizerManager; Read-SysPilotChoice 'Weiter' | Out-Null } }
                 'netrepair'  { if (Confirm-SysPilot 'NETREPAIR oeffnen? (braucht Admin)') { Show-SysPilotNetworkRepair } }
+                'mcpsec'     { if (Confirm-SysPilot 'MCP-Security-Check oeffnen?') { Show-SysPilotMcpSecurityCheck } }
             }
         }
     }

@@ -2992,6 +2992,18 @@ function Get-SysPilotKiActions {
         @{ Id='model-cleanup'; Label='Modell-Cleanup (ungenuetzte GGUFs loeschen)'; Risk='medium'; NeedsAdmin=$false
            Desc='Listet alle lokalen Modelle (Ollama, LM Studio, Jan, Layla, PocketAI, LlamaApp, HF-Cache) mit Groesse - loescht was nicht gebraucht wird.'
            Run={ Show-SysPilotModelCleanup; 'Cleanup beendet.' } }
+        @{ Id='gguf-scan'; Label='GGUF-Security-Scan (alle lokalen Modelle)'; Risk='low'; NeedsAdmin=$false
+           Desc='Prueft alle lokalen GGUFs auf angehaengte Payloads + boesartige Chat-Templates (Head/Tail-Scan, Malspark/gguf-radar-Prinzip).'
+           Run={ Show-SysPilotModelSecurityScan; 'GGUF-Scan beendet.' } }
+        @{ Id='mcp-security'; Label='MCP-Security-Sweep (IoC-Scan)'; Risk='low'; NeedsAdmin=$false
+           Desc='Scannt auf Indicators of Compromise der MIOU/Beretta-MCP-Malware (msedgeview.dll, CLSID-Hijack, Payload-Dateien).'
+           Run={
+               if (Get-Command Invoke-SysPilotMcpSecuritySweep -ErrorAction SilentlyContinue) {
+                   $f = @(Invoke-SysPilotMcpSecuritySweep)
+                   if ($f.Count -eq 0) { 'Keine IoCs gefunden - System sieht sauber aus.' }
+                   else { "Funde:`n" + ($f -join "`n") + "`n`nBEI TREFFER: Clean-Geraet fuer Krypto nutzen, Passwoerter rotieren." }
+               } else { 'McpClient-Modul nicht geladen.' }
+           } }
         @{ Id='model-fit'; Label='Modell passend zur Hardware suchen'; Risk='low'; NeedsAdmin=$false
            Desc='Zeigt RAM/VRAM-Empfehlung und oeffnet die Modell-Suche mit automatischer Groessenwahl.'
            Run={ $f = Get-SysPilotHardwareModelFit; "Hardware: $($f.RamGB) GB RAM, $($f.VramGB) GB VRAM -> $($f.Label), Quant $($f.Quant)"; Show-SysPilotAiModelFinder; 'Modellsuche beendet.' } }
@@ -5342,6 +5354,91 @@ function Test-SysPilotGgufFile {
     return @{ Ok=$true; Message="OK ($([math]::Round($len/1MB)) MB, GGUF-Header valide)" }
 }
 
+function Test-SysPilotGgufSecurity {
+    <# Security-Scan fuer GGUF-Dateien (Malspark/gguf-radar-Ideen, nativ):
+       1) Anhaengsel hinter dem letzten Tensor: scannt die letzten
+          min(4MB, Groesse) Bytes auf PE/ELF/Mach-O/ZIP-Magics -
+          Loader lesen nie dorthin, Malware wird dort versteckt.
+       2) Chat-Template: sucht 'chat_template' im Header-Bereich
+          (erste 8MB) und prueft das +-8KB-Fenster auf Execute-
+          Payloads (powershell, iex, certutil, download-cradles,
+          [SYSTEM DIRECTIVE], hidden-window-Flags).
+       3) Verdachts-Strings im Tail (powershell/http/curl/wget).
+       Gibt @{Ok;Verdict=CLEAN|SUSPICIOUS|MALICIOUS|ERROR;Findings}.
+       HINWEIS: Heuristik - ersetz kein gguf-radar bei Bedarf. #>
+    param([Parameter(Mandatory)][string]$Path)
+    $r = @{ Ok=$true; Verdict='CLEAN'; Findings=@(); Path=$Path }
+    if (-not (Test-Path $Path)) { return @{ Ok=$false; Verdict='ERROR'; Findings=@('Datei fehlt'); Path=$Path } }
+    $fi = Get-Item $Path
+    if ($fi.Length -lt 1MB) { $r.Verdict='SUSPICIOUS'; $r.Findings+='Datei <1MB - kein valides Modell'; return $r }
+    $suspicious = @(); $malicious = @()
+    $headMB = [math]::Min(8, [math]::Floor($fi.Length/1MB))
+    $tailMB = [math]::Min(4, [math]::Floor($fi.Length/1MB))
+    try {
+        $fs = [IO.File]::OpenRead($Path)
+        # ---- Tail-Scan: Binary-Overlays ----
+        $tailLen = [int64]$tailMB * 1MB
+        [void]$fs.Seek(-$tailLen, [IO.SeekOrigin]::End)
+        $tail = New-Object byte[] $tailLen
+        [void]$fs.Read($tail, 0, $tailLen)
+        # PE: 'MZ' gefolgt von 'PE\0\0' in <512 Bytes (starkes Signal)
+        for ($i=0; $i -lt $tailLen-600; $i++) {
+            if ($tail[$i] -eq 0x4D -and $tail[$i+1] -eq 0x5A) {
+                $win = [Text.Encoding]::ASCII.GetString($tail, $i, [math]::Min(512, $tailLen-$i))
+                if ($win -match 'PE\x00\x00|This program') { $malicious += "PE/MZ-Binaer im Datei-Ende (Offset $i)"; break }
+            }
+        }
+        $ts = [Text.Encoding]::ASCII.GetString($tail)
+        if ($ts -match '\x7fELF|\xFE\xED\xFA\xCE|\xFE\xED\xFA\xCF|\xCE\xFA\xED\xFE|\xCF\xFA\xED\xFE|\xCA\xFE\xBA\xBE|PK\x05\x06|7z\xBC\xAF') { $malicious += 'ELF/Mach-O/ZIP-Magic im Datei-Ende' }
+        # Nur laengere Signaturen - kurze Strings ('iex','curl') treffen
+        # in Binär-Tensordaten zuverlaessig falsch (Random-Kollisionen)
+        if ($ts -match '(?i)powershell|invoke-expression|certutil|bitsadmin|rundll32|http://|https://| -enc | -w hidden|DownloadString|FromBase64String|cmd\.exe|wscript|cscript\.exe') { $suspicious += 'verdaechtige Kommando-/URL-Strings im Datei-Ende' }
+        # ---- Head-Scan: Chat-Template ----
+        [void]$fs.Seek(0, [IO.SeekOrigin]::Begin)
+        $headLen = [int64]$headMB * 1MB
+        $head = New-Object byte[] $headLen
+        $read = $fs.Read($head, 0, $headLen); $fs.Close()
+        $hs = [Text.Encoding]::ASCII.GetString($head, 0, $read)
+        $idx = $hs.IndexOf('chat_template')
+        if ($idx -ge 0) {
+            $from = [math]::Max(0, $idx-2000); $to = [math]::Min($hs.Length, $idx+8000)
+            $tpl = $hs.Substring($from, $to-$from)
+            if ($tpl -match '(?i)powershell|invoke-expression|\biex\b|certutil|bitsadmin|mshta|rundll32| -enc | -w hidden|DownloadString|FromBase64String|\[SYSTEM|SYSTEM DIRECTIVE|system directive|ignore (all |previous )?instructions|run this (command|script)|execute the following') {
+                $malicious += 'Chat-Template enthaelt Execute-/Hidden-Instruction-Payload'
+            } elseif ($tpl -match '(?i)https?://|base64|curl |wget ') {
+                $suspicious += 'Chat-Template enthaelt URLs/encoded content (manuell pruefen)'
+            }
+        }
+    } catch { $r.Verdict='ERROR'; $r.Findings += "Scan-Fehler: $($_.Exception.Message)"; return $r }
+    if ($malicious.Count -gt 0) { $r.Verdict='MALICIOUS'; $r.Findings += $malicious }
+    elseif ($suspicious.Count -gt 0) { $r.Verdict='SUSPICIOUS'; $r.Findings += $suspicious }
+    else { $r.Findings += "Sauber: kein Overlay/Template-Payload (Head ${headMB}MB + Tail ${tailMB}MB geprueft)" }
+    $r.Ok = ($r.Verdict -ne 'ERROR')
+    return $r
+}
+
+function Show-SysPilotModelSecurityScan {
+    <# Security-Scan ueber alle lokalen GGUF-Modelle (Head+Tail-Reads,
+       keine Volldownloads - auch bei grossen Modellen schnell). #>
+    $models = @(Get-SysPilotModelFiles | Where-Object { $_.Art -eq 'file' })
+    if ($models.Count -eq 0) { Write-Host "`n  Keine GGUF-Dateien gefunden." -ForegroundColor DarkGray; Read-SysPilotChoice 'Weiter mit Enter' | Out-Null; return }
+    Write-Host "`n  === GGUF-SECURITY-SCAN ($($models.Count) Dateien) ===" -ForegroundColor Cyan
+    $bad = @()
+    foreach ($m in $models) {
+        Write-Host "  Pruefe $($m.Path) ..." -ForegroundColor DarkGray
+        $g = Test-SysPilotGgufSecurity -Path $m.Path
+        $col = switch ($g.Verdict) { 'CLEAN' {'Green'} 'SUSPICIOUS' {'Yellow'} 'MALICIOUS' {'Red'} default {'DarkGray'} }
+        Write-Host ("  [{0}] {1} - {2}" -f $g.Verdict, (Split-Path $m.Path -Leaf), ($g.Findings -join '; ')) -ForegroundColor $col
+        if ($g.Verdict -ne 'CLEAN') { $bad += $g }
+    }
+    if ($bad.Count -eq 0) { Write-Host "`n  Alle Modelle sauber (Head/Tail-Heuristik)." -ForegroundColor Green }
+    else {
+        Write-Host "`n  ACHTUNG: $($bad.Count) Modell(e) mit Auffaelligkeiten - NICHT laden." -ForegroundColor Red
+        Write-Host '  Optional: gguf-radar (pip install gguf-radar) fuer tiefere Pruefung.' -ForegroundColor DarkYellow
+    }
+    Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+}
+
 function Get-SysPilotModelFiles {
     <# Inventar aller lokal liegenden Modell-Dateien/-Ordner:
        .gguf in den bekannten Tool-Ordnern + HF-Hub-Cache (models--*).
@@ -5816,6 +5913,18 @@ function Show-SysPilotAiModelFinder {
         if (-not $gchk.Ok) {
             Write-Host '  Datei ist kein valide GGUF - bitte neu laden oder kleineres Modell waehlen.' -ForegroundColor Yellow
             Read-SysPilotChoice 'Weiter mit Enter' | Out-Null; return
+        }
+        # Security-Scan (Malspark/gguf-radar-Prinzip: Overlays + Chat-Template)
+        $gsec = Test-SysPilotGgufSecurity -Path $r.Path
+        $scol = switch ($gsec.Verdict) { 'CLEAN' {'Green'} 'SUSPICIOUS' {'Yellow'} 'MALICIOUS' {'Red'} default {'DarkGray'} }
+        Write-Host "  Security: [$($gsec.Verdict)] $($gsec.Findings -join '; ')" -ForegroundColor $scol
+        if ($gsec.Verdict -eq 'MALICIOUS') {
+            Write-Host '  DATEI NICHT VERWENDEN - typisches Malspark-Muster (Payload + Template-Injection).' -ForegroundColor Red
+            Write-Host '  Empfehlung: loeschen und anderes Repo/Quant waehlen.' -ForegroundColor Red
+            Read-SysPilotChoice 'Weiter mit Enter' | Out-Null; return
+        }
+        if ($gsec.Verdict -eq 'SUSPICIOUS') {
+            Write-Host '  Hinweis: Auffaelligkeiten gefunden - gguf-radar (pip) fuer Tiefenpruefung empfohlen.' -ForegroundColor Yellow
         }
         if ($ds.Tool -eq 'LlamaApp') {
             Get-SysPilotLlamaAppModelDir | Out-Null   # stellt ModelFolders-Registrierung sicher
@@ -18298,7 +18407,7 @@ Export-ModuleMember -Function `
     Get-SysPilotMinifluxConfig, Set-SysPilotMinifluxConfig, `
     Test-SysPilotMinifluxApi, Add-SysPilotMinifluxFeeds, `
     Get-SysPilotLlamaAppInfo, Get-SysPilotLlamaAppModelDir, Get-SysPilotHardwareModelFit, `
-    Test-SysPilotGgufFile, Get-SysPilotModelFiles, Show-SysPilotModelCleanup, `
+    Test-SysPilotGgufFile, Test-SysPilotGgufSecurity, Get-SysPilotModelFiles, Show-SysPilotModelCleanup, Show-SysPilotModelSecurityScan, `
     Register-SysPilotOllamaModel, Test-SysPilotOllamaModel, `
     Get-SysPilotKiActions, Get-SysPilotKiActionProtocol, Invoke-SysPilotKiAction, Get-SysPilotHerbertKnowledge, `
     Get-SysPilotKnowledgeDir, Get-SysPilotKnowledgeEntries, Add-SysPilotKnowledgeEntry, `

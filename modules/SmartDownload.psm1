@@ -869,7 +869,16 @@ function Install-SysPilotSmartPackage {
         & $say "SmartDownload: $($c.Title) ($($c.Url)) ..."
         $ok = Invoke-SysPilotFileDownload -Url $c.Url -OutFile $out -Label $Name -TimeoutSec $TimeoutSec -Title $Name
         if ($ok -and (Test-Path $out) -and ((Get-Item $out).Length -gt 0)) {
-            return @{ Ok=$true; Via='smartdl'; Path=$out; Url=$c.Url; Detail="Download: $out"; Decision=$dec; AiText=[string]$res.AiText }
+            # VirusTotal-Schnellcheck (Hash-Lookup, nur wenn Key konfiguriert)
+            $vtWarn = ''
+            if (Get-Command Invoke-SysPilotVirusTotalQuickCheck -ErrorAction SilentlyContinue) {
+                $vt = Invoke-SysPilotVirusTotalQuickCheck -Path $out
+                if ($vt -and $vt.Verdict -ne 'CLEAN') {
+                    $vtWarn = " | VIRUSTOTAL: $($vt.Verdict) - DATEI NICHT AUSFUEHREN!"
+                    Write-Host "  [!] VirusTotal: $($vt.Verdict) fuer $out" -ForegroundColor Red
+                }
+            }
+            return @{ Ok=$true; Via='smartdl'; Path=$out; Url=$c.Url; Detail="Download: $out$vtWarn"; Decision=$dec; AiText=[string]$res.AiText }
         }
         $tried += $c.Url
     }

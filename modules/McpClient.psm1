@@ -716,14 +716,31 @@ function Test-SysPilotMcpPackageSafety {
         $j = & $npm view $q time.created version --json 2>$null | ConvertFrom-Json
         if (-not $j) { $r.Warnings += "Paket '$q' nicht auf npm gefunden"; return $r }
         $r.Exists = $true
-        $r.Version = [string]$j.version
+        # npm view --json liefert Array [{...}] oder Objekt - normalisieren
+        $o = if ($j -is [array]) { $j[0] } else { $j }
+        # npm view liefert {'time.created':..,'version':..} oder {'time':{'created':..}}
+        $r.Version = [string]$o.version
+        $createdRaw = $null
+        if ($o.PSObject.Properties['time.created']) { $createdRaw = [string]$o.'time.created' }
+        elseif ($o.time -and $o.time.PSObject.Properties['created']) { $createdRaw = [string]$o.time.created }
         $created = [datetime]::MinValue
-        if ($j.time.created) { try { $created = [datetime]::Parse([string]$j.time.created) } catch {} }
+        if ($createdRaw) { try { $created = [datetime]::Parse($createdRaw) } catch {} }
         if ($created -gt [datetime]::MinValue) {
             $r.AgeDays = [int]((Get-Date) - $created).TotalDays
             if ($r.AgeDays -lt 60) { $r.Warnings += "Paket ist nur $($r.AgeDays) Tage alt - Supply-Chain-Risiko (neue Pakete sind haeufig Ziel von Hijacking)" }
         }
         if ($r.Version -match '^0\.0\.') { $r.Warnings += "Version $($r.Version) ist eine 0.0.x-Alpha - mit Vorsicht" }
+        # Install-Skripte sind ein klassischer Malware-Vektor (MIOU lief
+        # aber schon beim Server-Start - Scripts sind zusaetzliches Risiko)
+        try {
+            $sc = & $npm view $q scripts --json 2>$null | ConvertFrom-Json
+            if ($sc -is [array]) { $sc = $sc[0] }
+            if ($sc) {
+                $props = @($sc.PSObject.Properties.Name)
+                $bad = @($props | Where-Object { $_ -match '^(pre|post)?install$' })
+                if ($bad.Count -gt 0) { $r.Warnings += "Hat Install-Skripte ($($bad -join ', ')) - werden bei npm install ausgefuehrt" }
+            }
+        } catch {}
     } catch {
         $r.Warnings += "npm view fehlgeschlagen: $($_.Exception.Message)"
     }
@@ -901,6 +918,18 @@ function Show-SysPilotMcpServerDetail {
     Write-Host "  Transport: $($s.Type) | Quelle: $($s.Source)" -ForegroundColor DarkGray
     if ($s.Type -eq 'stdio') { Write-Host "  Start: $($s.Command) $($s.Args -join ' ')" } else { Write-Host "  URL: $($s.Url)" }
     Write-Host "  Status: $(if($s.Enabled){'aktiviert'}else{'deaktiviert'}) | Standard: $($s.IsDefault)" -ForegroundColor DarkGray
+    # Supply-Chain-Safety fuer npm/uvx-Server (Nutzungsschutz)
+    if ($s.Type -eq 'stdio' -and $s.Command -match '^(npx|uvx|npm|pnpx|uv)$') {
+        $pkgArg = @($s.Args | Where-Object { $_ -notmatch '^-' -and $_ -notmatch '^@' }) | Select-Object -First 1
+        if ($pkgArg) {
+            $safe = Test-SysPilotMcpPackageSafety -Package $pkgArg
+            if ($safe.Warnings.Count -gt 0) {
+                Write-Host "  [!] SAFETY: $($safe.Warnings -join '; ')" -ForegroundColor Yellow
+            } elseif ($safe.Exists) {
+                Write-Host "  [ok] Paket-Check: $($safe.Version), $($safe.AgeDays) Tage alt, keine Install-Skripte" -ForegroundColor DarkGreen
+            }
+        }
+    }
     Write-Host "`n  Teste tools/list ..." -ForegroundColor DarkGray
     $r = Invoke-SysPilotMcpRpc -Server $s -Method 'tools/list' -Params @{} -TimeoutSec 40
     if ($r.Ok -and $r.Result.tools) {

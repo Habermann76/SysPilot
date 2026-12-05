@@ -4180,6 +4180,7 @@ $oq.Enqueue([pscustomobject]@{Type='prog';Idx=1;Total=1;Name='';Kind='Install'})
             @{ Label='Ninite-Installer (portable Apps, still)'; Color='Green'; Tag='ninite' }
             @{ Label='Manuelle Katalog-Suche (site:-Operatoren, Portale)'; Color='Yellow'; Tag='ksearch' }
             @{ Label='Quellen-Status (was ist verfuegbar?)'; Color='White'; Tag='status' }
+            @{ Label='Virenschutz (VirusTotal-API-Key, Datei-/URL-Scan)'; Color='Green'; Tag='virustotal' }
             @{ Label='Konsolen-Menue (Expertenmodus)'; Color='DarkGray'; Tag='console' }
         )
         $m = Show-SysPilotArrowMenu -Items $mItems -Title 'Weitere Funktionen' -Footer 'Enter = oeffnen, Esc = schliessen'
@@ -4213,7 +4214,7 @@ $oq.Enqueue([pscustomobject]@{Type='prog';Idx=1;Total=1;Name='';Kind='Install'})
                     Start-Process powershell.exe -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path $root 'SysPilot.ps1'),'-Tool','updatesc'
                 }
             }
-            { $_ -in @('pkgs','ninite','ksearch','status') } {
+            { $_ -in @('pkgs','ninite','ksearch','status','virustotal') } {
                 # Konsolen-Funktionen in eigenem Fenster (kein -Tool-Key,
                 # also direkter Modul-Aufruf in neuer PowerShell-Konsole)
                 $fn = switch ($m) {
@@ -4221,8 +4222,9 @@ $oq.Enqueue([pscustomobject]@{Type='prog';Idx=1;Total=1;Name='';Kind='Install'})
                     'ninite'  { 'Show-SysPilotNinitePicker' }
                     'ksearch' { 'Show-SysPilotWebCatalogSearch' }
                     'status'  { 'Show-SysPilotUpdateSourcesStatus' }
+                    'virustotal' { 'Show-SysPilotVirusTotalMenu' }
                 }
-                $mods = @('Common.psm1','SoftwareUpdateCenter.psm1','PackageManagers.psm1','PortableTools.psm1','SmartDownload.psm1') |
+                $mods = @('Common.psm1','SoftwareUpdateCenter.psm1','PackageManagers.psm1','PortableTools.psm1','SmartDownload.psm1','VirusTotal.psm1') |
                     ForEach-Object { "Import-Module '$ucModDir\$_' -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue" }
                 $cmd = ($mods -join '; ') + "; if (Get-Command $fn -ErrorAction SilentlyContinue) { $fn } else { Write-Host 'Funktion $fn nicht verfuegbar' -ForegroundColor Red; Read-Host 'Enter' }"
                 Start-Process powershell.exe -ArgumentList '-NoExit','-NoProfile','-ExecutionPolicy','Bypass','-Command',$cmd
