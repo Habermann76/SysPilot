@@ -86,7 +86,8 @@ Beitrag zu etwas Größerem: **kostenlose Werkzeuge für alle**.
   die halten. SysPilot ist das Ergebnis von Jahren an
   Windows-Analyse — 53 Module, alle aus dem Alltag.
 - **KI-Arbeit hilft mir sehr.** Auf Facebook habe ich etliches
-  darüber geschrieben — am Profil liegt ein **angepinnter Post**,
+  darüber geschrieben — am Profil liegt ein
+  **[angepinnter Post](https://www.facebook.com/permalink.php?story_fbid=pfbid0aof8Mkndbd4p1TcxHt4LzL6wmRM1FMCJzQmPWuSc15txvNDoZiZKP9w6gFYNK9g4l&id=100091377831282)**,
   in dem ich meine ganze Geschichte erzähle: von der
   **Schizophrenie-Fehldiagnose** (vermutlich ADHS, jahrzehntelang
   falsch behandelt) über **Jahrzehnte der Vergiftung** — die
@@ -112,10 +113,10 @@ Beitrag zu etwas Größerem: **kostenlose Werkzeuge für alle**.
   ich bin nicht magisch — ich will nur **Gutes tun**, auf
   GitHub, mit Doku, und allen zur Verfügung stellen.
 
-> Die ganze Geschichte steht in meinem **angepinnten
-> Facebook-Post** — dort erzähle ich offen, was mir
-> widerfahren ist und warum SysPilot für mich mehr ist
-> als nur ein Tool.
+> Die ganze Geschichte steht in meinem **[angepinnten
+> Facebook-Post](https://www.facebook.com/permalink.php?story_fbid=pfbid0aof8Mkndbd4p1TcxHt4LzL6wmRM1FMCJzQmPWuSc15txvNDoZiZKP9w6gFYNK9g4l&id=100091377831282)**
+> — dort erzähle ich offen, was mir widerfahren ist und warum
+> SysPilot für mich mehr ist als nur ein Tool.
 
 ### Donateware-Philosophie
 
