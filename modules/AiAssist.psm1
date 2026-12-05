@@ -12331,13 +12331,14 @@ function Show-SysPilotNewsletterMenu {
       - "8082:3000"
     environment:
       # Gmail: App-Passwort noetig (myaccount.google.com/apppasswords)
-      IMAP_HOST: imap.gmail.com
-      IMAP_PORT: "993"
-      IMAP_USER: DEINE-EMAIL@gmail.com
-      IMAP_PASSWORD: DEIN-APP-PASSWORT
-      IMAP_SSL: "true"
-      # Absender die als Newsletter gelten (Komma-getrennt, z.B. *@substack.com)
-      NEWSLETTER_SENDERS: "*@substack.com,*@mailchi.mp,*@buttondown.email"
+      LETTERFEED_IMAP_SERVER: imap.gmail.com
+      LETTERFEED_IMAP_USERNAME: DEINE-EMAIL@gmail.com
+      LETTERFEED_IMAP_PASSWORD: DEIN-APP-PASSWORT
+      # Absender werden in der Web-UI (Port 8082) konfiguriert
+      # Mail bleibt im Postfach - nur gelesen-Markierung + optional Ordner:
+      LETTERFEED_MARK_AS_READ: "false"   # "false" = bleibt UNGELESEN im Postfach
+      # LETTERFEED_MOVE_TO_FOLDER: "Newsletter"  # optional: verarbeitete Mails in Ordner schieben
+      # LETTERFEED_SEARCH_FOLDER: "INBOX"        # Standard: Posteingang
 '@
             Set-Clipboard -Value $block
             Write-Host "`n  LetterFeed-Compose-Block in die Zwischenablage kopiert." -ForegroundColor Green
