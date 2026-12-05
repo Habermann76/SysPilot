@@ -1,5 +1,15 @@
 # SysPilot — Roadmap
 
+## Version 0.9.5.12
+
+- ✅ **Metasploit-Manager**: `Show-SysPilotMetasploitMenu` +
+  `Get-SysPilotMetasploitStatus` — Install (Win-Installer/
+  Kali-WSL/Docker), msfconsole-Start, msfvenom-Generator,
+  handler.rc-Generator, 8 Guides, Lab-Ziele, Ethik-Hinweis
+- ✅ KiActions-Eintrag `metasploit` + SecLab-Menuepunkt
+- ✅ 4 Herbert-Wissenseintraege (team-synct)
+- ✅ `version.txt` = 0.9.5.12
+
 ## Version 0.9.5.11
 
 - ✅ **Prompt-Bibliothek**: `PROMPT-BIBLIOTHEK.md` (30

@@ -1,3 +1,38 @@
+# SysPilot 0.9.5.12 beta
+
+## Metasploit-Manager
+
+Vollstaendiger Metasploit-Setup- und Bediene-Assistent —
+Security-Lab-Menue + eigener KiActions-Eintrag:
+
+- **Status-Check**: native Win-Installation, Kali-WSL
+  (msfconsole-Pfad), Docker-Image — automatisch erkannt
+- **3 Install-Wege**: offizieller Rapid7-Win-Installer,
+  Kali-WSL (`apt install metasploit-framework` + `msfdb init`
+  im eigenen Fenster), Docker-Image
+- **msfconsole-Start** — bevorzugt die installierte Variante
+- **msfvenom-Payload-Generator**: Windows EXE (x86/x64),
+  PowerShell, Linux ELF, PHP, Android APK; staged/stageless,
+  LHOST/LPORT, Befehl in Zwischenablage + Lauf in Kali-WSL
+- **Handler-Generator**: handler.rc (exploit/multi/handler
+  + PAYLOAD/LHOST/LPORT) zum `msfconsole -r`
+- **8 verifizierte Guides/Downloads**: Rapid7-Doku,
+  Kali-Doku, Metasploit Cheat Sheet 2026 (MSF 6.5),
+  3 weitere PDFs, GitHub
+- **Uebungsziele**: Metasploitable2/3, DVWA, Juice Shop,
+  TryHackMe, HackTheBox
+- **Recht/Ethik-Hinweis** permanent sichtbar
+  (StGB §202a/b, §303a/b, CFAA — nur eigene Systeme/Labs)
+
+### Herbert-Wissen (team-synct)
+
+4 Eintraege: Installation unter Win11, msfconsole-
+Basis-Workflow (8-Schritte), msfvenom/Payloads/Meterpreter,
+Recht/Ethik/Lab-Umgebungen — aus Video-Analyse,
+Rapid7-/Kali-Doku und Cheat-Sheet-PDF.
+
+---
+
 # SysPilot 0.9.5.11 beta
 
 ## Prompt-Bibliothek (Anhang A „Die Claude AI Bibel")

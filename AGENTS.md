@@ -97,7 +97,12 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
 - Nicht verwenden: Simultanes $args +=-Füllen
 
 ## Aktuelle Version
-- **0.9.5.11** ist der aktuelle Stand (neu: **Prompt-
+- **0.9.5.12** ist der aktuelle Stand (neu: **Metasploit-
+  Manager** — `Show-SysPilotMetasploitMenu` mit Install
+  (Win-Installer/Kali-WSL/Docker), msfconsole-Start,
+  msfvenom-Generator, handler.rc-Generator, Guides,
+  Lab-Ziele, Ethik-Hinweis; KiActions + SecLab);
+- **0.9.5.11** ist der bisherige Stand (neu: **Prompt-
   Bibliothek** — `PROMPT-BIBLIOTHEK.md` mit 30 Prompts in
   8 Kategorien aus „Die Claude AI Bibel" Anhang A,
   Menuepunkt `[B]` im Herbert-API-Menue: anzeigen,

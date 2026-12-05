@@ -1,4 +1,4 @@
-# SysPilot 0.9.5.11 beta — Dein intelligenter PC-Autopilot
+# SysPilot 0.9.5.12 beta — Dein intelligenter PC-Autopilot
 
 Kostenlose, offene Alternative zu Camomile Pro — aber cleverer und mit mehr Funktionen.
 Reines PowerShell, bewusst keine Electron-App: klein und schlank, ohne Telemetrie,
@@ -135,6 +135,22 @@ diese Seite hier der richtige Einstieg; die Notes sind für alle,
 die den Fortschritt von Version zu Version verfolgen wollen.
 
 ---
+
+## Version 0.9.5.12 beta
+
+### Was ist neu? (Metasploit-Manager)
+
+- **Metasploit unter Windows 11 einrichten & bedienen**:
+  Status-Check (Win-Installer, Kali-WSL, Docker), drei
+  Install-Wege, msfconsole-Start, msfvenom-Payload-Generator
+  (Win/Linux/PHP/Android, staged/stageless), Handler-.rc-
+  Generator, 8 verifizierte Anleitungen & Cheat-Sheet-PDFs,
+  Uebungsziele (Metasploitable, DVWA, TryHackMe)
+- Zu finden unter **Security-Lab → Metasploit-Manager**
+  und in den KI-Aktionen — nur fuer autorisierte Tests
+  auf eigene Systeme/Labs
+- Herbert-Wissen: 4 Metasploit-Eintraege (Install,
+  Workflow, Payloads, Recht/Ethik) team-synct
 
 ## Version 0.9.5.11 beta
 
