@@ -931,7 +931,7 @@ function Show-SysPilotCheckupWindow {
             $howtoText = New-Object System.Windows.Controls.TextBlock
             $howtoText.Text = "HowTo: $($r.HowTo)"
             $howtoText.TextWrapping = 'Wrap'; $howtoText.Margin = '24,0,0,6'; $howtoText.FontSize = 10; $howtoText.Foreground = '#FF4FC3F7'; $howtoText.Cursor = [System.Windows.Input.Cursors]::Hand
-            $howtoText.Add_MouseLeftButtonDown({ Start-Process $r.HowTo })
+            $howtoText.Add_MouseLeftButtonDown({ Open-SysPilotTarget $r.HowTo})
             $itemPanel.Children.Add($howtoText)|Out-Null
         }
 

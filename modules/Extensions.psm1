@@ -886,7 +886,7 @@ function Show-SysPilotExtensionManager {
     })
     $btnOpen.Add_Click({
         $vm = $extList.SelectedItem; if (-not $vm) { return }
-        try { Start-Process $vm.Ext.Settings } catch { [System.Windows.MessageBox]::Show("Konnte nicht geoefnet werden: $($_.Exception.Message)",'SysPilot','OK','Warning') | Out-Null }
+        try { Open-SysPilotTarget $vm.Ext.Settings} catch { [System.Windows.MessageBox]::Show("Konnte nicht geoefnet werden: $($_.Exception.Message)",'SysPilot','OK','Warning') | Out-Null }
         & $say "Einstellungen geoeffnet: $($vm.Ext.Browser)"
     })
     $btnInfo.Add_Click({
@@ -901,14 +901,14 @@ function Show-SysPilotExtensionManager {
             $isStoreId = "$($e.Id)" -match '^[a-p]{32}$'
             # Store-Detail nur bei echten Store-IDs; sonst Name-Suche
             if ($isStoreId -or "$($e.Browser)" -in @('Firefox','Tor')) {
-                try { Start-Process (Get-SysPilotExtensionStoreUrl $e); $opened += 'Store' } catch {}
+                try { Open-SysPilotTarget (Get-SysPilotExtensionStoreUrl $e); $opened += 'Store' } catch {}
                 Start-Sleep -Milliseconds 300
             } else {
                 $q = [uri]::EscapeDataString("$($e.Name) browser extension")
-                try { Start-Process "https://www.google.com/search?q=$q"; $opened += 'Suche' } catch {}
+                try { Open-SysPilotTarget "https://www.google.com/search?q=$q"; $opened += 'Suche' } catch {}
             }
             if ($isStoreId -and $script:_extCrxAlive) {
-                try { Start-Process "https://crxcavator.io/report/$($e.Id)"; $opened += 'CRXcavator' } catch {}
+                try { Open-SysPilotTarget "https://crxcavator.io/report/$($e.Id)"; $opened += 'CRXcavator' } catch {}
                 Start-Sleep -Milliseconds 300
             }
             & $say "Info geoeffnet: $($e.Name) ($(($opened) -join ' + '))"
@@ -1111,7 +1111,7 @@ $lines
         foreach ($e in $sel) {
             if ($e.Browser -in @('Firefox','Tor')) {
                 & $say "  $($e.Name): Firefox - bitte manuell in about:addons entfernen"
-                try { Start-Process $e.Settings } catch {}
+                try { Open-SysPilotTarget $e.Settings} catch {}
                 continue
             }
             & $say "  Entferne $($e.Name) ($($e.Browser)/$($e.Profil)) ..."
@@ -1231,7 +1231,7 @@ heisst 'extension-manager' und liegt unter AppData\Local.
 Danach: Suche, Enable/Disable, Entfernen, HTML-Export/Import
 (Sync zwischen Browsern) direkt im Browser.
 "@
-    try { Start-Process 'chrome://extensions/' } catch {}
+    try { Open-SysPilotTarget 'chrome://extensions/'} catch {}
     return @{ Ok=$true; Message=$msg; Dir=$dir }
 }
 

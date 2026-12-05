@@ -154,8 +154,7 @@ function Start-SysPilotGuiTool {
 function Search-SysPilotGuiTopic {
     param([Parameter(Mandatory)][string]$Query)
     $encoded = [Uri]::EscapeDataString("SysPilot $Query")
-    Start-Process "https://www.bing.com/search?q=$encoded"
-}
+    Open-SysPilotTarget "https://www.bing.com/search?q=$encoded"}
 
 $script:_logSessionHeaderWritten = $false
 
@@ -194,6 +193,28 @@ function Write-SysPilotDebug {
        Menue-Entscheidungen). Landet im selben Log mit Level DEBUG. #>
     param([Parameter(Mandatory)][string]$Message)
     Write-SysPilotLog -Message $Message -Level 'DEBUG'
+}
+
+function Open-SysPilotTarget {
+    <# Oeffnet URLs, Dateien, Ordner und App-URIs (shell:AppsFolder, steam:,
+       mailto: u.ae.). Unter Admin-Rechten schlaegt ShellExecute auf
+       UWP-assoziierte Typen (z.B. .jpg -> Fotos) mit "keine App gefunden"
+       fehl - dann ueber explorer.exe delegieren (unelevated Shell). #>
+    param([Parameter(Mandatory, Position = 0)][AllowEmptyString()][string]$Target)
+    if ([string]::IsNullOrWhiteSpace($Target)) { return }
+    $viaExplorer = $false
+    if (Test-SysPilotAdmin) {
+        if ($Target -match '^[a-zA-Z][a-zA-Z0-9+.-]{1,}:') { $viaExplorer = $true }  # URI-Scheme (https, shell, mailto, steam ...)
+        elseif ($Target -match '\.(exe|bat|cmd|com|msi|msp|mst|ps1|vbs|vbe|js|jse|wsf|wsh|scr|pif|cpl|msc|reg|dll|sys|drv|ocx|tlb)$') { $viaExplorer = $false }
+        elseif ($Target -match '[\\/]' -or $Target -match '\.[A-Za-z0-9]{1,10}$') { $viaExplorer = $true }  # Pfad/Ordner/Datei
+    }
+    if ($viaExplorer) {
+        try { Microsoft.PowerShell.Management\Start-Process explorer.exe -ArgumentList "`"$Target`""; return } catch { }
+    }
+    try { Microsoft.PowerShell.Management\Start-Process $Target; return } catch { }
+    if (-not $viaExplorer) {
+        try { Microsoft.PowerShell.Management\Start-Process explorer.exe -ArgumentList "`"$Target`"" } catch { }
+    }
 }
 
 function Get-SysPilotLogFiles {
@@ -1287,10 +1308,10 @@ function Set-SysPilotRichText {
                     $link.Cursor = [Windows.Input.Cursors]::Hand
                     $link.ToolTip = 'Klicken = im Browser oeffnen'
                     $clickHandler = [System.Windows.RoutedEventHandler]{ param($s,$e)
-                        try { $u = $null; if ($s -is [System.Windows.Documents.Hyperlink]) { $u = $s.NavigateUri } ; if ($u) { Start-Process ([string]$u.AbsoluteUri) } } catch {} }
+                        try { $u = $null; if ($s -is [System.Windows.Documents.Hyperlink]) { $u = $s.NavigateUri } ; if ($u) { Open-SysPilotTarget ([string]$u.AbsoluteUri) } } catch {} }
                     $link.AddHandler([System.Windows.Documents.Hyperlink]::ClickEvent, $clickHandler)
                     $navHandler = [System.Windows.Navigation.RequestNavigateEventHandler]{ param($s,$e)
-                        try { if ($e.Uri) { Start-Process ([string]$e.Uri.AbsoluteUri) } } catch {}; $e.Handled = $true }
+                        try { if ($e.Uri) { Open-SysPilotTarget ([string]$e.Uri.AbsoluteUri) } } catch {}; $e.Handled = $true }
                     $link.AddHandler([System.Windows.Documents.Hyperlink]::RequestNavigateEvent, $navHandler)
                     $para.Inlines.Add($link)
                 } else {
@@ -4223,10 +4244,10 @@ function Show-SysPilotStepGuide {
         if ($s.Hint) { Write-Host "  $($s.Hint)" -ForegroundColor DarkGray }
         if ($s.Url) { Write-Host "  URL: $($s.Url)" -ForegroundColor DarkCyan }
         $ans = Read-SysPilotChoice '  Enter = weiter / u = URL / v = YouTube / z = zurueck'
-        if ($ans -eq 'u' -and $s.Url) { Start-Process $s.Url }
+        if ($ans -eq 'u' -and $s.Url) { Open-SysPilotTarget $s.Url}
         elseif ($ans -eq 'v') {
             $q = if ($s.Yt) { $s.Yt } else { $Title }
-            Start-Process ('https://www.youtube.com/results?search_query=' + [uri]::EscapeDataString($q))
+            Open-SysPilotTarget ('https://www.youtube.com/results?search_query=' + [uri]::EscapeDataString($q))
         }
         elseif ($ans -eq 'z') { return $false }
         $i++
@@ -4427,7 +4448,7 @@ function Install-SysPilotPwsh {
         & winget install -e --id Microsoft.PowerShell --accept-package-agreements --accept-source-agreements --silent 2>&1 | Select-Object -Last 5 | ForEach-Object { Write-Host "  $_" -ForegroundColor DarkGray }
     } else {
         Write-Host '  winget fehlt - PS7 manuell: https://aka.ms/powershell' -ForegroundColor Yellow
-        if (Confirm-SysPilot 'Download-Seite oeffnen?') { Start-Process 'https://aka.ms/powershell' }
+        if (Confirm-SysPilot 'Download-Seite oeffnen?') { Open-SysPilotTarget 'https://aka.ms/powershell'}
     }
     Start-Sleep -Seconds 2
     $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
@@ -4565,7 +4586,7 @@ Export-ModuleMember -Function ConvertTo-SysPilotArgString, Test-SysPilotAdmin, A
     Write-SysPilotHeader, Read-SysPilotChoice, Read-SysPilotInput, Show-SysPilotWpfInput, Set-SysPilotWindowAutoSize, Set-SysPilotWindowForeground, Register-SysPilotWindowChrome, Find-SysPilotFreeWindowPosition, Get-SysPilotOccupiedWindowRects, Show-SysPilotRunCommand, Set-SysPilotRichText, Confirm-SysPilot, Show-SysPilotArrowMenu, Show-SysPilotMultiSelectMenu,
     Clear-SysPilotPendingKeys,
     Initialize-SysPilotConsoleInput, Restore-SysPilotConsoleInput, Read-SysPilotMenuEvent, Clear-SysPilotConsoleInputBuffer, Read-SysPilotYesNo, Set-SysPilotConsoleCursor,
-    Save-SysPilotUrlToFile, Test-SysPilotLaunchablePath, Invoke-SysPilotMonitoredProcess, Read-SysPilotFileTailLine,
+    Save-SysPilotUrlToFile, Test-SysPilotLaunchablePath, Invoke-SysPilotMonitoredProcess, Read-SysPilotFileTailLine, Open-SysPilotTarget,
     Get-SysPilotModuleLinks,
     Find-SysPilotJsonSection, Get-SysPilotJsonSectionText, Get-SysPilotChromiumExtensionSettings,
     Get-SysPilotJsonChildProperties, ConvertFrom-SysPilotJsonScalar, Get-SysPilotConsoleViewport,

@@ -83,8 +83,7 @@ function Show-SysPilotNetworkAdapters {
             Write-Host "  [!] Unbekannter Adapter - kein bekanntes Programm zugeordnet." -ForegroundColor Yellow
             Write-Host "  Tipp: Suche nach '$($adapter.Treiber)' oder '$($adapter.Hersteller)' im Internet." -ForegroundColor DarkGray
             if (Confirm-SysPilot "Google-Suche oeffnen?") {
-                Start-Process "https://www.google.com/search?q=$($adapter.Treiber)+treiber+was+ist+das"
-            }
+                Open-SysPilotTarget "https://www.google.com/search?q=$($adapter.Treiber)+treiber+was+ist+das"}
         } else {
             Write-Host "  Standard-Windows-Adapter (normal)." -ForegroundColor Green
         }

@@ -125,8 +125,7 @@ function Invoke-SysPilotDriverRollbackGuide {
     Write-Host '  Hinweis: Aktuelle Treiber ueber Windows Update pruefen:' -ForegroundColor Yellow
     Write-Host '  Einstellungen -> Windows Update -> Optionale Updates -> Treiber' -ForegroundColor DarkGray
     if (Confirm-SysPilot 'Geraetemanager jetzt oeffnen?') {
-        Start-Process 'devmgmt.msc'
-    }
+        Open-SysPilotTarget 'devmgmt.msc'}
 }
 
 function Get-SysPilotDriverMissingComponents {
@@ -363,7 +362,7 @@ function Show-SysPilotDriverSourcesMenu {
                     Write-Host "    $($r.Url)" -ForegroundColor DarkGray
                 }
                 if ($results.Count -gt 0 -and (Confirm-SysPilot 'Ersten Treffer im Browser oeffnen?')) {
-                    Start-Process $results[0].Url
+                    Open-SysPilotTarget $results[0].Url
                 }
                 Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
             }
@@ -377,8 +376,8 @@ function Show-SysPilotDriverSourcesMenu {
                     $man = Read-SysPilotInput 'Hersteller manuell eingeben (z.B. Realtek), leer = abbrechen'
                     if (-not $man) { Read-SysPilotChoice 'Weiter' | Out-Null; continue }
                     $url = Find-SysPilotDriversCloudManufacturer -Manufacturer $man
-                    if ($url) { Write-Host "  $url" -ForegroundColor DarkGray; if (Confirm-SysPilot 'Seite im Browser oeffnen?') { Start-Process $url } }
-                    else { Write-Host '  Hersteller auf DriversCloud nicht gefunden - Index wird geoeffnet.' -ForegroundColor Yellow; if (Confirm-SysPilot 'Treiber-Index oeffnen?') { Start-Process 'https://www.driverscloud.com/en/drivers' } }
+                    if ($url) { Write-Host "  $url" -ForegroundColor DarkGray; if (Confirm-SysPilot 'Seite im Browser oeffnen?') { Open-SysPilotTarget $url} }
+                    else { Write-Host '  Hersteller auf DriversCloud nicht gefunden - Index wird geoeffnet.' -ForegroundColor Yellow; if (Confirm-SysPilot 'Treiber-Index oeffnen?') { Open-SysPilotTarget 'https://www.driverscloud.com/en/drivers'} }
                     Read-SysPilotChoice 'Weiter' | Out-Null
                     continue
                 }
@@ -393,10 +392,10 @@ function Show-SysPilotDriverSourcesMenu {
                 $url = Find-SysPilotDriversCloudManufacturer -Manufacturer $manu
                 if ($url) {
                     Write-Host "  DriversCloud: $url" -ForegroundColor Green
-                    if (Confirm-SysPilot 'Hersteller-Treiberseite im Browser oeffnen?') { Start-Process $url }
+                    if (Confirm-SysPilot 'Hersteller-Treiberseite im Browser oeffnen?') { Open-SysPilotTarget $url}
                 } else {
                     Write-Host "  '$manu' nicht in DriversCloud-Index gefunden." -ForegroundColor Yellow
-                    if (Confirm-SysPilot 'DriversCloud-Treiberindex oeffnen?') { Start-Process 'https://www.driverscloud.com/en/drivers' }
+                    if (Confirm-SysPilot 'DriversCloud-Treiberindex oeffnen?') { Open-SysPilotTarget 'https://www.driverscloud.com/en/drivers'}
                 }
                 Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
             }
@@ -426,7 +425,7 @@ function Show-SysPilotDriverSourcesMenu {
                 $sdi = Get-SysPilotSdiExe
                 if ($sdi) {
                     Write-Host "    Gefunden: $sdi" -ForegroundColor Green
-                    if (Confirm-SysPilot 'SDI jetzt starten?') { Start-Process $sdi }
+                    if (Confirm-SysPilot 'SDI jetzt starten?') { Open-SysPilotTarget $sdi}
                 } else {
                     Write-Host '    Keine SDI-Installation gefunden (Registry/Pfade).' -ForegroundColor DarkGray
                 }
@@ -543,7 +542,7 @@ function Install-SysPilotSdiLatest {
         }
         if ($installedRev -eq $release.Rev) {
             Write-Host "  SDI $($release.Version) ist bereits installiert: $existing" -ForegroundColor Green
-            if (Confirm-SysPilot 'SDI jetzt starten?') { Start-Process $existing }
+            if (Confirm-SysPilot 'SDI jetzt starten?') { Open-SysPilotTarget $existing}
             Read-SysPilotChoice 'Weiter' | Out-Null
             return
         }
@@ -604,7 +603,7 @@ function Install-SysPilotSdiLatest {
 
         Write-Host "  [OK] SDI $($release.Version) installiert: $($exe.FullName)" -ForegroundColor Green
         Write-SysPilotLog "SDI $($release.Version) installiert nach $target"
-        if (Confirm-SysPilot 'SDI jetzt starten?') { Start-Process $exe.FullName }
+        if (Confirm-SysPilot 'SDI jetzt starten?') { Open-SysPilotTarget $exe.FullName}
     } catch {
         Write-Host "  [!] Fehler: $($_.Exception.Message)" -ForegroundColor Red
         Write-SysPilotLog "SDI-Installation fehlgeschlagen: $($_.Exception.Message)"

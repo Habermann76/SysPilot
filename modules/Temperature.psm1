@@ -125,8 +125,7 @@ function Install-SysPilotLHM {
     $running = Get-Process LibreHardwareMonitor -ErrorAction SilentlyContinue
     if (-not $running) {
         if (Test-SysPilotAdmin) {
-            Start-Process $exe
-        } else {
+            Open-SysPilotTarget $exe} else {
             Start-Process $exe -Verb RunAs
         }
         Start-Sleep -Seconds 4

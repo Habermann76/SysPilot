@@ -758,11 +758,11 @@ function Show-SysPilotDriverFinder {
     })
     $fc.BtnOpen.Add_Click({
         $i=$fc.ResultList.SelectedIndex; if($i -lt 0 -or $i -ge $results.Count){return}
-        $u=[string]$results[$i].Url; if($u){Start-Process $u}else{& $setStatus 'Kein Direktlink - siehe Log.' '#FFFFB74D'}
+        $u=[string]$results[$i].Url; if($u){Open-SysPilotTarget $u}else{& $setStatus 'Kein Direktlink - siehe Log.' '#FFFFB74D'}
     })
     $fc.ResultList.Add_MouseDoubleClick({
         $i=$fc.ResultList.SelectedIndex; if($i -lt 0 -or $i -ge $results.Count){return}
-        $u=[string]$results[$i].Url; if($u){Start-Process $u}
+        $u=[string]$results[$i].Url; if($u){Open-SysPilotTarget $u}
     })
     $fc.ResultList.Add_SelectionChanged({ $fc.BtnOpen.IsEnabled = ($fc.ResultList.SelectedIndex -ge 0) })
     $fc.BtnCopy.Add_Click({
@@ -858,7 +858,7 @@ function Invoke-SysPilotSmartDriverSearch {
     $topUrl = $null
     if ($r.AiUrls -and @($r.AiUrls).Count -gt 0) { $topUrl = @($r.AiUrls)[0] }
     elseif ($r.Official) { $topUrl = $r.Official.Url }
-    if ($topUrl -and (Confirm-SysPilot 'Besten Link im Browser oeffnen?')) { Start-Process $topUrl }
+    if ($topUrl -and (Confirm-SysPilot 'Besten Link im Browser oeffnen?')) { Open-SysPilotTarget $topUrl}
     Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
     return $true
 }
@@ -1196,7 +1196,7 @@ function Install-SysPilotDriverAuto {
         }
         # Letzter Ausweg: normal starten (User bedient GUI)
         & $say "Starte Installer interaktiv: $exePath"
-        try { Start-Process $exePath; return @{ Ok=$true; Detail="Installer geoeffnet: $exePath (bitte im Fenster bestaetigen)" } }
+        try { Open-SysPilotTarget $exePath; return @{ Ok=$true; Detail="Installer geoeffnet: $exePath (bitte im Fenster bestaetigen)" } }
         catch { return @{ Ok=$false; Error="Installer-Start fehlgeschlagen: $($_.Exception.Message)" } }
     }
     $installMsi = {

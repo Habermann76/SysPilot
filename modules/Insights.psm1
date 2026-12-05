@@ -275,7 +275,7 @@ function Show-SysPilotHogs {
             if ($learned.Action) { Write-Host "       Action: $($learned.Action)" -ForegroundColor DarkGray }
             continue
         }
-        if ($linkSel) { Start-Process $linkSel }
+        if ($linkSel) { Open-SysPilotTarget $linkSel}
     }
 }
 

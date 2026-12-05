@@ -678,11 +678,11 @@ function Show-SysPilotDownloadFinder {
     $fc.TxtName.Add_KeyUp({ param($s,$e) if ($e.Key -eq 'Enter') { & $startSearch } })
     $fc.BtnOpen.Add_Click({
         $i=$fc.ResultList.SelectedIndex; if($i -lt 0 -or $i -ge $results.Count){return}
-        $u=[string]$results[$i].Url; if($u){Start-Process $u}else{& $setStatus 'Kein Direktlink - siehe Log.' '#FFFFB74D'}
+        $u=[string]$results[$i].Url; if($u){Open-SysPilotTarget $u}else{& $setStatus 'Kein Direktlink - siehe Log.' '#FFFFB74D'}
     })
     $fc.ResultList.Add_MouseDoubleClick({
         $i=$fc.ResultList.SelectedIndex; if($i -lt 0 -or $i -ge $results.Count){return}
-        $u=[string]$results[$i].Url; if($u){Start-Process $u}
+        $u=[string]$results[$i].Url; if($u){Open-SysPilotTarget $u}
     })
     $fc.ResultList.Add_SelectionChanged({ $fc.BtnOpen.IsEnabled = ($fc.ResultList.SelectedIndex -ge 0) })
     $fc.BtnCopy.Add_Click({
@@ -778,7 +778,7 @@ function Save-SysPilotSmartDownload {
     $pick = Show-SysPilotArrowMenu -Items $acts -Title "SmartDownload: Download-Link fuer $lbl waehlen" -Footer 'Enter = Auswahl, Esc = Abbrechen'
     if ($null -eq $pick -or $pick -eq 'back') { return @{ Ok=$false; Path=$null; Url=''; AiText=[string]$res.AiText; Via='smart' } }
     if ($pick -eq 'open') {
-        Start-Process $cands[0].Url
+        Open-SysPilotTarget $cands[0].Url
         return @{ Ok=$false; Path=$null; Url=$cands[0].Url; AiText=[string]$res.AiText; Via='browser' }
     }
     $pickUrl = ([string]$pick) -replace '^u:',''

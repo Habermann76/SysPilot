@@ -351,7 +351,7 @@ function Show-SysPilotRuntimesMenu {
                     Install-SysPilotRuntimePackage -Path $local.Path -Type 'aio'
                 } else {
                     Write-Host '  Kein lokaler AIO-Installer gefunden. Computerbase-Seite wird geoeffnet.' -ForegroundColor Yellow
-                    Start-Process $script:ComputerbaseUrls['All in One Runtimes']
+                    Open-SysPilotTarget $script:ComputerbaseUrls['All in One Runtimes']
                 }
                 Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
             }
@@ -362,7 +362,7 @@ function Show-SysPilotRuntimesMenu {
                 }
                 Write-Host ''
                 if (Confirm-SysPilot 'Computerbase-Download-Seiten im Browser oeffnen?') {
-                    foreach ($u in $script:ComputerbaseUrls.Values) { Start-Process $u }
+                    foreach ($u in $script:ComputerbaseUrls.Values) { Open-SysPilotTarget $u}
                 }
             }
         }

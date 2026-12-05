@@ -473,7 +473,7 @@ function Show-SysPilotVpnMenu {
                     Write-Host '   3) Verbinden - SysPilot zeigt hier Adapter-Status + IP-Land' -ForegroundColor White
                     Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
                 } else {
-                    if ($ws.Exe) { Start-Process $ws.Exe }
+                    if ($ws.Exe) { Open-SysPilotTarget $ws.Exe}
                     Write-Host '  Windscribe-App geoeffnet - Login + Standort (UK/US/...) in der App.' -ForegroundColor DarkGray
                     Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
                 }

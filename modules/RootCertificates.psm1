@@ -129,7 +129,7 @@ function Show-SysPilotRootCertMenu {
                 if ($p) { Write-Host "  Bereit: $p" -ForegroundColor Green }
                 Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
             }
-            'web'    { Start-Process 'https://github.com/asheroto/UpdateRootCertificates' }
+            'web'    { Open-SysPilotTarget 'https://github.com/asheroto/UpdateRootCertificates'}
         }
     }
 }

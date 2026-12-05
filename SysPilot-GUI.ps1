@@ -1877,12 +1877,12 @@ function Show-SysPilotDonateWindow {
         param($s,$e)
         # QR-Code nach dem Rendern nochmal laden (Fallback falls frueher zu schnell)
     })
-    $script:_donateCtrl.BtnKofiTip.Add_Click({ Start-Process $kofiUrl })
-    $script:_donateCtrl.BtnKofiMonthly.Add_Click({ Start-Process $kofiUrl })
-    $script:_donateCtrl.BtnStripe.Add_Click({ Start-Process $stripeUrl })
+    $script:_donateCtrl.BtnKofiTip.Add_Click({ Open-SysPilotTarget $kofiUrl})
+    $script:_donateCtrl.BtnKofiMonthly.Add_Click({ Open-SysPilotTarget $kofiUrl})
+    $script:_donateCtrl.BtnStripe.Add_Click({ Open-SysPilotTarget $stripeUrl})
     $script:_donateCtrl.BtnDonateInfo.Add_Click({
         $donateMd = Join-Path $script:Root 'DONATE.md'
-        if (Test-Path $donateMd) { Start-Process $donateMd } else { Start-Process 'https://github.com/Habermann76/SysPilot/blob/main/DONATE.md' }
+        if (Test-Path $donateMd) { Open-SysPilotTarget $donateMd} else { Open-SysPilotTarget 'https://github.com/Habermann76/SysPilot/blob/main/DONATE.md'}
     })
     $script:_donateCtrl.BtnClose.Add_Click({ $dwin.Close() })
     if ($AutoCloseSec -gt 0) {
@@ -2385,7 +2385,7 @@ function Show-SysPilotProcessWindow {
         $dlg.Filter = 'Programme (*.exe;*.lnk;*.bat;*.cmd)|*.exe;*.lnk;*.bat;*.cmd|Alle Dateien (*.*)|*.*'
         $dlg.Title = 'Programm starten'
         if ($dlg.ShowDialog() -eq $true) {
-            try { Start-Process $dlg.FileName; & $loadProcs } catch {
+            try { Open-SysPilotTarget $dlg.FileName; & $loadProcs } catch {
                 [System.Windows.MessageBox]::Show("Start fehlgeschlagen: $($_.Exception.Message)", 'Task-Manager', 'OK', 'Warning') | Out-Null
             }
         }
@@ -2519,7 +2519,7 @@ function Install-SysPilotGuiUpdate {
     }
     if (-not $info.DownloadUrl) {
         # Kein Installer auffindbar -> Download-Seite im Browser oeffnen
-        Start-Process $info.Url
+        Open-SysPilotTarget $info.Url
         return
     }
     try {
@@ -2792,7 +2792,7 @@ $ctrl.HogList.Add_MouseDoubleClick({
             }
             Update-SysPilotGui
         }
-        'LINK' { if ($hog.Link) { Start-Process $hog.Link } }
+        'LINK' { if ($hog.Link) { Open-SysPilotTarget $hog.Link} }
     }
 })
 

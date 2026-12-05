@@ -202,7 +202,7 @@ function Install-SysPilotWingetApp {
     $winget = Get-Command winget.exe -ErrorAction SilentlyContinue
     if (-not $winget) {
         Write-Host '  [!] winget nicht gefunden - Store-Seite wird geoeffnet.' -ForegroundColor Yellow
-        Start-Process $App.StoreUrl
+        Open-SysPilotTarget $App.StoreUrl
         return $false
     }
     $src = if ($App.Source) { $App.Source } else { 'msstore' }
@@ -219,7 +219,7 @@ function Install-SysPilotWingetApp {
         return $true
     }
     Write-Host "  [!] winget-Installation fehlgeschlagen (Code $($p.ExitCode)) - Store-Seite wird geoeffnet." -ForegroundColor Yellow
-    Start-Process $App.StoreUrl
+    Open-SysPilotTarget $App.StoreUrl
     return $false
 }
 
@@ -230,7 +230,7 @@ function Start-SysPilotStoreApp {
     if (-not $found) {
         if ($App.Type -eq 'storeapp') {
             Write-Host "  Nicht installiert - oeffne Installationsseite ..." -ForegroundColor Yellow
-            Start-Process $App.Web
+            Open-SysPilotTarget $App.Web
             return
         }
         Write-Host "  Nicht installiert - Installiere zuerst ..." -ForegroundColor Yellow
@@ -240,10 +240,8 @@ function Start-SysPilotStoreApp {
     }
     Write-Host "  Starte $($App.Name) ..." -ForegroundColor Cyan
     if ($found.Path) {
-        Start-Process $found.Path
-    } else {
-        Start-Process "shell:AppsFolder\$($found.AppId)"
-    }
+        Open-SysPilotTarget $found.Path} else {
+        Open-SysPilotTarget "shell:AppsFolder\$($found.AppId)"}
 }
 
 function Find-SysPilotPortableApp {
@@ -444,7 +442,7 @@ function Install-SysPilotPortableApp {
     if ($App.Type -eq 'winget') { Install-SysPilotWingetApp -App $App | Out-Null; return $null }
     if ($App.Type -eq 'web') {
         Write-Host "  $($App.Name) wird ueber die offizielle Seite installiert (kein Direktlink)." -ForegroundColor Yellow
-        Start-Process $App.Web
+        Open-SysPilotTarget $App.Web
         return $null
     }
     if ($App.Type -eq 'installer') { return (Install-SysPilotInstallerApp -App $App) }
@@ -452,7 +450,7 @@ function Install-SysPilotPortableApp {
         Write-Host "  $($App.Name) ist eine Store-App und in dieser Region nicht im" -ForegroundColor Yellow
         Write-Host '  Microsoft Store/winget verfuegbar - oeffne die Uptodown-Downloadseite' -ForegroundColor Yellow
         Write-Host '  (funktioniert nachweislich, siehe App-Beschreibung).' -ForegroundColor Yellow
-        Start-Process $App.Web
+        Open-SysPilotTarget $App.Web
         return $null
     }
     $existing = Find-SysPilotPortableApp -App $App
@@ -555,18 +553,18 @@ function Start-SysPilotPortableApp {
         $s = Find-SysPilotStoreApp -App $App
         if ($s -and $s.Path) {
             Write-Host "  Starte $($App.Name) ..." -ForegroundColor Cyan
-            Start-Process $s.Path
+            Open-SysPilotTarget $s.Path
             return
         }
         if ($s -and $s.AppId) {
             Write-Host "  Starte $($App.Name) (Browser-App) ..." -ForegroundColor Cyan
             try {
-                Start-Process "shell:AppsFolder\$($s.AppId)"
+                Open-SysPilotTarget "shell:AppsFolder\$($s.AppId)"
                 return
             } catch { }
         }
         Write-Host "  Oeffne $($App.Name) im Browser ..." -ForegroundColor Cyan
-        Start-Process $App.Web
+        Open-SysPilotTarget $App.Web
         return
     }
     if ($App.Type -eq 'winget' -or $App.Type -eq 'storeapp') { Start-SysPilotStoreApp -App $App; return }
@@ -585,8 +583,7 @@ function Start-SysPilotPortableApp {
             # Skript-App (z.B. WinUtil): eigenes Konsolenfenster, -NoExit fuer Fehleranzeige
             Start-Process powershell.exe -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-NoExit','-File',"`"$exe`""
         } else {
-            Start-Process $exe
-        }
+            Open-SysPilotTarget $exe}
     }
 }
 
@@ -642,7 +639,7 @@ function Install-SysPilotNiniteApps {
         return $null
     }
     Write-Host "  Starte Installer - Installation laeuft still im Hintergrund (~1-5 Min)." -ForegroundColor Green
-    Start-Process $out
+    Open-SysPilotTarget $out
     Write-SysPilotLog "Ninite-Installer erstellt: $($Slugs -join ',') -> $out"
     return $out
 }
@@ -654,7 +651,7 @@ function Show-SysPilotNinitePicker {
     $apps = @(Get-SysPilotNiniteApps)
     if ($apps.Count -eq 0) {
         Write-Host '  [!] Ninite-Katalog nicht ladbar - Seite oeffnen?' -ForegroundColor Yellow
-        if (Confirm-SysPilot 'ninite.com im Browser oeffnen?') { Start-Process 'https://ninite.com/' }
+        if (Confirm-SysPilot 'ninite.com im Browser oeffnen?') { Open-SysPilotTarget 'https://ninite.com/'}
         return
     }
     $items = foreach ($a in $apps) {
@@ -769,14 +766,14 @@ function Show-SysPilotPortableAppsMenu {
         switch ($pick) {
             'install' {
                 if ($app.Id -eq 'ninite') { Show-SysPilotNinitePicker }
-                elseif ($app.Portal -or $app.Type -eq 'web') { Start-Process $app.Web }
+                elseif ($app.Portal -or $app.Type -eq 'web') { Open-SysPilotTarget $app.Web}
                 else { Install-SysPilotPortableApp -App $app | Out-Null }
             }
             'run'     {
                 if ($app.Id -eq 'ninite') { Show-SysPilotNinitePicker }
                 else { Start-SysPilotPortableApp -App $app }
             }
-            'web'     { Start-Process $app.Web }
+            'web'     { Open-SysPilotTarget $app.Web}
         }
         Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
     }

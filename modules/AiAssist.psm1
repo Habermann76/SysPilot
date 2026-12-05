@@ -470,7 +470,7 @@ function Show-SysPilotAiProviderOverview {
     if ($sel -like 'add:*') {
         $name = $sel.Substring(4)
         $src = $cat | Where-Object { $_.Name -eq $name } | Select-Object -First 1
-        if ($src -and $src.Signup) { Start-Process $src.Signup }
+        if ($src -and $src.Signup) { Open-SysPilotTarget $src.Signup}
         if (Confirm-SysPilot "Provider '$name' anlegen? (Key danach in Provider-Details)") {
             $cfg = Read-SysPilotAiAssistConfig
             $exists = @($cfg.Providers | Where-Object { $_.BaseUrl -eq $src.BaseUrl }).Count -gt 0
@@ -733,7 +733,7 @@ function Show-SysPilotAiVideoTips {
             }
             $vitems += @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
             $sel = Show-SysPilotArrowMenu -Items $vitems -Title "Videos: $cat" -Footer 'Enter = YouTube oeffnen, Esc = zurueck'
-            if ($sel) { Start-Process $sel }
+            if ($sel) { Open-SysPilotTarget $sel}
             continue
         }
     }
@@ -754,7 +754,7 @@ function Show-SysPilotAiNewsItem {
     $a = Show-SysPilotArrowMenu -Items $acts -Title 'News-Aktion' -Footer 'Enter = Aktion'
     if ($null -eq $a -or $a.Tag -eq 'back') { return }
     switch ($a.Tag) {
-        'open' { Start-Process $Item.Url }
+        'open' { Open-SysPilotTarget $Item.Url}
         'yt' {
             $q = ($Item.Title -replace '[^\w\s]','').Substring(0, [Math]::Min(80, $Item.Title.Length))
             $vids = @(Get-SysPilotAiYoutubeSearch -Query $q -Limit 5)
@@ -763,7 +763,7 @@ function Show-SysPilotAiNewsItem {
                 $vItems = @($vids | ForEach-Object { @{ Label="$(if($_.Duration){"[$($_.Duration)s] "}else{''})$($_.Title)"; Color='Red'; Tag=$_.Url } })
                 $vItems += @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
                 $v = Show-SysPilotArrowMenu -Items $vItems -Title "YouTube: $q" -Footer 'Enter = Video oeffnen'
-                if ($v) { Start-Process $v }
+                if ($v) { Open-SysPilotTarget $v}
             }
         }
         'sum' {
@@ -2391,7 +2391,7 @@ function Install-SysPilotHerbertCapability {
     $sel = Show-SysPilotArrowMenu -Items $items -Title "Herbert installiert: $Need" -Footer 'Enter = installieren, Esc = abbruch'
     if ($null -eq $sel) { return }
     if ($sel -eq 'openfirst') {
-        $u = $cands[0].Url; if ($u) { Start-Process $u; Write-Host "  Geoeffnet: $u" -ForegroundColor Cyan }
+        $u = $cands[0].Url; if ($u) { Open-SysPilotTarget $u; Write-Host "  Geoeffnet: $u" -ForegroundColor Cyan }
         Read-SysPilotChoice 'Weiter mit Enter' | Out-Null; return
     }
 
@@ -2400,7 +2400,7 @@ function Install-SysPilotHerbertCapability {
     if ($sel.Kind -eq 'skill') {
         $r = Install-SysPilotSkill -Ref $sel.Package
         $ok = $r.Ok; $msg = $r.Message
-        if ($sel.Url) { try { Start-Process $sel.Url } catch {} }
+        if ($sel.Url) { try { Open-SysPilotTarget $sel.Url} catch {} }
     } else {
         # Token/Args vorher abfragen + Seiten oeffnen
         $envH = @{}; $srvArgs = ''
@@ -2410,7 +2410,7 @@ function Install-SysPilotHerbertCapability {
                 'brave-search' { 'https://brave.com/search/api/' }
                 default        { '' }
             }
-            if ($page) { try { Start-Process $page; Write-Host "  Token-Seite geoeffnet: $page" -ForegroundColor Cyan } catch {} }
+            if ($page) { try { Open-SysPilotTarget $page; Write-Host "  Token-Seite geoeffnet: $page" -ForegroundColor Cyan } catch {} }
             $tok = Read-SysPilotInput "API-Token fuer $($sel.Name) (leer = spaeter in mcp.json eintragen)" '' 'Herbert'
             if ($tok) {
                 $envKey = switch ($sel.Name) { 'github' {'GITHUB_PERSONAL_ACCESS_TOKEN'} 'brave-search' {'BRAVE_API_KEY'} default {'API_KEY'} }
@@ -2430,7 +2430,7 @@ function Install-SysPilotHerbertCapability {
         if (-not $sel.Package) {
             Write-Host "  $($sel.Name) hat kein direktes npx-Paket - Repo-Link:" -ForegroundColor Yellow
             Write-Host "    $($sel.Url)" -ForegroundColor Cyan
-            try { Start-Process $sel.Url } catch {}
+            try { Open-SysPilotTarget $sel.Url} catch {}
             Read-SysPilotChoice 'Weiter mit Enter' | Out-Null; return
         }
         if ($sel.Sub -eq 'katalog') {
@@ -2698,7 +2698,7 @@ $(( $top | ForEach-Object { "- [x$($_.Value.Count)] $($_.Key)" } ) -join "`n")
         $encT = [uri]::EscapeDataString($title)
         $encB = [uri]::EscapeDataString($bodyText)
         $url = "https://github.com/Habermann76/SysPilot/issues/new?title=$encT&body=$encB"
-        try { Start-Process $url; Write-Host '  Browser-Formular geoeffnet - bitte Absenden klicken.' -ForegroundColor Green }
+        try { Open-SysPilotTarget $url; Write-Host '  Browser-Formular geoeffnet - bitte Absenden klicken.' -ForegroundColor Green }
         catch { Write-Host "  [!] Weder gh noch Browser moeglich.`n$url" -ForegroundColor Red }
     }
     Write-SysPilotLog "Debug-Report versendet (gh=$([bool]$gh), sent=$sent)" 'INFO'
@@ -2964,7 +2964,7 @@ function Get-SysPilotKiActions {
            Run={ Show-SysPilotTailscaleFunnel; 'Tailscale-Funnel-Setup beendet.' } }
         @{ Id='rss-windows-client'; Label='RSS-Client Windows einrichten (Fluent Reader + Miniflux)'; Risk='low'; NeedsAdmin=$false
            Desc='Startet Fluent Reader (MS Store) und zeigt die Miniflux-Fever-/Google-Reader-Credentials aus ZUGANG.txt zum Eintragen.'
-           Run={ $z = Join-Path $env:LOCALAPPDATA 'SysPilot\miniflux\ZUGANG.txt'; if (Test-Path $z) { Get-Content $z | Select-String 'Fever|Google|api_key|REST|URL fest' | ForEach-Object { $_.Line } } else { 'ZUGANG.txt nicht gefunden - erst Miniflux-Setup.' }; try { Start-Process 'shell:AppsFolder\25286HaoyuanLiu.FluentReader_5bmsqm5p4m2q6!App' } catch {}; 'Fluent Reader gestartet - Service-Typ Miniflux, Endpoint https://<host>, REST-API-Key siehe oben.' } }
+           Run={ $z = Join-Path $env:LOCALAPPDATA 'SysPilot\miniflux\ZUGANG.txt'; if (Test-Path $z) { Get-Content $z | Select-String 'Fever|Google|api_key|REST|URL fest' | ForEach-Object { $_.Line } } else { 'ZUGANG.txt nicht gefunden - erst Miniflux-Setup.' }; try { Open-SysPilotTarget 'shell:AppsFolder\25286HaoyuanLiu.FluentReader_5bmsqm5p4m2q6!App'} catch {}; 'Fluent Reader gestartet - Service-Typ Miniflux, Endpoint https://<host>, REST-API-Key siehe oben.' } }
         @{ Id='oracle-miniflux'; Label='Miniflux auf Oracle Always Free einrichten'; Risk='medium'; NeedsAdmin=$false
            Desc='Exportiert cloud-init Script: Oracle ARM-VM startet Docker+Miniflux+Postgres automatisch (dauerhaft kostenlos, keine Jahresgebuehr).'
            Run={ $r = Export-SysPilotOracleCloudInit; "cloud-init exportiert: $($r.Path) - Miniflux-PW: $($r.Password)" } }
@@ -4102,7 +4102,7 @@ function Show-SysPilotAiSuggestions {
     $sel = Show-SysPilotArrowMenu -Items $items -Title 'Kostenlose KI-Anbieter' -Footer 'Enter = Signup oeffnen/Provider anlegen, Esc = zurueck'
     if ($null -eq $sel) { return }
     Write-Host "`n  Signup: $($sel.Signup)" -ForegroundColor Cyan
-    Start-Process $sel.Signup
+    Open-SysPilotTarget $sel.Signup
     if (Confirm-SysPilot "Provider '$($sel.Name)' anlegen? (Key danach in Provider-Details hinterlegen)") {
         $cfg = Read-SysPilotAiAssistConfig
         $exists = @($cfg.Providers | Where-Object { $_.BaseUrl -eq $sel.BaseUrl }).Count -gt 0
@@ -5083,14 +5083,13 @@ function Show-SysPilotAiGuidedInstall {
         } | Select-Object -First 5)
         if ($hits.Count -eq 0) {
             Write-Host "  Keine direkten Treffer - versuche GitHub-Suche im Browser." -ForegroundColor DarkYellow
-            Start-Process "https://github.com/search?q=$([uri]::EscapeDataString($want))&type=repositories"
-        } else {
+            Open-SysPilotTarget "https://github.com/search?q=$([uri]::EscapeDataString($want))&type=repositories"} else {
             $hitems = foreach ($h in $hits) { @{ Label="$($h.Name) - $($h.Desc)"; Color='Green'; Tag=$h } }
             $hitems += @{ Label='GitHub-Suche oeffnen'; Color='DarkGray'; Tag='gh' }
             $hitems += @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
             $h = Show-SysPilotArrowMenu -Items $hitems -Title "Vorschlaege fuer '$want'" -Footer 'Enter = Details/Install, Esc = zurueck'
             if ($null -eq $h) { return }
-            if ($h -eq 'gh') { Start-Process "https://github.com/search?q=$([uri]::EscapeDataString($want))&type=repositories"; return }
+            if ($h -eq 'gh') { Open-SysPilotTarget "https://github.com/search?q=$([uri]::EscapeDataString($want))&type=repositories"; return }
             if ($h.Repo) { Show-SysPilotAiGuidedInstall -Repo $h.Repo } else { Install-SysPilotAiApp -App $h | Out-Null; Read-SysPilotChoice 'Weiter mit Enter' | Out-Null }
         }
         return
@@ -5137,7 +5136,7 @@ function Install-SysPilotAiApp {
             Write-Host "  winget fehlgeschlagen: $($r.Error) - oeffne Download-Seite" -ForegroundColor DarkYellow
         }
     }
-    Start-Process $App.Url
+    Open-SysPilotTarget $App.Url
     return @{ Ok=$true; Message="$($App.Name): Download-Seite geoeffnet - bitte Installer ausfuehren" }
 }
 
@@ -6683,15 +6682,15 @@ function Show-SysPilotFirefliesTalk {
         )
         $sel = Show-SysPilotArrowMenu -Items $items -Title 'Fireflies Talk' -Footer 'Enter = Aktion, Esc = zurueck'
         if ($null -eq $sel -or $sel -eq 'back') { return }
-        if ($sel -eq 'start' -and $exe) { Start-Process $exe; return }
+        if ($sel -eq 'start' -and $exe) { Open-SysPilotTarget $exe; return }
         if ($sel -eq 'dl') {
-            Start-Process $dlUrl
+            Open-SysPilotTarget $dlUrl
             Write-Host "  Download gestartet: $dlUrl" -ForegroundColor Green
             Write-Host '  Nach der Installation: App oeffnen -> Dictation-Tab -> Setup folgen.' -ForegroundColor DarkGray
             Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
             continue
         }
-        if ($sel -eq 'help') { Start-Process 'https://fireflies.ai/talk'; return }
+        if ($sel -eq 'help') { Open-SysPilotTarget 'https://fireflies.ai/talk'; return }
     }
 }
 
@@ -6803,7 +6802,7 @@ function Show-SysPilotFreeWebApisMenu {
                     Write-Host "`n  $($m.strMeal)" -ForegroundColor Cyan
                     Write-Host "  Kategorie: $($m.strCategory) | Kueche: $($m.strArea)" -ForegroundColor DarkGray
                     Write-Host "  Tags: $($m.strTags)" -ForegroundColor DarkGray
-                    if ($m.strMealThumb) { try { Start-Process $m.strMealThumb } catch {} }
+                    if ($m.strMealThumb) { try { Open-SysPilotTarget $m.strMealThumb} catch {} }
                     Write-Host "  Video: $($m.strYoutube)" -ForegroundColor DarkYellow
                 }
                 'quote' {
@@ -6881,7 +6880,7 @@ function Show-SysPilotAiEndpointsMenu {
             try {
                 Invoke-WebRequest -Uri $url -OutFile $out -TimeoutSec 120 -UseBasicParsing -ErrorAction Stop
                 Write-Host "  Bild gespeichert: $out" -ForegroundColor Green
-                try { Start-Process $out } catch {}
+                try { Open-SysPilotTarget $out} catch {}
             } catch { Write-Host "  Download fehlgeschlagen: $($_.Exception.Message)" -ForegroundColor Red }
             Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
             continue
@@ -6940,7 +6939,7 @@ function Show-SysPilotAiEndpointsMenu {
                         if ($r.data -and $r.data[0].url -and -not (Test-Path $out)) {
                             Invoke-WebRequest -Uri $r.data[0].url -OutFile $out -TimeoutSec 120 -UseBasicParsing
                         }
-                        if (Test-Path $out) { Write-Host "  Bild gespeichert: $out" -ForegroundColor Green; try { Start-Process $out } catch {} }
+                        if (Test-Path $out) { Write-Host "  Bild gespeichert: $out" -ForegroundColor Green; try { Open-SysPilotTarget $out} catch {} }
                         else { Write-Host '  Keine Bilddaten in der Antwort (Provider unterstuetzt endpoint evtl. nicht).' -ForegroundColor Yellow }
                     }
                     elseif ($a -eq 'tts') {
@@ -6952,7 +6951,7 @@ function Show-SysPilotAiEndpointsMenu {
                         $out = Join-Path $outDir ("tts-" + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.mp3')
                         if (Send-SysPilotAiSpeech -Provider $p -Text $txt -OutFile $out -Voice $voice) {
                             Write-Host "  Audio gespeichert: $out" -ForegroundColor Green
-                            try { Start-Process $out } catch {}
+                            try { Open-SysPilotTarget $out} catch {}
                         } else { Write-Host '  /audio/speech fehlgeschlagen oder nicht unterstuetzt.' -ForegroundColor Yellow }
                     }
                     elseif ($a -eq 'aud') {
@@ -7115,7 +7114,7 @@ function Show-SysPilotKaggleMenu {
         }
         if ($sel -eq 'tpu') { Show-SysPilotKaggleTpuMenu; continue }
         if ($sel -eq 'web') {
-            Start-Process 'https://www.kaggle.com/settings'
+            Open-SysPilotTarget 'https://www.kaggle.com/settings'
             Read-SysPilotChoice 'Weiter mit Enter' | Out-Null; continue
         }
     }
@@ -7284,7 +7283,7 @@ function Install-SysPilotKaggleTpuSetup {
     if (-not $st.AuthOk) {
         Write-Host '  Kaggle-Token noetig: https://www.kaggle.com/settings -> API -> Create New Token' -ForegroundColor Yellow
         Write-Host '  (TPU-Nutzung erfordert Telefonverifizierung beim Kaggle-Account)' -ForegroundColor DarkGray
-        if (Confirm-SysPilot 'Token-Seite im Browser oeffnen?') { Start-Process 'https://www.kaggle.com/settings' }
+        if (Confirm-SysPilot 'Token-Seite im Browser oeffnen?') { Open-SysPilotTarget 'https://www.kaggle.com/settings'}
         $sec = Read-Host '  Token einfuegen (unsichtbar, Enter = ueberspringen)' -AsSecureString
         $tok = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec))
         if ($tok) {
@@ -7354,7 +7353,7 @@ function Show-SysPilotKaggleTpuMenu {
         $sel = Show-SysPilotArrowMenu -Items $items -Title 'Kaggle TPU' -Footer 'Enter = Aktion, Esc = zurueck'
         if ($null -eq $sel) { return }
         if ($sel -eq 'setup') { Install-SysPilotKaggleTpuSetup; continue }
-        if ($sel -eq 'gh') { Start-Process 'https://github.com/ARahim3/kaggle-tpu-lab'; Read-SysPilotChoice 'Weiter mit Enter' | Out-Null; continue }
+        if ($sel -eq 'gh') { Open-SysPilotTarget 'https://github.com/ARahim3/kaggle-tpu-lab'; Read-SysPilotChoice 'Weiter mit Enter' | Out-Null; continue }
         if ($sel -eq 'pick') {
             $p = Read-SysPilotInput 'Pfad zum heretic-claude-Ordner (mit proxy.py)'
             if ($p -and (Test-Path (Join-Path $p 'proxy.py'))) {
@@ -7483,7 +7482,7 @@ function Show-SysPilotAiRouterInstallMenu {
         'freellmapi' {
             Write-Host "`n  FreeLLMAPI braucht Docker. Repo: https://github.com/tashfeenahmed/freellmapi" -ForegroundColor Cyan
             Write-Host '  Schneller: docker run -p 3001:3001 ... (siehe Repo README)' -ForegroundColor DarkGray
-            if (Confirm-SysPilot 'GitHub-Repo im Browser oeffnen?') { Start-Process 'https://github.com/tashfeenahmed/freellmapi' }
+            if (Confirm-SysPilot 'GitHub-Repo im Browser oeffnen?') { Open-SysPilotTarget 'https://github.com/tashfeenahmed/freellmapi'}
         }
         'catalog' {
             if (Get-Command Show-SysPilotCatalogBrowser -ErrorAction SilentlyContinue) { Show-SysPilotCatalogBrowser }
@@ -7533,7 +7532,7 @@ function Show-SysPilotAiQuickKeySetup {
     } else { $p = $sel }
     if ($sel -ne 'custom' -and $p.Signup) {
         Write-Host "`n  Key holen unter: $($p.Signup)" -ForegroundColor Cyan
-        if (Confirm-SysPilot 'Signup-Seite im Browser oeffnen?') { Start-Process $p.Signup }
+        if (Confirm-SysPilot 'Signup-Seite im Browser oeffnen?') { Open-SysPilotTarget $p.Signup}
     }
     $key = Read-SysPilotInput "API-Key fuer $($p.Name) einfuegen"
     if (-not $key) { Write-Host '  Abgebrochen (kein Key).' -ForegroundColor Yellow; return }
@@ -7846,7 +7845,7 @@ function Show-SysPilotAiProviderEditDialog {
         $sel = $dc.CmbCat.SelectedItem
         $url = $(if ($sel) { $sel.Entry.Signup } else { '' })
         if (-not $url) { $url = 'https://www.google.com/search?q=' + [uri]::EscapeDataString("$($dc.FName.Text) API key erstellen") }
-        try { Start-Process $url } catch {}
+        try { Open-SysPilotTarget $url} catch {}
     })
     $dc.BtnLoadKey.Add_Click({
         $sel = $dc.CmbCat.SelectedItem
@@ -7975,7 +7974,7 @@ function Show-SysPilotAiSuggestionsWindow {
     $sc.SuggList.Add_SelectionChanged({ & $showSugg })
     $sc.BtnSignup.Add_Click({
         $i = $sc.SuggList.SelectedIndex
-        if ($i -ge 0 -and $i -lt $sugg.Count) { Start-Process $sugg[$i].Signup }
+        if ($i -ge 0 -and $i -lt $sugg.Count) { Open-SysPilotTarget $sugg[$i].Signup }
     })
     $sc.BtnCopyUrl.Add_Click({
         $i = $sc.SuggList.SelectedIndex
@@ -8302,8 +8301,7 @@ function Show-SysPilotAiModelPicker {
     $mc.BtnHfSearch.Add_Click({
         $sel = $mc.LstLocalModels.SelectedItem
         $term = if ($sel -and $sel.Search) { $sel.Search } else { 'GGUF abliterated' }
-        Start-Process "https://huggingface.co/models?search=$([uri]::EscapeDataString($term))"
-    })
+        Open-SysPilotTarget "https://huggingface.co/models?search=$([uri]::EscapeDataString($term))"})
     $mc.BtnLlamaStart.Add_Click({
         & $setStatus 'llama.cpp-Server startet (GGUF wird geladen - kann 1-2 Min dauern) ...' '#FF9E9E9E'
         $st = Get-SysPilotLlamaServerStatus
@@ -9387,7 +9385,7 @@ function Show-SysPilotHerbertAssistant {
                 try { $hl.Foreground = [Windows.Media.BrushConverter]::new().ConvertFromString('#FF64B5F6') } catch {}
                 $hl.AddHandler([Windows.Documents.Hyperlink]::RequestNavigateEvent, [System.Windows.RoutedEventHandler]{
                     param($s,$e)
-                    try { Start-Process $e.Uri.AbsoluteUri } catch {}
+                    try { Open-SysPilotTarget $e.Uri.AbsoluteUri} catch {}
                     $e.Handled = $true
                 })
                 $tb.Inlines.Add($hl)
@@ -10421,7 +10419,7 @@ function Show-SysPilotHerbertManager {
     })
     $fc.McpOpen.Add_Click({
         $sel = $fc.McpList.SelectedItem
-        if ($sel -and $sel.RepoUrl) { Start-Process $sel.RepoUrl }
+        if ($sel -and $sel.RepoUrl) { Open-SysPilotTarget $sel.RepoUrl}
     })
     $fc.McpRemove.Add_Click({
         $sel = $fc.McpList.SelectedItem
@@ -10576,7 +10574,7 @@ function Show-SysPilotHerbertManager {
     })
     $fc.SkillOpen.Add_Click({
         $sel = $fc.SkillList.SelectedItem
-        if ($sel -and $sel.Url) { Start-Process $sel.Url }
+        if ($sel -and $sel.Url) { Open-SysPilotTarget $sel.Url}
     })
 
     # Autostart: kuratierter MCP-Katalog + lokale Skills laden
@@ -10885,7 +10883,7 @@ function Install-SysPilotKiClientApp {
             Write-Host "  winget fehlgeschlagen: $($r.Error) - oeffne Seite" -ForegroundColor DarkYellow
         }
     }
-    if ($App.Page) { Start-Process $App.Page }
+    if ($App.Page) { Open-SysPilotTarget $App.Page}
     return @{ Ok=$true; Message="$($App.Name): Download-Seite geoeffnet - bitte Installer ausfuehren" }
 }
 
@@ -10918,7 +10916,7 @@ function Show-SysPilotKiExtensionsMenu {
     $items += @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
     $sel = Show-SysPilotArrowMenu -Items $items -Title 'Browser-Extensions (Chrome Web Store)' -Footer 'Enter = Store oeffnen, Esc = zurueck'
     if ($null -eq $sel) { return }
-    if ($sel.Url) { Start-Process $sel.Url }
+    if ($sel.Url) { Open-SysPilotTarget $sel.Url}
 }
 
 function Show-SysPilotKiDoctor {
@@ -11388,8 +11386,8 @@ function Show-SysPilotRssFeedsMenu {
     if ($sel -eq 'miniflux') { Show-SysPilotMinifluxSetup; return }
     if ($sel -eq 'clients') { Show-SysPilotRssClientSetup; return }
     if ($sel -eq 'interests') { Show-SysPilotHerbertInterestsSetup; return }
-    if ($sel -eq 'readers') { Show-SysPilotArrowMenu -Items (@(foreach ($r in (Get-SysPilotRssReaderApps)) { @{ Label="$($r.Name) - $($r.Desc)"; Color='Cyan'; Tag=$r } }) + @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }) -Title 'RSS-Reader waehlen' -Footer 'Enter = Store oeffnen' | ForEach-Object { if ($_) { Start-Process $_.Url } }; return }
-    if ($sel.Url) { Set-Clipboard -Value $sel.Url; Start-Process $sel.Url; Write-Host "  Feed-URL kopiert + im Browser geoeffnet: $($sel.Url)" -ForegroundColor Green }
+    if ($sel -eq 'readers') { Show-SysPilotArrowMenu -Items (@(foreach ($r in (Get-SysPilotRssReaderApps)) { @{ Label="$($r.Name) - $($r.Desc)"; Color='Cyan'; Tag=$r } }) + @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }) -Title 'RSS-Reader waehlen' -Footer 'Enter = Store oeffnen' | ForEach-Object { if ($_) { Open-SysPilotTarget $_.Url} }; return }
+    if ($sel.Url) { Set-Clipboard -Value $sel.Url; Open-SysPilotTarget $sel.Url; Write-Host "  Feed-URL kopiert + im Browser geoeffnet: $($sel.Url)" -ForegroundColor Green }
 }
 
 function Get-SysPilotKiBrowsers {
@@ -11737,7 +11735,7 @@ function Show-SysPilotQrCode {
     }
     $win.FindName('TxtData').Text = $Data
     $win.FindName('BtnCopy').Add_Click({ Set-Clipboard -Value $Data })
-    $win.FindName('BtnOpen').Add_Click({ Start-Process $Data })
+    $win.FindName('BtnOpen').Add_Click({ Open-SysPilotTarget $Data})
     $win.FindName('BtnClose').Add_Click({ $win.Close() })
     [void]$win.ShowDialog()
 }
@@ -11778,7 +11776,7 @@ function Show-SysPilotRssClientSetup {
             }) + @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
             $c = Show-SysPilotArrowMenu -Items $mi -Title "$p - Reader-Clients" -Footer 'Enter = Store-Page oeffnen, Esc = zurueck'
             if ($c -and $c['Url']) {
-                if ($c['Url']) { Start-Process $c['Url'] }
+                if ($c['Url']) { Open-SysPilotTarget $c['Url']}
                 $cli = $c['Client']
                 Write-Host "`n  Client: $($cli.Name)" -ForegroundColor Cyan
                 Write-Host "  API-Typ: $($cli.Api)" -ForegroundColor DarkGray
@@ -12585,7 +12583,7 @@ Nutze dein Wissen - bei Unsicherheit sage das klar und nenne die wahrscheinlichs
                 @{ Label=$short; Color='Cyan'; Tag=$_ }
             }) + @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
             $pick = Show-SysPilotArrowMenu -Items $li -Title 'Shop-Link oeffnen' -Footer 'Klick/Enter = im Browser oeffnen'
-            if ($pick) { Start-Process $pick }
+            if ($pick) { Open-SysPilotTarget $pick}
         }
     } else {
         Write-Host "  Herbert nicht erreichbar: $($r.Error)" -ForegroundColor Yellow
@@ -12755,7 +12753,7 @@ function Show-SysPilotTvSetup {
                         if (-not $devs.Count) { Write-Host '  Erst ADB verbinden.' -ForegroundColor Yellow; Read-SysPilotChoice 'Weiter' | Out-Null }
                         else { Install-SysPilotTvApk -Url $ap.Url -Serial $script:_tvSerial -Label $ap.Name }
                     }
-                    'open' { Start-Process $(if($ap.Url){$ap.Url}else{$ap.Page}) }
+                    'open' { Open-SysPilotTarget $(if($ap.Url){$ap.Url}else{$ap.Page}) }
                     'qr'    { Show-SysPilotQrCode -Data $(if($u){$u}else{$ap.Page}) -Title $ap.Name }
                 }
                 continue
@@ -12786,7 +12784,7 @@ function Show-SysPilotTvSetup {
                 switch ($act) {
                     'adbinstall' { Install-SysPilotTvApk -Url $c.ApkUrl -Serial $script:_tvSerial -Label $c.Name }
                     'nodev'      { Write-Host '  Erst ADB verbinden (Menue > ADB verbinden).' -ForegroundColor Yellow; Read-SysPilotChoice 'Weiter' | Out-Null }
-                    'open'       { Start-Process $c.PageUrl }
+                    'open'       { Open-SysPilotTarget $c.PageUrl}
                 }
                 continue
             }
@@ -12854,7 +12852,7 @@ function Show-SysPilotTvSetup {
                 switch ($act) {
                     'adbinstall' { Install-SysPilotTvApk -Url $a.ApkUrl -Serial $script:_tvSerial -Label "$($a.Name) ($($a.Source))" }
                     'nodev'      { Write-Host '  Erst ADB verbinden (Menue > ADB verbinden).' -ForegroundColor Yellow; Read-SysPilotChoice 'Weiter' | Out-Null }
-                    'open'       { Start-Process $a.PageUrl }
+                    'open'       { Open-SysPilotTarget $a.PageUrl}
                     'qr'         { Show-SysPilotQrCode -Data $a.PageUrl -Title $a.Name }
                 }
                 continue
@@ -12864,7 +12862,7 @@ function Show-SysPilotTvSetup {
                 $li = @($ll | ForEach-Object { @{ Label="$($_.Name) - $($_.Desc)"; Color='Green'; Tag=@{ L=$_; Url=$_.Url } } }) + @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
                 $l = Show-SysPilotArrowMenu -Items $li -Title 'TV-Launcher (Android TV/Google TV)' -Footer 'Enter = Store oeffnen'
                 if ($l) {
-                    Start-Process $l['Url']
+                    Open-SysPilotTarget $l['Url']
                     Write-Host "`n  $($l['L'].Name): $($l['L'].Desc)" -ForegroundColor DarkGray
                     Write-Host "  Installieren > als Home-App setzen. Auf Fire TV bleibt Amazon-Launcher (Fire OS erlaubt es nicht)." -ForegroundColor Yellow
                     Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
@@ -13062,7 +13060,7 @@ function Show-SysPilotMetasploitMenu {
                 Write-Host "  4) ERSTES MAL: msfconsole starten - Module werden indexiert (dauert eine Weile)" -ForegroundColor White
                 Write-Host "  5) AV/Firewall: Windows-Defender/EDR koennen MSF als 'Hack-Tool' melden -" -ForegroundColor Yellow
                 Write-Host "     im eigenen Labor gewollt; ggf. Ordner excluden ODER WSL/Docker-Wege nutzen." -ForegroundColor Yellow
-                if (Confirm-SysPilot 'Download-Seite jetzt im Browser oeffnen?') { Start-Process 'https://www.rapid7.com/products/metasploit/download/' }
+                if (Confirm-SysPilot 'Download-Seite jetzt im Browser oeffnen?') { Open-SysPilotTarget 'https://www.rapid7.com/products/metasploit/download/'}
                 Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
             }
             'wsl' {
@@ -13100,7 +13098,7 @@ function Show-SysPilotMetasploitMenu {
                 $wt = Get-Command wt.exe -ErrorAction SilentlyContinue
                 if ($st.Native) {
                     $bat = if ($st.NativePath -match '\.bat$') { $st.NativePath } else { 'msfconsole.bat' }
-                    if ($wt) { Start-Process wt.exe -ArgumentList "`"$bat`"" } else { Start-Process $bat }
+                    if ($wt) { Start-Process wt.exe -ArgumentList "`"$bat`"" } else { Open-SysPilotTarget $bat}
                     Write-Host "  -> msfconsole (nativ) gestartet. db_status pruefen!" -ForegroundColor Green
                 } elseif ($st.WslPath) {
                     if ($wt) { Start-Process wt.exe -ArgumentList 'wsl','-d','kali-linux','-u','root','--','msfconsole' }
@@ -13206,7 +13204,7 @@ exploit -j -z
                 $lm = foreach ($l in $links) { @{ Label=$l.Label; Color='Cyan'; Tag=$l.Url } }
                 $lm += @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
                 $u = Show-SysPilotArrowMenu -Items $lm -Title 'Metasploit-Anleitungen' -Footer 'Enter = im Browser oeffnen, Esc = zurueck'
-                if ($u) { Start-Process $u }
+                if ($u) { Open-SysPilotTarget $u}
             }
             'lab' {
                 Write-Host "`n  == Uebungsziele (legal!) ==" -ForegroundColor Cyan
@@ -13363,7 +13361,7 @@ function Show-SysPilotAndroidFlashMenu {
                         $lm = foreach ($l in $links) { @{ Label=$l.Label; Color='Cyan'; Tag=$l.Url } }
                         $lm += @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
                         $u = Show-SysPilotArrowMenu -Items $lm -Title 'USB-Treiber' -Footer 'Enter = oeffnen, Esc = zurueck'
-                        if ($u) { Start-Process $u }
+                        if ($u) { Open-SysPilotTarget $u}
                     }
                     'mtk' {
                         Write-Host "`n  == MTKclient (MediaTek BROM, kostenlos) ==" -ForegroundColor Cyan
@@ -13373,7 +13371,7 @@ function Show-SysPilotAndroidFlashMenu {
                         Write-Host "  4) Geraet in BROM/Preloader-Mode: LAUTSTARKE-HOCH + USB" -ForegroundColor White
                         Write-Host "  5) python mtk.py printgpt / r w <partition> (Backup/Flash/Unlock)" -ForegroundColor White
                         Write-Host "  Docs: github.com/bkerler/mtkclient - Unterstuetzt viele MTK-SoCs ohne Auth." -ForegroundColor DarkGray
-                        if (Confirm-SysPilot 'mtkclient-Seite im Browser oeffnen?') { Start-Process 'https://github.com/bkerler/mtkclient' }
+                        if (Confirm-SysPilot 'mtkclient-Seite im Browser oeffnen?') { Open-SysPilotTarget 'https://github.com/bkerler/mtkclient'}
                         Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
                     }
                     'img' {
@@ -13384,7 +13382,7 @@ function Show-SysPilotAndroidFlashMenu {
                         $lm = foreach ($l in $links) { @{ Label=$l.Label; Color='Cyan'; Tag=$l.Url } }
                         $lm += @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
                         $u = Show-SysPilotArrowMenu -Items $lm -Title 'USB-Image-Tools' -Footer 'Enter = oeffnen, Esc = zurueck'
-                        if ($u) { Start-Process $u }
+                        if ($u) { Open-SysPilotTarget $u}
                     }
                 }
             }
@@ -13412,7 +13410,7 @@ function Show-SysPilotAndroidFlashMenu {
                 $lm = foreach ($l in $set[$gsel]) { @{ Label=$l[0]; Color='Cyan'; Tag=$l[1] } }
                 $lm += @{ Label='Zurueck zu Gruppen'; Color='DarkGray'; Tag=$null }
                 $u = Show-SysPilotArrowMenu -Items $lm -Title $gsel -Footer 'Enter = oeffnen, Esc = zurueck'
-                if ($u) { Start-Process $u }
+                if ($u) { Open-SysPilotTarget $u}
             }
             'backup' {
                 Write-Host "`n  == Backup & Decrypt (NUR EIGENE GERAETE!) ==" -ForegroundColor Cyan
@@ -13438,7 +13436,7 @@ function Show-SysPilotAndroidFlashMenu {
                 $lm = foreach ($l in $bl) { @{ Label=$l.Label; Color='Magenta'; Tag=$l.Url } }
                 $lm += @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
                 $u = Show-SysPilotArrowMenu -Items $lm -Title 'Backup/Decrypt-Tools' -Footer 'Enter = oeffnen, Esc = zurueck'
-                if ($u) { Start-Process $u }
+                if ($u) { Open-SysPilotTarget $u}
                 Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
             }
             'cmds' {
@@ -13560,7 +13558,7 @@ function Show-SysPilotEnigma2Menu {
                 $lm = foreach ($l in $set[$gsel]) { @{ Label=$l[0]; Color='Cyan'; Tag=$l[1] } }
                 $lm += @{ Label='Zurueck zu Gruppen'; Color='DarkGray'; Tag=$null }
                 $u = Show-SysPilotArrowMenu -Items $lm -Title $gsel -Footer 'Enter = oeffnen, Esc = zurueck'
-                if ($u) { Start-Process $u }
+                if ($u) { Open-SysPilotTarget $u}
             }
             'tools' {
                 $links = @(
@@ -13574,7 +13572,7 @@ function Show-SysPilotEnigma2Menu {
                 $lm = foreach ($l in $links) { @{ Label=$l.Label; Color='Cyan'; Tag=$l.Url } }
                 $lm += @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
                 $u = Show-SysPilotArrowMenu -Items $lm -Title 'Enigma2-Foren/Tools' -Footer 'Enter = oeffnen, Esc = zurueck'
-                if ($u) { Start-Process $u }
+                if ($u) { Open-SysPilotTarget $u}
                 Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
             }
             'cs' {
@@ -13603,7 +13601,7 @@ function Show-SysPilotEnigma2Menu {
                 $lm += @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
                 $u = Show-SysPilotArrowMenu -Items $lm -Title 'Cardsharing-Quellen' -Footer 'Enter = oeffnen, Esc = zurueck'
                 if ($u -eq '__legal') { $sel='legal'; continue }
-                if ($u) { Start-Process $u }
+                if ($u) { Open-SysPilotTarget $u}
             }
             'legal' {
                 Write-Host "`n  == Cardsharing/IPTV: RECHT (Deutschland) ==" -ForegroundColor Red
@@ -13679,7 +13677,7 @@ function Show-SysPilotMobileSideload {
                 $act = Show-SysPilotArrowMenu -Items $acts -Title 'Aktion' -Footer 'Enter = Aktion'
                 if (-not $act) { continue }
                 switch ($act) {
-                    'open' { Start-Process $(if($ap.Url){$ap.Url}else{$ap.Page}) }
+                    'open' { Open-SysPilotTarget $(if($ap.Url){$ap.Url}else{$ap.Page}) }
                     'qr'    { Show-SysPilotQrCode -Data $(if($u){$u}else{$ap.Page}) -Title $ap.Name }
                 }
                 continue
@@ -13819,7 +13817,7 @@ function Show-SysPilotRssCenter {
             $mi = New-Object System.Windows.Controls.MenuItem
             $mi.Header = "$($r.Name) - $($r.Desc)"
             $mi.Tag = $r.Url
-            $mi.Add_Click({ param($s,$e) try { Start-Process ([string]$s.Tag) } catch {} })
+            $mi.Add_Click({ param($s,$e) try { Open-SysPilotTarget ([string]$s.Tag) } catch {} })
             [void]$cm.Items.Add($mi)
         }
         $cm.PlacementTarget = $fc.BtnReaders
@@ -13852,7 +13850,7 @@ function Show-SysPilotRssCenter {
         $r = Add-SysPilotMinifluxFeeds -Items $list
         if ($r.Ok -or $r.Created -gt 0) {
             & $say "Importiert: $($r.Created) Feeds ($($list.Count - $r.Created) uebersprungen/dup) - sortiert in Miniflux-Kategorien" '#FF9CCC65'
-            if (Confirm-SysPilot 'Miniflux im Browser oeffnen?') { Start-Process (Get-SysPilotMinifluxConfig).BaseUrl }
+            if (Confirm-SysPilot 'Miniflux im Browser oeffnen?') { Open-SysPilotTarget (Get-SysPilotMinifluxConfig).BaseUrl }
         } else {
             & $say "Import fehlgeschlagen: $($r.Error)" '#FFF44336'
         }
@@ -13949,7 +13947,7 @@ ingress:
     Write-Host "`n  [OK] Feste oeffentliche URL: https://$host_" -ForegroundColor Green
     Write-Host "  Config: $cfgPath | Credentials: $credFile" -ForegroundColor DarkGray
     Write-Host "  Hinweis: Miniflux muss lokal auf Port 8080 laufen (Docker-Stack)." -ForegroundColor DarkYellow
-    if (Confirm-SysPilot 'Miniflux oeffnen?') { Start-Process "https://$host_" }
+    if (Confirm-SysPilot 'Miniflux oeffnen?') { Open-SysPilotTarget "https://$host_"}
     Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
 }
 
@@ -13999,7 +13997,7 @@ function Show-SysPilotTailscaleFunnel {
     if ($probe -match 'not enabled|funnel\?node=') {
         $m = [regex]::Match($probe, 'https://\S+funnel\?node=\S+')
         Write-Host "`n  Funnel muss einmalig aktiviert werden - Browser-Link:" -ForegroundColor Cyan
-        if ($m.Success) { Write-Host "  $($m.Value)" -ForegroundColor Yellow; Start-Process $m.Value }
+        if ($m.Success) { Write-Host "  $($m.Value)" -ForegroundColor Yellow; Open-SysPilotTarget $m.Value}
         Write-Host "  Nach dem Klick hier Enter druecken." -ForegroundColor DarkGray
         Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
     }
@@ -14032,7 +14030,7 @@ function Show-SysPilotTailscaleFunnel {
         Write-Host "  Laeuft automatisch mit Windows (tailscaled-Service)." -ForegroundColor DarkGray
         Write-Host "  Abschalten: tailscale funnel --https=443 off" -ForegroundColor DarkGray
         Set-Clipboard -Value $url
-        if (Confirm-SysPilot 'Miniflux im Browser oeffnen?') { Start-Process $url }
+        if (Confirm-SysPilot 'Miniflux im Browser oeffnen?') { Open-SysPilotTarget $url}
     } else {
         Write-Host "  [!] DNS-Name nicht ermittelbar - 'tailscale status' pruefen." -ForegroundColor Yellow
     }
@@ -14166,7 +14164,7 @@ function Show-SysPilotMinifluxDoctor {
             Write-Host "  [WARN] Docker CLI da, Daemon nicht bereit" -ForegroundColor Yellow; $issues++
             if (Confirm-SysPilot 'Docker Desktop starten und 60s warten?') {
                 $dd = "$env:ProgramFiles\Docker\Docker\Docker Desktop.exe"
-                if (Test-Path $dd) { Start-Process $dd; Write-Host "  Warte auf Daemon ..." -ForegroundColor DarkGray
+                if (Test-Path $dd) { Open-SysPilotTarget $dd; Write-Host "  Warte auf Daemon ..." -ForegroundColor DarkGray
                     $w=0; while($w -lt 90){ Start-Sleep 5; $w+=5; try{ if((& docker version --format '{{.Server.Version}}' 2>$null)){$dok=$true;break} }catch{} }
                     if($dok){Write-Host "  [ OK ] Docker Daemon jetzt bereit" -ForegroundColor Green}else{Write-Host "  [FAIL] Daemon kam nicht hoch - Docker Desktop evtl. EULA/Update noetig" -ForegroundColor Red}
                 } else { Write-Host "  [FAIL] Docker Desktop.exe nicht gefunden - Installation noetig" -ForegroundColor Red }
@@ -14345,7 +14343,7 @@ function Show-SysPilotMinifluxSetup {
                     Write-Host "  (cloudflared tunnel login + tunnel create + route dns)." -ForegroundColor DarkGray
                     Set-Clipboard -Value $url
                     Write-Host "  URL wurde in die Zwischenablage kopiert." -ForegroundColor DarkGray
-                    if (Confirm-SysPilot 'Miniflux im Browser oeffnen?') { Start-Process $url }
+                    if (Confirm-SysPilot 'Miniflux im Browser oeffnen?') { Open-SysPilotTarget $url}
                 } else {
                     Write-Host "  [!] Keine Tunnel-URL in 45s - Log: $log" -ForegroundColor Red
                     Write-Host "  (Womöglich Laeuft Miniflux nicht - Port $localPort pruefen.)" -ForegroundColor DarkYellow
@@ -14492,7 +14490,7 @@ function Show-SysPilotMinifluxSetup {
                     $dd = "$env:ProgramFiles\Docker\Docker\Docker Desktop.exe"
                     if (Test-Path $dd) {
                         Write-Host "  Starte Docker Desktop (Daemon wird bereitgestellt) ..." -ForegroundColor Cyan
-                        Start-Process $dd
+                        Open-SysPilotTarget $dd
                         Write-Host "  Warte bis der Docker-Daemon bereit ist (30-90s) ..." -ForegroundColor DarkGray
                         $waited = 0
                         while ($waited -lt 120) {
@@ -14565,7 +14563,7 @@ volumes:
                         Write-Host "  Naechster Schritt: im Browser anmelden > Settings > Import OPML" -ForegroundColor DarkCyan
                         $opml = Export-SysPilotRssOpml
                         Write-Host "  Meine Feed-Vorschlaege als OPML: $opml" -ForegroundColor DarkCyan
-                        if (Confirm-SysPilot 'Miniflux jetzt im Browser oeffnen?') { Start-Process "http://localhost:$hostPort" }
+                        if (Confirm-SysPilot 'Miniflux jetzt im Browser oeffnen?') { Open-SysPilotTarget "http://localhost:$hostPort"}
                     } else { Write-Host "  [!] Stack-Start fehlgeschlagen: $($r.Error)" -ForegroundColor Red }
                 } finally { Pop-Location }
                 Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
@@ -15279,8 +15277,8 @@ function Install-SysPilotBrowserExtension {
     Write-Host "`n  Funktioniert mit der Herbert-API (muss laufen: SysPilot ->" -ForegroundColor DarkGray
     Write-Host "  KI-Assistenz -> Herbert-API + MCP -> API-Server starten)." -ForegroundColor DarkGray
     $open = Read-SysPilotInput 'Browser oeffnen? [c]hrome [f]irefox [Enter]=nein' '' 'Extension'
-    if ($open -eq 'c') { Start-Process 'chrome://extensions' }
-    elseif ($open -eq 'f') { Start-Process 'about:debugging#/runtime/this-firefox' }
+    if ($open -eq 'c') { Open-SysPilotTarget 'chrome://extensions'}
+    elseif ($open -eq 'f') { Open-SysPilotTarget 'about:debugging#/runtime/this-firefox'}
     return @{ Ok=$true; Message="Extension-Ordner: $dir" }
 }
 
@@ -15304,7 +15302,7 @@ function Show-SysPilotProviderKeyAssistant {
     Write-Host "`n  Oeffne Signup-Seite: $($sel.Signup)" -ForegroundColor Cyan
     Write-Host "  Hinweis: Account-Erstellung und Captcha musst du selbst" -ForegroundColor DarkYellow
     Write-Host "  erledigen (ohne Login kann SysPilot den Key nicht holen)." -ForegroundColor DarkYellow
-    Start-Process $sel.Signup
+    Open-SysPilotTarget $sel.Signup
     $key = Read-SysPilotInput "API-Key von $($sel.Name) einfuegen (leer = nur Provider ohne Key)" '' 'Provider-Key'
     $entry = @{
         Name = $sel.Name; BaseUrl = $sel.BaseUrl; Model = $sel.Model
@@ -15657,8 +15655,7 @@ function Show-SysPilotYoutubeKeyScout {
         Write-Host "`n  Oeffne Signup-Seite: $($sel.SignupUrl)" -ForegroundColor Cyan
         Write-Host '  WICHTIG: Account-Erstellung und Captcha musst du selbst' -ForegroundColor DarkYellow
         Write-Host '  erledigen - SysPilot kann sich nicht bei FremdProvidern einloggen.' -ForegroundColor DarkYellow
-        Start-Process $sel.SignupUrl
-    } else {
+        Open-SysPilotTarget $sel.SignupUrl} else {
         Write-Host "`n  Kein Signup-Link extrahiert - bitte manuell die Key-Seite suchen." -ForegroundColor Yellow
     }
     # Key: liegt im Katalog bereits einer vor (Key-Datei), wird
@@ -17119,7 +17116,7 @@ function Show-SysPilotKnowledgeJoinWizard {
     Write-Host "`n  Token wird benoetigt (GitHub -> Settings -> Developer settings ->" -ForegroundColor Yellow
     Write-Host "  Personal access tokens -> Fine-grained -> NUR dieses Repo, Recht: Contents read+write)." -ForegroundColor Yellow
     Write-Host '  Die Token-Seite wird jetzt im Browser geoeffnet:' -ForegroundColor Yellow
-    try { Start-Process 'https://github.com/settings/personal-access-tokens/new' } catch {}
+    try { Open-SysPilotTarget 'https://github.com/settings/personal-access-tokens/new'} catch {}
     $pat = Read-SysPilotInput 'PAT einfuegen (ghp_... oder github_pat_..., leer = abbrechen)' '' 'GitHub-Token'
     if (-not $pat) { return }
     $pat = $pat.Trim()
@@ -17171,7 +17168,7 @@ function Show-SysPilotKnowledgeOwnerSetup {
     if (-not $kcfg.Pat) {
         Write-Host '  Zuerst GitHub-Token eintragen (Menu: Wissen > Team beitreten oder Token oben).' -ForegroundColor Yellow
         Write-Host '  Oeffne: https://github.com/settings/tokens/new?scopes=repo&description=SysPilot-Wissen' -ForegroundColor Yellow
-        try { Start-Process 'https://github.com/settings/tokens/new?scopes=repo&description=SysPilot-Wissen' } catch {}
+        try { Open-SysPilotTarget 'https://github.com/settings/tokens/new?scopes=repo&description=SysPilot-Wissen'} catch {}
         $pat = Read-SysPilotInput 'GitHub-Token (repo-Scope) einfuegen, leer = abbrechen' '' 'GitHub-Token'
         if (-not $pat) { return }
         Set-SysPilotKnowledgeConfig -Pat $pat.Trim()
@@ -17203,7 +17200,7 @@ function Show-SysPilotKnowledgeOwnerSetup {
         }
     }
     Write-Host "`n  Team-Einladung: Repo -> Settings -> Collaborators -> Add people`n  -> GitHub-Username des Members eintragen (oder Invite-Link kopieren)." -ForegroundColor Cyan
-    try { Start-Process "https://github.com/$repo/settings/access" } catch {}
+    try { Open-SysPilotTarget "https://github.com/$repo/settings/access"} catch {}
     Write-Host "  Jeder Member braucht dann: SysPilot -> KI-Assistenz -> Herbert-API -> Wissen -> Team beitreten`n  (Repo-Link + eigenes GitHub-PAT, Contents read+write auf NUR diesem Repo)." -ForegroundColor DarkGray
     Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
 }

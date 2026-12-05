@@ -137,7 +137,7 @@ function Show-SysPilotWizTreeMenu {
         switch ($sel) {
             'start'   { Start-SysPilotWizTree; Read-SysPilotChoice 'Weiter mit Enter' | Out-Null }
             'install' { [void](Install-SysPilotWizTree); Read-SysPilotChoice 'Weiter mit Enter' | Out-Null }
-            'web'     { Start-Process 'https://diskanalyzer.com'; Read-SysPilotChoice 'Weiter mit Enter' | Out-Null }
+            'web'     { Open-SysPilotTarget 'https://diskanalyzer.com'; Read-SysPilotChoice 'Weiter mit Enter' | Out-Null }
         }
     }
 }

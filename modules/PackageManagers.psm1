@@ -1334,14 +1334,14 @@ function Show-SysPilotWslMenu {
                 if (Install-SysPilotWslManager) {
                     if (Confirm-SysPilot "WSL Manager jetzt starten?") {
                         $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'WSLManager.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
-                        if ($exe) { Start-Process $exe.FullName }
+                        if ($exe) { Open-SysPilotTarget $exe.FullName}
                     }
                 }
                 Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
             }
             'start-manager' {
                 $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'WSLManager.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
-                if ($exe) { Start-Process $exe.FullName; Write-Host "  Gestartet." -ForegroundColor Green }
+                if ($exe) { Open-SysPilotTarget $exe.FullName; Write-Host "  Gestartet." -ForegroundColor Green }
                 else { Write-Host "  [!] WSL Manager nicht installiert - zuerst installieren." -ForegroundColor Yellow }
                 Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
             }
@@ -1569,13 +1569,12 @@ function Show-SysPilotUnigetUi {
     if ($found -and $found.Path) {
         Write-Host "  UniGetUI gefunden: $($found.Path)" -ForegroundColor Green
         if (Confirm-SysPilot 'UniGetUI jetzt starten?') {
-            Start-Process $found.Path
-        }
+            Open-SysPilotTarget $found.Path}
         return
     }
     if (Confirm-SysPilot 'UniGetUI herunterladen und installieren? (~150MB portables ZIP)') {
         $path = Install-SysPilotPortableApp -App $app
-        if ($path) { Start-Sleep -Seconds 1; Start-Process $path }
+        if ($path) { Start-Sleep -Seconds 1; Open-SysPilotTarget $path}
     }
 }
 
@@ -1599,8 +1598,7 @@ function Show-SysPilotPmCompanionCatalogs {
     $k = $kataloge | Where-Object Id -eq $sel | Select-Object -First 1
     if ($k) {
         Write-Host "  Oeffne $($k.Name) ..." -ForegroundColor Cyan
-        Start-Process $k.Url
-    }
+        Open-SysPilotTarget $k.Url}
 }
 
 function Show-SysPilotPmCompanionsMenu {
@@ -1640,8 +1638,7 @@ function Show-SysPilotPmCompanionsMenu {
                     Write-Host "  Installiert, aber Pfad nicht gefunden - Startmenue pruefen." -ForegroundColor Yellow
                 } elseif ($found) {
                     Write-Host "  Starte Chocolatey GUI ..." -ForegroundColor Cyan
-                    Start-Process $found
-                } else {
+                    Open-SysPilotTarget $found} else {
                     if (Confirm-SysPilot 'Chocolatey GUI installieren? (offizielles Paket, ~50MB)') {
                         [void](Install-SysPilotChocoGui)
                     }
@@ -1654,8 +1651,7 @@ function Show-SysPilotPmCompanionsMenu {
                     Write-Host "  Installiert, aber Pfad nicht gefunden - Startmenue pruefen." -ForegroundColor Yellow
                 } elseif ($found) {
                     Write-Host "  Starte OuiGui Chocolatey ..." -ForegroundColor Cyan
-                    Start-Process $found
-                } else {
+                    Open-SysPilotTarget $found} else {
                     if (Confirm-SysPilot 'OuiGui Chocolatey installieren? (Community-GUI, choco-Paket)') {
                         [void](Install-SysPilotOuiGui)
                     }

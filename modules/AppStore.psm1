@@ -962,7 +962,7 @@ $q.Enqueue('DONE')
             $d.Foreground=[Windows.Media.BrushConverter]::new().ConvertFrom('#FF9E9E9E'); $d.TextTrimming='CharacterEllipsis'
             [void]$sp.Children.Add($n); [void]$sp.Children.Add($d)
             $item.Content=$sp
-            $item.Add_MouseDoubleClick({ param($s,$ev) if($s.Tag){Start-Process ([string]$s.Tag)} })
+            $item.Add_MouseDoubleClick({ param($s,$ev) if($s.Tag){Open-SysPilotTarget ([string]$s.Tag)} })
             [void]$fc.ResultList.Items.Add($item)
         }
         if($links.Count -eq 0){ & $setStatus 'Keine Treffer gefunden.' '#FFFFB74D' }
@@ -971,7 +971,7 @@ $q.Enqueue('DONE')
 
     $openSel = { param($s,$ev)
         $it=$fc.ResultList.SelectedItem; if(-not $it -or -not $it.Tag){& $setStatus 'Bitte einen Treffer auswaehlen.' '#FFFFB74D';return}
-        Start-Process ([string]$it.Tag)
+        Open-SysPilotTarget ([string]$it.Tag)
     }
     $fc.BtnOpen.Add_Click($openSel)
     $fc.BtnAgain.Add_Click({ & $startSearch })
@@ -1217,7 +1217,7 @@ function Show-SysPilotAppStoreWindow {
         $url = [string]$(if($e.Page){$e.Page}else{''})
         if($url){
             $bOpen = New-Object Windows.Controls.Button; $bOpen.Content='Seite oeffnen'; $bOpen.Padding='14,5'; $bOpen.Margin='6,0,0,0'
-            $bOpen.Tag=$url; $bOpen.Add_Click({param($s,$ev) Start-Process ([string]$s.Tag)})
+            $bOpen.Tag=$url; $bOpen.Add_Click({param($s,$ev) Open-SysPilotTarget ([string]$s.Tag)})
             [void]$btns.Children.Add($bOpen)
         }
         $bDl = New-Object Windows.Controls.Button; $bDl.Content='SmartDownload'; $bDl.Padding='14,5'; $bDl.Margin='6,0,0,0'
@@ -1412,7 +1412,7 @@ function Show-SysPilotAppStoreWindow {
                 $b2 = New-Object Windows.Controls.Button
                 $b2.Content='Oeffnen'; $b2.FontSize='10'; $b2.Padding='10,2'; $b2.Margin='4,0,0,0'
                 $b2.Tag = $url
-                $b2.Add_Click({ param($s,$ev) Start-Process ([string]$s.Tag) })
+                $b2.Add_Click({ param($s,$ev) Open-SysPilotTarget ([string]$s.Tag) })
                 [void]$btns2.Children.Add($b2)
             }
             $sp.Children.Add($btns) | Out-Null

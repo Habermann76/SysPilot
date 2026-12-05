@@ -1193,8 +1193,7 @@ function Show-SysPilotWebCatalogs {
                 Show-SysPilotNinitePicker
             } else {
                 Write-Host "  Oeffne $($p.Name) ..." -ForegroundColor Cyan
-                Start-Process $p.Url
-            }
+                Open-SysPilotTarget $p.Url}
             Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
         }
     }
@@ -1230,7 +1229,7 @@ function Show-SysPilotWebCatalogSearch {
         return
     }
     if ($sel -eq 'heise') {
-        Start-Process "https://www.heise.de/download/?suchbegriff=$([Uri]::EscapeDataString($q))"
+        Open-SysPilotTarget "https://www.heise.de/download/?suchbegriff=$([Uri]::EscapeDataString($q))"
         return
     }
     if ($sel -eq 'pm') {
@@ -1248,7 +1247,7 @@ function Show-SysPilotWebCatalogSearch {
             $r = Invoke-WebRequest -Uri $direct -UseBasicParsing -TimeoutSec 12 -Headers @{ 'User-Agent'='Mozilla/5.0' }
             if ($r.StatusCode -eq 200 -and $r.Content -match '<title>([^<]+)</title>' -and $Matches[1] -notmatch 'not found|404') {
                 Write-Host "  MajorGeeks-Seite gefunden: $($Matches[1].Trim())" -ForegroundColor Green
-                if ((Confirm-SysPilot "MajorGeeks-Seite direkt oeffnen?`n$direct")) { Start-Process $direct; return }
+                if ((Confirm-SysPilot "MajorGeeks-Seite direkt oeffnen?`n$direct")) { Open-SysPilotTarget $direct; return }
             }
         } catch { }
     }
@@ -1260,7 +1259,7 @@ function Show-SysPilotWebCatalogSearch {
         @{ Label="Google-Suche: $q";              Color='Yellow'; Tag="https://www.google.com/search?q=$eq" }
     )
     $eng = Show-SysPilotArrowMenu -Items $engines -Title "Suchmaschine ($($prov.Label))" -Footer 'Enter = oeffnen, Esc = zurueck'
-    if ($eng) { Start-Process $eng }
+    if ($eng) { Open-SysPilotTarget $eng}
 }
 
 # =====================================================================
@@ -1388,8 +1387,7 @@ function Show-SysPilotAiAlternativesMenu {
     if ($sel -eq '__engines') { Start-SysPilotAiSearch -Query "$Query forks alternatives open source download"; return }
     if ($sel.Url) {
         Write-Host "  Oeffne $($sel.Kind): $($sel.Url)" -ForegroundColor Cyan
-        Start-Process $sel.Url
-    } else {
+        Open-SysPilotTarget $sel.Url} else {
         Write-Host "  Kein Link in der KI-Antwort fuer $($sel.Name)" -ForegroundColor Yellow
     }
     Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
@@ -1585,8 +1583,7 @@ function Show-SysPilotWebSourceVersionsMenu {
     }
     if ($sel) {
         Write-Host "  Oeffne $($sel.Source): $($sel.Url)" -ForegroundColor Cyan
-        Start-Process $sel.Url
-    }
+        Open-SysPilotTarget $sel.Url}
 }
 
 # =====================================================================
@@ -1836,7 +1833,7 @@ function Show-SysPilotCatalogAppDetail {
                     Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
                 }
             }
-            'page'   { Start-Process $App.Page }
+            'page'   { Open-SysPilotTarget $App.Page}
         }
     }
 }
@@ -1932,7 +1929,7 @@ function Invoke-SysPilotCatalogGithub {
     $rel = Get-SysPilotGithubLatest -Repo $App.Gh
     if (-not $rel.Ok) {
         Write-Host "  [!] GitHub-API: $($rel.Error)" -ForegroundColor Red
-        if ($App.Page) { if (Confirm-SysPilot "Stattdessen offizielle Seite oeffnen?") { Start-Process $App.Page } }
+        if ($App.Page) { if (Confirm-SysPilot "Stattdessen offizielle Seite oeffnen?") { Open-SysPilotTarget $App.Page} }
         Read-SysPilotChoice 'Weiter mit Enter' | Out-Null; return
     }
 
@@ -1962,7 +1959,7 @@ function Invoke-SysPilotCatalogGithub {
     $a = Show-SysPilotArrowMenu -Items $acts -Title "$($App.Name) $($rel.Version)" -Footer 'Enter = Aktion, Esc = zurueck'
     if ($null -eq $a -or $a -eq 'back') { return }
 
-    if ($a -eq 'page') { Start-Process "https://github.com/$($App.Gh)/releases/latest"; Read-SysPilotChoice 'Weiter' | Out-Null; return }
+    if ($a -eq 'page') { Open-SysPilotTarget "https://github.com/$($App.Gh)/releases/latest"; Read-SysPilotChoice 'Weiter' | Out-Null; return }
 
     $dlDir = Join-Path $env:USERPROFILE 'Downloads'
     $out = Join-Path $dlDir $asset.name
@@ -1981,7 +1978,7 @@ function Invoke-SysPilotCatalogGithub {
     if ($asset.name -match '\.(exe|msi|bat|cmd)$') {
         if (Confirm-SysPilot "Installer jetzt ausfuehren?") {
             if ($asset.name -match '\.msi$') { Start-Process msiexec.exe -ArgumentList "/i `"$out`"" }
-            else { Start-Process $out }
+            else { Open-SysPilotTarget $out}
         } else {
             Write-Host "  Datei liegt unter: $out" -ForegroundColor DarkGray
         }
@@ -2001,7 +1998,7 @@ function Invoke-SysPilotCatalogMajorGeeks {
     $asset = Get-SysPilotMajorGeeksAsset -DetailsUrl $App.Mg -VersionPattern '([\d]+\.[\d.]+)' -AssetName ''
     if (-not $asset) {
         Write-Host "  [!] MajorGeeks-Seite nicht auswertbar - Seite oeffnen?" -ForegroundColor Yellow
-        if (Confirm-SysPilot "MajorGeeks-Seite im Browser oeffnen?") { Start-Process "https://www.majorgeeks.com/files/details/$($App.Mg).html" }
+        if (Confirm-SysPilot "MajorGeeks-Seite im Browser oeffnen?") { Open-SysPilotTarget "https://www.majorgeeks.com/files/details/$($App.Mg).html"}
         Read-SysPilotChoice 'Weiter' | Out-Null; return
     }
     Write-Host "  Version: $($asset.Version)" -ForegroundColor Green
@@ -2388,7 +2385,7 @@ function Start-SysPilotAiSearch {
         @{ Label = "Copilot (Microsoft): $Query";                         Color = 'Cyan';   Tag = "https://copilot.microsoft.com/?q=$q" }
     )
     $sel = Show-SysPilotArrowMenu -Items $engines -Title 'KI-Suche' -Footer 'Enter = im Browser oeffnen, Esc = abbruch'
-    if ($sel) { Start-Process $sel }
+    if ($sel) { Open-SysPilotTarget $sel}
 }
 
 function Find-SysPilotCatalogSearch {
@@ -3106,13 +3103,13 @@ sonst nenne die beste manuelle Update-Moeglichkeit. Antworte KURZ auf Deutsch:
         $i = $fc.ResultList.SelectedIndex
         if ($i -lt 0 -or $i -ge $script:fuResults.Count) { return }
         $u = [string]$script:fuResults[$i].Url
-        if ($u) { Start-Process $u } else { & $setStatus 'Dieses Ergebnis hat keinen Direktlink - siehe Protokoll.' '#FFFFB74D' }
+        if ($u) { Open-SysPilotTarget $u} else { & $setStatus 'Dieses Ergebnis hat keinen Direktlink - siehe Protokoll.' '#FFFFB74D' }
     })
     $fc.ResultList.Add_MouseDoubleClick({
         $i = $fc.ResultList.SelectedIndex
         if ($i -lt 0 -or $i -ge $script:fuResults.Count) { return }
         $u = [string]$script:fuResults[$i].Url
-        if ($u) { Start-Process $u }
+        if ($u) { Open-SysPilotTarget $u}
     })
     $fc.BtnRemove.Add_Click({
         $w = $fc.FailList.SelectedItem
@@ -4106,7 +4103,7 @@ $oq.Enqueue([pscustomobject]@{Type='prog';Idx=$tot;Total=$tot;Name='';Kind='Inst
         $w = $sel[0]; $kind = [string]$w.Kind; $a = $w.Orig
         if ($kind -eq 'web') {
             $u = [string]$a.Url
-            if ($u) { Start-Process $u; & $ucLog "Web-Treffer geoeffnet: $u" } else { & $setStatus 'Kein Link vorhanden.' '#FFFFB74D' }
+            if ($u) { Open-SysPilotTarget $u; & $ucLog "Web-Treffer geoeffnet: $u" } else { & $setStatus 'Kein Link vorhanden.' '#FFFFB74D' }
             return
         }
         if ($kind -eq 'winget') {
@@ -4159,7 +4156,7 @@ $oq.Enqueue([pscustomobject]@{Type='prog';Idx=1;Total=1;Name='';Kind='Install'})
     $fc.BtnStoreDl.Add_Click({
         $w = $fc.StoreList.SelectedItem; if(-not $w){return}
         if ($w.Kind -eq 'web') {
-            $u=[string]$w.Orig.Url; if($u){Start-Process $u}else{& $setStatus 'Kein Link vorhanden.' '#FFFFB74D'}
+            $u=[string]$w.Orig.Url; if($u){Open-SysPilotTarget $u}else{& $setStatus 'Kein Link vorhanden.' '#FFFFB74D'}
             return
         }
         & $startKiSearch ([string]$w.Name) ([string]$(if($w.Kind -eq 'winget'){$w.Orig.Id}else{$w.Orig.WingetId})) ''
@@ -4171,8 +4168,7 @@ $oq.Enqueue([pscustomobject]@{Type='prog';Idx=1;Total=1;Name='';Kind='Install'})
         if ($w.Kind -eq 'catalog') { $u=[string]$w.Orig.Page }
         elseif ($w.Orig.PSObject.Properties['Url']) { $u=[string]$w.Orig.Url }
         if(-not $u){ $u="https://www.bing.com/search?q=" + [uri]::EscapeDataString($w.Name) }
-        Start-Process $u
-    }.GetNewClosure())
+        Open-SysPilotTarget $u}.GetNewClosure())
 
     # ===== "Mehr"-Menue: alle Sekundaer-Funktionen gebuendelt =====
     $fc.BtnMore.Add_Click({

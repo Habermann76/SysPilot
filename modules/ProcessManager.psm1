@@ -106,7 +106,7 @@ function Start-SysPilotProcessPick {
         }
     }
     try {
-        Start-Process $path
+        Open-SysPilotTarget $path
         Write-Host "  [OK] Gestartet: $path" -ForegroundColor Green
         Write-SysPilotLog "Prozess gestartet: $path"
     } catch {

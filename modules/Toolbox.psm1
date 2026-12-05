@@ -136,7 +136,7 @@ function Update-SysPilotWindows {
     try {
         Start-Process 'UsoClient.exe' -ArgumentList 'StartInteractiveScan' -ErrorAction SilentlyContinue
     } catch { }
-    Start-Process 'ms-settings:windowsupdate'
+    Open-SysPilotTarget 'ms-settings:windowsupdate'
     Write-Host '  [OK] Update-Suche gestartet, Einstellungen geoeffnet.' -ForegroundColor Green
     Write-Host '  Die Suche dauert ein paar Minuten - Ergebnisse siehst du im Einstellungen-Fenster.' -ForegroundColor DarkGray
 }
