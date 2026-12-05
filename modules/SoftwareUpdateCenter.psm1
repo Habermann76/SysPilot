@@ -1667,14 +1667,14 @@ function Show-SysPilotUpdateScan {
         Write-Host "  -> $($row.Name) ($($row.Id)): $($row.Installed) -> $($row.Available)" -ForegroundColor Cyan
         if ($row.Source -eq 'chocolatey' -and $choco) {
             $cr = Invoke-SysPilotChocoUpgradeAuto -Pkg $row.Id
-            if ($cr.Ok) { $okN++; Remove-SysPilotFailedUpdate -Id $row.Id }
+            if ($cr.Ok) { $okN++; Remove-SysPilotFailedUpdate -Id $row.Id; Register-SysPilotResolvedUpdate -Id $row.Id -Version $row.Available }
             else { $failN++; Add-SysPilotFailedUpdate -Row $row -Error $cr.Error; Write-Host ("     FEHLER: {0}" -f $cr.Error) -ForegroundColor Red }
             continue
         }
         if ([string]$row.Source -like 'pm:*') {
             Write-Host "     PM-Update via $($row.Source) ..." -ForegroundColor DarkGray
             $pr = Invoke-SysPilotPmUpgrade -Row $row
-            if ($pr.Ok) { Write-Host ("     OK ({0:N0}s)" -f ($pr.Ms/1000)) -ForegroundColor Green; $okN++; Remove-SysPilotFailedUpdate -Id $row.Id }
+            if ($pr.Ok) { Write-Host ("     OK ({0:N0}s)" -f ($pr.Ms/1000)) -ForegroundColor Green; $okN++; Remove-SysPilotFailedUpdate -Id $row.Id; Register-SysPilotResolvedUpdate -Id $row.Id -Version $row.Available }
             else { Write-Host ("     FEHLER: {0}" -f $pr.Error) -ForegroundColor Red; $failN++; Add-SysPilotFailedUpdate -Row $row -Error $pr.Error }
             continue
         }
@@ -1705,7 +1705,7 @@ function Show-SysPilotUpdateScan {
             $sw.Stop()
             if ($okU) {
                 Write-Host ("     OK ({0:N0}s)" -f $sw.Elapsed.TotalSeconds) -ForegroundColor Green
-                $okN++; Remove-SysPilotFailedUpdate -Id $row.Id
+                $okN++; Remove-SysPilotFailedUpdate -Id $row.Id; Register-SysPilotResolvedUpdate -Id $row.Id -Version $row.Available
             } else {
                 Write-Host ("     FEHLER ({0:N0}s): {1}" -f $sw.Elapsed.TotalSeconds, $errTxt) -ForegroundColor Red
                 if ($tailTxt) { Write-Host ($tailTxt.Substring([Math]::Max(0,$tailTxt.Length-500))) -ForegroundColor DarkGray }
@@ -2047,6 +2047,7 @@ function Invoke-SysPilotAutoUpdate {
     $upState = Read-SysPilotUpdateState
     $failedMap = @{}
     foreach ($f in @($upState.Failed)) { $failedMap[$f.Id.ToLower()] = $f }
+    $resMap = Get-SysPilotResolvedUpdateMap
     $explicitItems = @{}
     if ($upState.Items) { foreach ($p in $upState.Items.PSObject.Properties) { $explicitItems[$p.Name.ToLower()] = $true } }
     if ($uniq.Count -eq 0) {
@@ -2062,6 +2063,12 @@ function Invoke-SysPilotAutoUpdate {
             if (-not $Quiet) { Write-Host "     uebersprungen (winget kann nicht - siehe Fehlgeschlagene Updates)" -ForegroundColor DarkGray }
             continue
         }
+        $rv = $resMap[$row.Id.ToLower()]
+        if ($rv -and ([string]$row.Available).Trim() -ieq ([string]$rv).Trim()) {
+            Write-SysPilotLog "AutoUpdate SKIP (bereits aktualisiert auf $rv): $($row.Name)"
+            if (-not $Quiet) { Write-Host "     uebersprungen (bereits aktualisiert)" -ForegroundColor DarkGray }
+            continue
+        }
         if ($pref.Mode -eq 'manual') {
             Write-SysPilotLog "AutoUpdate SKIP (manuell markiert): $($row.Name)"
             if (-not $Quiet) { Write-Host "     uebersprungen (manuell markiert)" -ForegroundColor DarkGray }
@@ -2073,14 +2080,14 @@ function Invoke-SysPilotAutoUpdate {
         if ($row.Source -eq 'chocolatey' -and $choco) {
             $cr = Invoke-SysPilotChocoUpgradeAuto -Pkg $row.Id -Quiet
             $sw.Stop()
-            if ($cr.Ok) { $res.Ok++; Remove-SysPilotFailedUpdate -Id $row.Id; Write-SysPilotLog ("AutoUpdate choco OK{0}: {1} in {2:N0}s" -f $(if($cr.Note){" ($($cr.Note))"}else{''}), $row.Name, $sw.Elapsed.TotalSeconds) }
+            if ($cr.Ok) { $res.Ok++; Remove-SysPilotFailedUpdate -Id $row.Id; Register-SysPilotResolvedUpdate -Id $row.Id -Version $row.Available; Write-SysPilotLog ("AutoUpdate choco OK{0}: {1} in {2:N0}s" -f $(if($cr.Note){" ($($cr.Note))"}else{''}), $row.Name, $sw.Elapsed.TotalSeconds) }
             else { $res.Fail++; $res.Errors += "$($row.Name): $($cr.Error)"; Add-SysPilotFailedUpdate -Row $row -Error $cr.Error; Write-SysPilotLog "AutoUpdate choco FAIL: $($row.Name) in $($sw.Elapsed.TotalSeconds.ToString('N0'))s - $($cr.Error)" }
             continue
         }
         if ([string]$row.Source -like 'pm:*') {
             $pr = Invoke-SysPilotPmUpgrade -Row $row -Silent
             $sw.Stop()
-            if ($pr.Ok) { $res.Ok++; Remove-SysPilotFailedUpdate -Id $row.Id; Write-SysPilotLog "AutoUpdate PM OK: $($row.Name) in $([math]::Round($pr.Ms/1000))s" }
+            if ($pr.Ok) { $res.Ok++; Remove-SysPilotFailedUpdate -Id $row.Id; Register-SysPilotResolvedUpdate -Id $row.Id -Version $row.Available; Write-SysPilotLog "AutoUpdate PM OK: $($row.Name) in $([math]::Round($pr.Ms/1000))s" }
             else { $res.Fail++; $res.Errors += "$($row.Name): $($pr.Error)"; Add-SysPilotFailedUpdate -Row $row -Error $pr.Error; Write-SysPilotLog "AutoUpdate PM FAIL: $($row.Name) - $($pr.Error)" }
             continue
         }
@@ -2089,13 +2096,13 @@ function Invoke-SysPilotAutoUpdate {
                 $args = @('upgrade','--id',$row.Id,'--exact','--accept-package-agreements','--accept-source-agreements')
                 $er = Invoke-SysPilotWingetElevated -ArgList $args
                 $sw.Stop()
-                if ($er.Ok) { $res.Ok++; Remove-SysPilotFailedUpdate -Id $row.Id; Write-SysPilotLog "AutoUpdate OK (admin): $($row.Name)" }
+                if ($er.Ok) { $res.Ok++; Remove-SysPilotFailedUpdate -Id $row.Id; Register-SysPilotResolvedUpdate -Id $row.Id -Version $row.Available; Write-SysPilotLog "AutoUpdate OK (admin): $($row.Name)" }
                 else { $res.Fail++; $res.Errors += "$($row.Name): admin $($er.Error)"; Add-SysPilotFailedUpdate -Row $row -Error "admin: $($er.Error)" }
                 continue
             }
             $r = Invoke-SysPilotWingetUpdateAuto -Row $row -Silent:$useSilent -TimeoutSec 900 -AllowElevated -Quiet
             $sw.Stop()
-            if ($r.Ok) { $res.Ok++; Remove-SysPilotFailedUpdate -Id $row.Id; Write-SysPilotLog ("AutoUpdate OK{0}{1}: {2} in {3:N0}s" -f $(if($r.Elevated){' (admin)'}else{''}), $(if($r.Via){" via $($r.Via)"}else{''}), $row.Name, $sw.Elapsed.TotalSeconds) }
+            if ($r.Ok) { $res.Ok++; Remove-SysPilotFailedUpdate -Id $row.Id; Register-SysPilotResolvedUpdate -Id $row.Id -Version $row.Available; Write-SysPilotLog ("AutoUpdate OK{0}{1}: {2} in {3:N0}s" -f $(if($r.Elevated){' (admin)'}else{''}), $(if($r.Via){" via $($r.Via)"}else{''}), $row.Name, $sw.Elapsed.TotalSeconds) }
             else { $res.Fail++; $res.Errors += "$($row.Name): $($r.Error)"; Add-SysPilotFailedUpdate -Row $row -Error $r.Error -Kind $r.Kind; Write-SysPilotLog "AutoUpdate FAIL ($($r.Kind)): $($row.Name) in $($sw.Elapsed.TotalSeconds.ToString('N0'))s - $($r.Error)" }
         }
     }
@@ -2162,16 +2169,24 @@ function Add-SysPilotFailedUpdate {
     param([Parameter(Mandatory)]$Row, [string]$Error = '', [string]$Kind = '')
     $st = Read-SysPilotUpdateState
     $id = [string]$Row.Id
+    # Neuer Fehlschlag: evtl. zuvor als resolved gefuehrten Eintrag
+    # zuruecksetzen, damit die App wieder in der Pending-Liste auftaucht.
+    if ($st.PSObject.Properties['Resolved'] -and $st.Resolved.PSObject.Properties[$id]) {
+        $st.Resolved.PSObject.Properties.Remove($id)
+    }
     $existing = @($st.Failed) | Where-Object { $_.Id -eq $id } | Select-Object -First 1
     if ($existing) {
         $existing.Count = [int]$existing.Count + 1
         $existing.LastTry = (Get-Date).ToString('s')
         $existing.Error = $Error
         if ($Kind) { $existing.Kind = $Kind }
+        if ($Row.Available) { $existing.Available = [string]$Row.Available }
+        if ($Row.Installed) { $existing.Installed = [string]$Row.Installed }
     } else {
         $st.Failed = @($st.Failed) + [pscustomobject]@{
             Id = $id; Name = [string]$Row.Name; Source = [string]$Row.Source
             Error = $Error; LastTry = (Get-Date).ToString('s'); Count = 1; Kind = $Kind
+            Available = [string]$Row.Available; Installed = [string]$Row.Installed
         }
     }
     Write-SysPilotUpdateState $st
@@ -2184,6 +2199,39 @@ function Remove-SysPilotFailedUpdate {
     $before = @($st.Failed).Count
     $st.Failed = @($st.Failed | Where-Object { $_.Id -ne $Id })
     if (@($st.Failed).Count -ne $before) { Write-SysPilotUpdateState $st }
+}
+
+# Resolved: erfolgreich installierte Updates (Id -> Version). Der Scan
+# unterdrueckt Rows, deren Available-Version bereits als geloest gilt -
+# sonst listet winget Apps weiter, die per Auto-Fix/manuell aktuell sind.
+function Get-SysPilotResolvedUpdateMap {
+    $st = Read-SysPilotUpdateState
+    $map = @{}
+    if ($st.PSObject.Properties['Resolved'] -and $st.Resolved) {
+        foreach ($p in $st.Resolved.PSObject.Properties) {
+            $map[$p.Name.ToLower()] = [string]$p.Value.Version
+        }
+    }
+    return $map
+}
+
+function Register-SysPilotResolvedUpdate {
+    param([Parameter(Mandatory)][string]$Id, [string]$Version = '')
+    $Version = "$Version".Trim()
+    if (-not $Version) { return }
+    $st = Read-SysPilotUpdateState
+    if (-not $st.PSObject.Properties['Resolved']) {
+        $st | Add-Member -NotePropertyName Resolved -NotePropertyValue ([pscustomobject]@{}) -Force
+    }
+    $st.Resolved | Add-Member -NotePropertyName $Id -NotePropertyValue ([pscustomobject]@{ Version = $Version; When = (Get-Date).ToString('s') }) -Force
+    # Cap: aelteste Eintraege fallen raus
+    $props = @($st.Resolved.PSObject.Properties)
+    if ($props.Count -gt 300) {
+        $oldest = $props | Sort-Object { [string]$_.Value.When } | Select-Object -First ($props.Count - 300)
+        foreach ($p in $oldest) { $st.Resolved.PSObject.Properties.Remove($p.Name) }
+    }
+    Write-SysPilotUpdateState $st
+    Write-SysPilotLog "UpdateCenter RESOLVED: $Id -> $Version"
 }
 
 function Sync-SysPilotFailedUpdates {
@@ -2781,7 +2829,9 @@ function Show-SysPilotFailedUpdatesWindow {
             $fix = $(if($res -and $res.Fix){$res.Fix}else{$null})
             $fc.ProgBar.IsIndeterminate=$false;$fc.ProgBar.Minimum=0;$fc.ProgBar.Maximum=100;$fc.ProgBar.Value=100
             if ($res -and $res.Ok) {
+                $fav = [string](@(Read-SysPilotUpdateState.Failed) | Where-Object { $_.Id -eq $selId } | Select-Object -First 1).Available
                 Remove-SysPilotFailedUpdate -Id $selId
+                if ($fav) { Register-SysPilotResolvedUpdate -Id $selId -Version $fav }
                 & $setStatus "Auto-Fix erfolgreich: $($fix.Detail) - Eintrag entfernt." '#FF81C784'
             } else {
                 $det = $(if($fix){[string]$fix.Detail}else{[string]$res.Err})
@@ -2800,7 +2850,9 @@ function Show-SysPilotFailedUpdatesWindow {
         $selId = [string]$script:fuRetryId
         $script:fuRetryId = ''
         if ($res -and $res.Ok) {
+            $fav = [string](@(Read-SysPilotUpdateState.Failed) | Where-Object { $_.Id -eq $selId } | Select-Object -First 1).Available
             Remove-SysPilotFailedUpdate -Id $selId
+            if ($fav) { Register-SysPilotResolvedUpdate -Id $selId -Version $fav }
             & $setStatus 'Update erfolgreich - Eintrag entfernt.' '#FF81C784'
         } else {
             $errTxt = $(if ($res) { [string]$res.Err } else { 'unbekannt' })
@@ -3789,16 +3841,24 @@ $oq.Enqueue([pscustomobject]@{Type='search';Res=$r})
                     foreach ($f in @($ust.Failed)) { $fc.ucFailedMap[[string]$f.Id.ToLower()] = $f }
                     $fc.ucExplicit = @{}
                     if ($ust.Items) { foreach ($p in $ust.Items.PSObject.Properties) { $fc.ucExplicit[[string]$p.Name.ToLower()] = $true } }
+                    $fc.ucResolvedMap = Get-SysPilotResolvedUpdateMap
                 }
                 $rid = [string]$r.Id.ToLower()
                 $fk = $fc.ucFailedMap[$rid]
                 $na = $fk -and $fk.Kind -in @('not-applicable','publisher') -and [int]$fk.Count -ge 2 -and -not $fc.ucExplicit[$rid]
-                $stTxt = $(if($na){ "manuell noetig (x$([int]$fk.Count))" } else { '' })
-                $fc.ucRows += [pscustomobject]@{ Name=[string]$r.Name; Installed=[string]$r.Installed; Available=[string]$r.Available; Source=$srcTxt; StatusText=$stTxt; Checked=(-not $na); Orig=$r }
+                # Bereits erfolgreich aktualisiert (Auto-Fix/manuell), winget
+                # meldet aber noch dieselbe Zielversion -> nicht mehr listen.
+                $resV = $fc.ucResolvedMap[$rid]
+                $done = $resV -and ([string]$r.Available).Trim() -ieq ([string]$resV).Trim()
+                $stTxt = $(if($na){ "manuell noetig (x$([int]$fk.Count))" } elseif($done){ 'bereits aktualisiert' } else { '' })
+                $fc.ucRows += [pscustomobject]@{ Name=[string]$r.Name; Installed=[string]$r.Installed; Available=[string]$r.Available; Source=$srcTxt; StatusText=$stTxt; Checked=(-not $na -and -not $done); Hidden=[bool]$done; Orig=$r }
                 & $refreshUpdList
             }
             'upd' {
-                foreach($w in $fc.ucRows){ if([string]$w.Orig.Id -eq [string]$o.Id){ $w.StatusText = $(if($o.Ok){'OK'}else{'fehlgeschlagen'}) } }
+                foreach($w in $fc.ucRows){ if([string]$w.Orig.Id -eq [string]$o.Id){
+                    $w.StatusText = $(if($o.Ok){'OK'}else{'fehlgeschlagen'})
+                    if ($o.Ok -and $w.Available) { try { Register-SysPilotResolvedUpdate -Id ([string]$o.Id) -Version $w.Available } catch {} }
+                } }
                 & $refreshUpdList
             }
             'search' {
@@ -3860,6 +3920,7 @@ $oq.Enqueue([pscustomobject]@{Type='search';Res=$r})
         $q = $fc.FilterBox.Text.Trim()
         $fc.UpdList.Items.Clear()
         foreach ($w in $fc.ucRows) {
+            if ($w.Hidden) { continue }
             if ($q -eq '' -or "$($w.Name) $($w.Orig.Id) $($w.Source)" -match [regex]::Escape($q)) {
                 [void]$fc.UpdList.Items.Add($w)
             }
@@ -4513,20 +4574,20 @@ function Show-SysPilotFailedItemActions {
                 $ok = $cr.Ok
                 if (-not $ok -and $cr.Error) { Write-Host "     $($cr.Error)" -ForegroundColor DarkGray }
             } else { $ok = Invoke-SysPilotCatalogWingetSilent -Id $Item.Id }
-            if ($ok) { Remove-SysPilotFailedUpdate -Id $Item.Id; Write-Host "  [OK] Aktualisiert." -ForegroundColor Green }
+            if ($ok) { Remove-SysPilotFailedUpdate -Id $Item.Id; if ($Item.Available) { Register-SysPilotResolvedUpdate -Id $Item.Id -Version $Item.Available }; Write-Host "  [OK] Aktualisiert." -ForegroundColor Green }
             else { Write-Host "  [!] Erneut fehlgeschlagen." -ForegroundColor Red }
         }
         'interactive' {
             Write-Host "  Starte interaktiven Installer ..." -ForegroundColor Cyan
             if ($Item.Source -eq 'chocolatey') { $choco = Get-SysPilotChocoExe; if ($choco) { & $choco upgrade $Item.Id } }
             else { $w = Get-SysPilotWingetExe; if ($w) { & $w upgrade --id $Item.Id --exact --accept-package-agreements --accept-source-agreements } }
-            if (Confirm-SysPilot "Hat die Installation geklappt? (Eintrag entfernen)") { Remove-SysPilotFailedUpdate -Id $Item.Id }
+            if (Confirm-SysPilot "Hat die Installation geklappt? (Eintrag entfernen)") { Remove-SysPilotFailedUpdate -Id $Item.Id; if ($Item.Available) { Register-SysPilotResolvedUpdate -Id $Item.Id -Version $Item.Available } }
         }
         'admin' {
             Write-Host "  elevations-start (UAC) ..." -ForegroundColor Cyan
             $args = @('upgrade','--id',$Item.Id,'--exact','--accept-package-agreements','--accept-source-agreements')
             $r = Invoke-SysPilotWingetElevated -ArgList $args
-            if ($r.Ok) { Remove-SysPilotFailedUpdate -Id $Item.Id; Write-Host "  [OK]" -ForegroundColor Green }
+            if ($r.Ok) { Remove-SysPilotFailedUpdate -Id $Item.Id; if ($Item.Available) { Register-SysPilotResolvedUpdate -Id $Item.Id -Version $Item.Available }; Write-Host "  [OK]" -ForegroundColor Green }
             else { Write-Host "  [!] $($r.Error)" -ForegroundColor Red }
         }
         'altpm' {
@@ -4536,6 +4597,7 @@ function Show-SysPilotFailedItemActions {
             $q = "$($Item.Name) $($Item.Id)"
             if (Show-SysPilotAltManagerInstallMenu -Query $q -Title "Alt-Manager: $($Item.Name)" -Adopt) {
                 Remove-SysPilotFailedUpdate -Id $Item.Id
+                if ($Item.Available) { Register-SysPilotResolvedUpdate -Id $Item.Id -Version $Item.Available }
                 Write-Host "  [OK] Eintrag entfernt - App wird jetzt vom anderen Manager verwaltet." -ForegroundColor Green
             }
         }
@@ -4730,6 +4792,7 @@ Export-ModuleMember -Function Show-SysPilotUpdateCenter, Show-SysPilotUpdateCent
     Set-SysPilotUpdatePrefs, Invoke-SysPilotWingetElevated, Open-SysPilotManualUpdateTerminal,
     Read-SysPilotUpdateState, Write-SysPilotUpdateState, Add-SysPilotFailedUpdate,
     Remove-SysPilotFailedUpdate, Sync-SysPilotFailedUpdates, Invoke-SysPilotWingetRaw, Invoke-SysPilotWingetUpdate,
+    Get-SysPilotResolvedUpdateMap, Register-SysPilotResolvedUpdate,
     Get-SysPilotUpdateFailKind, Get-SysPilotChocoExe,
     Invoke-SysPilotWingetUpdateAuto, Invoke-SysPilotAltManagerUpgrade,
     Invoke-SysPilotChocoUpgradeAuto, Invoke-SysPilotScoopUpdateAuto,
