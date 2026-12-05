@@ -1,4 +1,4 @@
-# SysPilot - Software Update Center (0.9.4.9)
+﻿# SysPilot - Software Update Center (0.9.4.9)
 # Einheitliches Update-/Download-Center: winget + Chocolatey + kuratierter
 # Programm-Katalog (GitHub-Releases, offizielle Seiten, MajorGeeks).
 # Nach Analyse von IObit Software Updater, UpdateHub (Nexova) und
@@ -2872,7 +2872,7 @@ function Show-SysPilotFailedUpdatesWindow {
                                 & $say "lade Installer direkt: $u ..."
                                 $ext = [IO.Path]::GetExtension($u.Split('?')[0]); if(-not $ext){$ext='.exe'}
                                 $out = Join-Path $dlDir ('installer' + $ext)
-                                if (Invoke-SysPilotFileDownload -Url $u -OutFile $out -Label $itemName -Title 'Update interaktiv') { $instPath = $out }
+                                if (Invoke-SysPilotFileDownload -Url $u -OutFile $out -Label $itemName -TimeoutSec 180 -Title 'Update interaktiv') { $instPath = $out }
                             }
                         }
                         if (-not $instPath -and (Get-Command Find-SysPilotDownload -ErrorAction SilentlyContinue)) {
@@ -2885,7 +2885,7 @@ function Show-SysPilotFailedUpdatesWindow {
                                 if($dlUrl){
                                     $out = Join-Path $dlDir 'installer.exe'
                                     & $say "lade $dlUrl ..."
-                                    if (Invoke-SysPilotFileDownload -Url $dlUrl -OutFile $out -Label $itemName -Title 'Update interaktiv') { $instPath=$out }
+                                    if (Invoke-SysPilotFileDownload -Url $dlUrl -OutFile $out -Label $itemName -TimeoutSec 180 -Title 'Update interaktiv') { $instPath=$out }
                                 }
                             } catch { & $say "SmartDownload-Fallback Fehler: $($_.Exception.Message)" }
                         }
@@ -4020,7 +4020,7 @@ foreach($row in $sel){
                     & $say "lade Installer direkt: $u ..."
                     $ext = [IO.Path]::GetExtension($u.Split('?')[0]); if(-not $ext){$ext='.exe'}
                     $out = Join-Path $dlDir ('installer' + $ext)
-                    if (Invoke-SysPilotFileDownload -Url $u -OutFile $out -Label $nm -Title 'Update interaktiv') { $instPath = $out }
+                    if (Invoke-SysPilotFileDownload -Url $u -OutFile $out -Label $nm -TimeoutSec 180 -Title 'Update interaktiv') { $instPath = $out }
                 }
             }
             # Fallback: SmartDownload-Suche nach direktem Installer-Link
@@ -4035,7 +4035,7 @@ foreach($row in $sel){
                         if($dlUrl){
                             $out = Join-Path $dlDir 'installer.exe'
                             & $say "lade $dlUrl ..."
-                            if (Invoke-SysPilotFileDownload -Url $dlUrl -OutFile $out -Label $nm -Title 'Update interaktiv') { $instPath=$out }
+                            if (Invoke-SysPilotFileDownload -Url $dlUrl -OutFile $out -Label $nm -TimeoutSec 180 -Title 'Update interaktiv') { $instPath=$out }
                         } else { & $say 'SmartDownload: kein direkter Installer-Link gefunden' }
                     }
                 } catch { & $say "SmartDownload-Fallback Fehler: $($_.Exception.Message)" }
