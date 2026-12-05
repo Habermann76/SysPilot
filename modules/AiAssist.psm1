@@ -12243,6 +12243,118 @@ function Get-SysPilotRssFeedSuggestions {
     return $all
 }
 
+function Get-SysPilotNewsletterBridges {
+    <# Newsletter->RSS-Bruecken: Dienste, die E-Mail-Newsletter in
+       Feed-URLs verwandeln (KTN = gratis+ohne Account, Feedomo =
+       Labels pro Sender, LetterFeed = self-hosted via IMAP - ideal
+       fuer BESTEHENDE Abos im Postfach). #>
+    return @(
+        @{ Id='ktn'; Name='Kill the Newsletter'; Url='https://kill-the-newsletter.com'
+           Desc='GRATIS, kein Account noetig: Feed-Namen eingeben -> E-Mail-Adresse + Atom-Feed-URL. Alles was an die Adresse geht, wird Feed.'
+           Fit='Neue Abos ohne Account' }
+        @{ Id='feedomo'; Name='Feedomo'; Url='https://feedomo.com'
+           Desc='Kostenloser Account: pro Newsletter eigene E-Mail mit Label, ein gemeinsamer Atom-Feed. Tracking-Pixel entfernt, Image-Proxy.'
+           Fit='Mehrere Newsletter buendeln, Tracking-Schutz' }
+        @{ Id='letterfeed'; Name='LetterFeed (self-hosted)'; Url='https://github.com/LeonMusCoden/LetterFeed'
+           Desc='Docker-App: scannt das BESTEHENDE Postfach per IMAP (SSL 993) und macht pro Absender einen RSS-Feed. Keine Neu-Anmeldung noetig - perfekt fuer Gmail-Abos (App-Passwort).'
+           Fit='BEVORZUGT wenn Newsletter schon im Postfach sind' }
+        @{ Id='letterfeed-compose'; Name='LetterFeed-Compose-Block (fuer Miniflux-Stack)'; Url=''
+           Desc='Kopiert einen fertigen docker-compose-Service fuer LetterFeed in die Zwischenablage - in die Miniflux-docker-compose.yml einhaengen.'
+           Fit='Miniflux-Stack erweitern' }
+    )
+}
+
+function Get-SysPilotNewsletterPicks {
+    <# Kuratierte Newsletter-Empfehlungen (DE+EN). #>
+    return @(
+        @{ Name='einnews';        Desc='Deutscher News-Aggregator (Tagesschau, SPON, Focus ...)'; Url='https://www.einnews.com/' }
+        @{ Name='heise online';   Desc='Heise-Newsletter: Tech, Sicherheit, Netzpolitik';        Url='https://www.heise.de/news/newsletter/' }
+        @{ Name='Golem';          Desc='Golem-Newsletter: IT-News, Tests, Hardware';             Url='https://www.golem.de/newsletter/' }
+        @{ Name='t3n';            Desc='t3n-Newsletter: Digital, KI, Business';                   Url='https://t3n.de/newsletter/' }
+        @{ Name='basicthinking';  Desc='Digital-Strategie, Organisationsentwicklung';             Url='https://basicthinking.de/' }
+        @{ Name='TLDR';           Desc='TLDR Daily/Weekly: kuratierte Tech-News, 5 Min Lesezeit'; Url='https://t3n.de' }
+        @{ Name='ByteByteGo';     Desc='System-Design, Architektur, Engineering-Tiefgang';         Url='https://blog.bytebytego.com/' }
+        @{ Name='Simon Willison'; Desc='KI-Tools, LLM-Praxis, Web-Dev - sehr aktuell';            Url='https://simonwillison.net/' }
+        @{ Name='Hacker Newsletter'; Desc='Curated Tech/Startups, woechentlich';                Url='https://hackernewsletter.com/' }
+        @{ Name='Latent Space';   Desc='KI-Engineering-Podcast + Newsletter (swyx & Alessio)';     Url='https://www.latent.space/' }
+        @{ Name='Dense Discovery'; Desc='Wissenschaft + Tech, sehr kuratiert';                   Url='https://www.densediscovery.com/' }
+        @{ Name='Import AI';      Desc='Jack Clark (Anthropic): KI-Policy + Forschung';           Url='https://jack-clark.net/' }
+    )
+}
+
+function Show-SysPilotNewsletterMenu {
+    <# Newsletter-Center: erklaert den Newsletter->RSS-Weg und
+       bietet die Bruecken + kuratierte Empfehlungen. #>
+    Write-Host "`n  ========================================================" -ForegroundColor Cyan
+    Write-Host "           SYSPilot NEWSLETTER-CENTER" -ForegroundColor Cyan
+    Write-Host "  ========================================================" -ForegroundColor Cyan
+    Write-Host "  Newsletter kommen per E-MAIL - Miniflux kann nur RSS/Atom.`n  Loesung: E-Mail->RSS-Bruecken. Drei Wege:" -ForegroundColor White
+    Write-Host "    1) KILL THE NEWSLETTER - gratis, kein Account, Adresse pro Newsletter" -ForegroundColor DarkCyan
+    Write-Host "    2) FEEDOMO - Labels pro Sender, Tracking-Pixel raus, Free-Tier" -ForegroundColor DarkCyan
+    Write-Host "    3) LETTERFEED - self-hosted, scannt dein BESTEHENDES Postfach per IMAP`n       ( Gmail: App-Passwort noetig; laeuft als Docker-Container neben Miniflux )" -ForegroundColor DarkCyan
+    Write-Host "`n  Danach: Feed-URL in Miniflux importieren (RSS-Center > Miniflux importieren)." -ForegroundColor DarkGray
+    $items = @()
+    foreach ($b in (Get-SysPilotNewsletterBridges)) {
+        $items += @{ Label="$($b.Name) - $($b.Fit)"; Color='Green'; Tag=$b }
+    }
+    $items += @{ Label='[Picks] Newsletter-Empfehlungen (DE+EN) oeffnen'; Color='Cyan'; Tag='picks' }
+    $items += @{ Label='[Miniflux] Feed-URL in Miniflux importieren (Anleitung)'; Color='Yellow'; Tag='import' }
+    $items += @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
+    while ($true) {
+        $sel = Show-SysPilotArrowMenu -Items $items -Title 'Newsletter -> RSS' -Footer 'Enter = auswaehlen, Esc = zurueck'
+        if ($null -eq $sel) { return }
+        if ($sel -eq 'picks') {
+            $picks = @(Get-SysPilotNewsletterPicks)
+            $pi = foreach ($p in $picks) { @{ Label="$($p.Name) - $($p.Desc)"; Color='White'; Tag=$p } }
+            $pi += @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
+            $p = Show-SysPilotArrowMenu -Items $pi -Title 'Newsletter-Empfehlungen' -Footer 'Enter = Abo-Seite oeffnen'
+            if ($p -and $p.Url) { Open-SysPilotTarget $p.Url; Write-Host "  Geoeffnet: $($p.Url)" -ForegroundColor Green; Read-SysPilotChoice 'Weiter mit Enter' | Out-Null }
+            continue
+        }
+        if ($sel -eq 'import') {
+            Write-Host "`n  Miniflux-Import der Newsletter-Feeds:" -ForegroundColor Cyan
+            Write-Host '  1) Bei KTN/Feedomo: Feed-URL kopieren (steht neben der E-Mail-Adresse).' -ForegroundColor White
+            Write-Host '  2) SysPilot > RSS-Feeds > RSS-Center > "Miniflux importieren"' -ForegroundColor White
+            Write-Host '     ODER direkt in Miniflux: Feeds > Discover/Import > URL einfuegen.' -ForegroundColor White
+            Write-Host '  3) LetterFeed: Feed-URLs stehen in dessen Web-UI (Container-Port).' -ForegroundColor White
+            Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            continue
+        }
+        # Bridge-Items
+        if ($sel.Id -eq 'letterfeed-compose') {
+            $block = @'
+  letterfeed:
+    image: leonmuscode/letterfeed:latest
+    restart: unless-stopped
+    ports:
+      - "8082:3000"
+    environment:
+      # Gmail: App-Passwort noetig (myaccount.google.com/apppasswords)
+      IMAP_HOST: imap.gmail.com
+      IMAP_PORT: "993"
+      IMAP_USER: DEINE-EMAIL@gmail.com
+      IMAP_PASSWORD: DEIN-APP-PASSWORT
+      IMAP_SSL: "true"
+      # Absender die als Newsletter gelten (Komma-getrennt, z.B. *@substack.com)
+      NEWSLETTER_SENDERS: "*@substack.com,*@mailchi.mp,*@buttondown.email"
+'@
+            Set-Clipboard -Value $block
+            Write-Host "`n  LetterFeed-Compose-Block in die Zwischenablage kopiert." -ForegroundColor Green
+            Write-Host '  Einhaengen: in %LOCALAPPDATA%\SysPilot\miniflux\docker-compose.yml' -ForegroundColor DarkGray
+            Write-Host '  unter "services:" einfuegen, dann: docker compose up -d' -ForegroundColor DarkGray
+            Write-Host '  Web-UI danach auf http://localhost:8082 - Feed-URLs dort abholen.' -ForegroundColor DarkGray
+            Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            continue
+        }
+        if ($sel.Url) {
+            Open-SysPilotTarget $sel.Url
+            Write-Host "`n  Geoeffnet: $($sel.Url)" -ForegroundColor Green
+            Write-Host "  Tipp: bei KTN einfach Feed-Namen eingeben - Adresse + Atom-URL sofort da." -ForegroundColor DarkGray
+            Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+        }
+    }
+}
+
 function Show-SysPilotRssFeedsMenu {
     <# Feed-Vorschlaege: Enter = Feed-URL oeffnen (fuer Import in den
        RSS-Reader). Zuerst Reader-Empfehlung zeigen. #>
@@ -12255,6 +12367,7 @@ function Show-SysPilotRssFeedsMenu {
         @{ Label="$($f.Name) - $($f.Desc)"; Color='Green'; Tag=$f }
     }
     $items += @{ Label='[Reader] RSS-Reader-Extensions ansehen'; Color='Yellow'; Tag='readers' }
+    $items += @{ Label='[Newsletter] Newsletter -> RSS-Bruecken (KTN, Feedomo, LetterFeed/IMAP)'; Color='Green'; Tag='newsletter' }
     $items += @{ Label='[Self-Host] Miniflux einrichten (unbegrenzt, Docker/Cloud)'; Color='Green'; Tag='miniflux' }
     $items += @{ Label='[Clients] Miniflux-Clients (Android/iOS/Desktop + QR + ADB)'; Color='Green'; Tag='clients' }
     $items += @{ Label='[Interessen] Herbert-Themenprofil (filtert Feeds + News)'; Color='Cyan'; Tag='interests' }
@@ -12262,6 +12375,7 @@ function Show-SysPilotRssFeedsMenu {
     $sel = Show-SysPilotArrowMenu -Items $items -Title 'Feed-Vorschlaege (Herbert-Auswahl)' -Footer 'Enter = Feed-URL oeffnen, Esc = zurueck'
     if ($null -eq $sel) { return }
     if ($sel -eq 'miniflux') { Show-SysPilotMinifluxSetup; return }
+    if ($sel -eq 'newsletter') { Show-SysPilotNewsletterMenu; return }
     if ($sel -eq 'clients') { Show-SysPilotRssClientSetup; return }
     if ($sel -eq 'interests') { Show-SysPilotHerbertInterestsSetup; return }
     if ($sel -eq 'readers') { Show-SysPilotArrowMenu -Items (@(foreach ($r in (Get-SysPilotRssReaderApps)) { @{ Label="$($r.Name) - $($r.Desc)"; Color='Cyan'; Tag=$r } }) + @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }) -Title 'RSS-Reader waehlen' -Footer 'Enter = Store oeffnen' | ForEach-Object { if ($_) { Open-SysPilotTarget $_.Url} }; return }
@@ -18380,6 +18494,7 @@ Export-ModuleMember -Function `
     Get-SysPilotKiEndpointPresets, Set-SysPilotClaudeCodeEndpoint, Show-SysPilotKiBridgeMenu, `
     Get-SysPilotKiExtensions, Show-SysPilotKiExtensionsMenu, `
     Get-SysPilotRssReaderApps, Get-SysPilotRssFeedSuggestions, Show-SysPilotRssFeedsMenu, `
+    Get-SysPilotNewsletterBridges, Get-SysPilotNewsletterPicks, Show-SysPilotNewsletterMenu, `
     Get-SysPilotKiBrowsers, Show-SysPilotKiBrowsersMenu, `
     Get-SysPilotKiEssentials, Get-SysPilotInstalledAppNames, Show-SysPilotKiEssentialsMenu, `
     Export-SysPilotRssOpml, Show-SysPilotMinifluxSetup, `
