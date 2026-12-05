@@ -921,7 +921,11 @@ function Install-SysPilotPackageManager {
                 Write-Host "  [!] Chocolatey braucht Admin-Rechte." -ForegroundColor Yellow
                 return $false
             }
-            $out = & powershell -NoProfile -Command "irm https://community.chocolatey.org/install.ps1 | iex" 2>&1 | Out-String
+            Write-Host "  -> Chocolatey-Installer laeuft (Download + Install, kann einige Minuten dauern) ..." -ForegroundColor DarkGray
+            $mp = Invoke-SysPilotMonitoredProcess -FilePath 'powershell.exe' -ArgList @('-NoProfile','-ExecutionPolicy','Bypass','-Command','irm https://community.chocolatey.org/install.ps1 | iex') -Label 'Chocolatey installieren' -TimeoutSec 600 -StallWarnSec 90
+            if ($mp.Output) { Write-Host $mp.Output -ForegroundColor DarkGray }
+            if ($mp.Aborted) { Write-Host "  [!] Chocolatey-Installation abgebrochen." -ForegroundColor Yellow; return $false }
+            if ($mp.Timeout) { Write-Host "  [!] Chocolatey-Installation Timeout (10 Min) - bitte manuell installieren." -ForegroundColor Red; return $false }
             if (Get-Command choco -ErrorAction SilentlyContinue) { Write-Host "  [OK] Chocolatey installiert." -ForegroundColor Green; return $true }
             Write-Host "  [!] Chocolatey-Installation fehlgeschlagen." -ForegroundColor Red
             return $false

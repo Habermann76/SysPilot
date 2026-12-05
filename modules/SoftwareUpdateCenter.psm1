@@ -3171,13 +3171,13 @@ sonst nenne die beste manuelle Update-Moeglichkeit. Antworte KURZ auf Deutsch:
         & $setStatus "$($hopeless.Count) Eintraege entfernt." '#FF81C784'
         & $loadFailed
     })
-    $fwin.Add_Closing({
+    $fwin.Add_Closing(({
         $fuPoll.Stop()
         if ($script:fuAsync) {
             try { $script:fuPs.Stop(); $script:fuPs.Dispose(); $script:fuRs.Close(); $script:fuRs.Dispose() } catch { }
             $script:fuPs = $null; $script:fuRs = $null; $script:fuAsync = $null
         }
-    })
+    }).GetNewClosure())
     & $loadFailed
     Set-SysPilotWindowAutoSize -Win $fwin -MinWidth 980 -MinHeight 620
     # Auto-Check im Hintergrund: entfernt Eintraege, deren Update
