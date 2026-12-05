@@ -8799,7 +8799,7 @@ function Invoke-SysPilotHerbertMemoryCommand {
         }
         '!/help' {
             $r.Handled=$true
-            $r.Reply = "Befehle: !/remember <text> | !/memories | !/forget <text> | !/agent <name> | !/agents | !/browse <url> (Seite lesen+zusammenfassen) | !/help"
+            $r.Reply = "Befehle: !/remember <text> | !/memories | !/forget <text> | !/agent <name> | !/agents | !/browse <url> | !/skin [name] | !/skinformat | !/addons | !/help"
         }
     }
     return $r
@@ -8853,6 +8853,219 @@ function Invoke-SysPilotHerbertPromptHooks {
         }
     }
     return ($ctx | Select-Object -First 3) -join "`n---`n"
+}
+
+# ==================== Herbert-Skins + Addons ====================
+# Skins: JSON-Definition von Aussehen (Schrift, Farben, Hintergrund,
+# Bild). Presets eingebaut + eigene unter
+# %LOCALAPPDATA%\SysPilot\herbert-skins\*.json - per !/skin waehlbar,
+# per KI generierbar (Format: !/skinformat). Addons: eigene
+# .psm1-Dateien unter %LOCALAPPDATA%\SysPilot\herbert-addons\ werden
+# automatisch in den Herbert-Runspace geladen.
+
+function Get-SysPilotHerbertSkinDir {
+    $d = Join-Path $env:LOCALAPPDATA 'SysPilot\herbert-skins'
+    if (-not (Test-Path $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
+    return $d
+}
+
+function Get-SysPilotHerbertAddonDir {
+    $d = Join-Path $env:LOCALAPPDATA 'SysPilot\herbert-addons'
+    if (-not (Test-Path $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
+    return $d
+}
+
+function Get-SysPilotHerbertSkinPresets {
+    <# Eingebaute Skins - 'standard' ist der Fallback. #>
+    return @(
+        @{ Id='standard'; Name='Standard (dunkel)'; Font='Segoe UI'; Size=12; Italic=$false; Bg='#FF14141E'; Panel='#FF1A1A28'; Accent='#FF4FC3F7'; User='#FFB0B0C0'; Bot='#FFEAEAF2'; Sys='#FF9E9E9E'; Input='#FF252538'; Image='' }
+        @{ Id='hell';     Name='Hell';              Font='Segoe UI'; Size=12; Italic=$false; Bg='#FFF4F4F8'; Panel='#FFE8E8F0'; Accent='#FF1565C0'; User='#FF455A64'; Bot='#FF212121'; Sys='#FF607D8B'; Input='#FFFFFFFF'; Image='' }
+        @{ Id='sepia';    Name='Sepia (AugenSchonend)'; Font='Georgia'; Size=12; Italic=$false; Bg='#FFF8F0E4'; Panel='#FFF0E6CE'; Accent='#FF8B5A2B'; User='#FF6D4C2F'; Bot='#FF3E2723'; Sys='#FF8D6E63'; Input='#FFFFFDF6'; Image='' }
+        @{ Id='konsole';  Name='Konsole (Terminal)'; Font='Consolas'; Size=12; Italic=$false; Bg='#FF000000'; Panel='#FF0A0A0A'; Accent='#FF00FF66'; User='#FF00CC66'; Bot='#FFCCFFCC'; Sys='#FF666666'; Input='#FF101010'; Image='' }
+        @{ Id='minimal';  Name='Minimal';           Font='Segoe UI'; Size=13; Italic=$true; Bg='#FF0E0E0E'; Panel='#FF161616'; Accent='#FF888888'; User='#FFAAAAAA'; Bot='#FFE0E0E0'; Sys='#FF666666'; Input='#FF1C1C1C'; Image='' }
+    )
+}
+
+function Get-SysPilotHerbertSkin {
+    <# Aktiver Skin: Preset 'standard' + user-Overrides aus
+       herbert-skin.json + optionale Datei-Skins (herbert-skins\*.json).
+       Gibt die gemergte Hashtable zurueck. #>
+    $skin = @{}
+    foreach ($p in (Get-SysPilotHerbertSkinPresets)) { if ($p.Id -eq 'standard') { $skin = $p.Clone() } }
+    # Gespeicherte Auswahl: Id + optionale Feld-Overrides
+    $cfg = Join-Path $env:LOCALAPPDATA 'SysPilot\herbert-skin.json'
+    $selId = 'standard'; $over = @{}
+    if (Test-Path $cfg) {
+        try {
+            $j = Get-Content $cfg -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($j.id) { $selId = [string]$j.id }
+            $over = $j
+        } catch {}
+    }
+    # Datei-Skins haben Vorrang vor Presets (eigene Kreationen)
+    $fileSkin = $null
+    foreach ($f in (Get-ChildItem (Get-SysPilotHerbertSkinDir) -Filter '*.json' -File -ErrorAction SilentlyContinue)) {
+        try {
+            $fj = Get-Content $f.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ([string]$fj.id -eq $selId) { $fileSkin = $fj; break }
+        } catch {}
+    }
+    $base = $null
+    if ($fileSkin) { $base = $fileSkin } else {
+        $base = Get-SysPilotHerbertSkinPresets | Where-Object { $_.Id -eq $selId } | Select-Object -First 1
+        if (-not $base) { $base = Get-SysPilotHerbertSkinPresets | Where-Object { $_.Id -eq 'standard' } | Select-Object -First 1 }
+    }
+    if ($base -is [System.Collections.IDictionary]) {
+        foreach ($k in $base.Keys) { $skin[$k] = $base[$k] }
+    } else {
+        foreach ($k in $base.PSObject.Properties.Name) { $skin[$k] = $base.$k }
+    }
+    foreach ($k in $over.PSObject.Properties.Name) {
+        if ($k -in @('id','name','font','size','italic','bg','panel','accent','user','bot','sys','input','image')) { $skin[$k] = $over.$k }
+    }
+    $skin['Id'] = $selId
+    return $skin
+}
+
+function Set-SysPilotHerbertSkin {
+    <# Waehlt einen Skin (Preset-Id oder Datei-Name) und/oder
+       ueberschreibt Felder. #>
+    param([string]$Id = '', [hashtable]$Overrides = @{})
+    $cfg = Join-Path $env:LOCALAPPDATA 'SysPilot\herbert-skin.json'
+    $cur = @{}
+    if (Test-Path $cfg) { try { $cur = Get-Content $cfg -Raw -Encoding UTF8 | ConvertFrom-Json } catch {} }
+    $out = [ordered]@{}
+    if ($Id) { $out['id'] = $Id }
+    foreach ($k in $Overrides.Keys) { $out[$k] = $Overrides[$k] }
+    # Bestehende uebrige Felder behalten
+    foreach ($p in $cur.PSObject.Properties) { if (-not $out.Contains($p.Name)) { $out[$p.Name] = $p.Value } }
+    ($out | ConvertTo-Json -Depth 4) | Set-Content $cfg -Encoding UTF8
+}
+
+function Get-SysPilotHerbertSkins {
+    <# Alle verfuegbaren Skins: Presets + Dateien. #>
+    $out = @()
+    foreach ($p in (Get-SysPilotHerbertSkinPresets)) {
+        $out += [pscustomobject]@{ Id=$p.Id; Name=$p.Name; Source='Preset'; Desc='eingebaut' }
+    }
+    foreach ($f in (Get-ChildItem (Get-SysPilotHerbertSkinDir) -Filter '*.json' -File -ErrorAction SilentlyContinue)) {
+        try {
+            $j = Get-Content $f.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
+            $out += [pscustomobject]@{ Id=[string]$j.id; Name=[string]$(if($j.name){$j.name}else{$f.BaseName}); Source='Datei'; Desc=$f.Name }
+        } catch {}
+    }
+    return $out
+}
+
+function Apply-SysPilotHerbertSkin {
+    <# Wendet den aktiven Skin auf ein bereits geladenes Herbert-Fenster
+       an (Live-Vorschau ohne Neustart). #>
+    param($Win)
+    $s = Get-SysPilotHerbertSkin
+    try {
+        $bc = { param($h) [Windows.Media.BrushConverter]::new().ConvertFromString($h) }
+        & $bc $s.Bg | ForEach-Object { $Win.Background = $_ }
+        try {
+            $chat = $Win.FindName('ChatBox')
+            if ($chat) {
+                $chat.FontFamily = [Windows.Media.FontFamily]::new([string]$s.Font)
+                $chat.FontSize = [double]$s.Size
+                $chat.FontStyle = $(if ([bool]$s.Italic) { 'Italic' } else { 'Normal' })
+            }
+        } catch {}
+        try {
+            $inp = $Win.FindName('TxtInput')
+            if ($inp) { $inp.FontFamily = [Windows.Media.FontFamily]::new([string]$s.Font); $inp.FontSize = [double]$s.Size }
+        } catch {}
+        # Accent-Farbe in Button-Styles ueberschreiben
+        try {
+            foreach ($res in $Win.Resources.Values) {
+                if ($res -is [Windows.Style] -and $res.TargetType -eq [Windows.Controls.Button]) {
+                    foreach ($set in $res.Setters) {
+                        if ($set.Property -eq [Windows.Controls.Control]::BackgroundProperty) { $set.Value = (& $bc $s.Panel) }
+                        if ($set.Property -eq [Windows.Controls.Control]::BorderBrushProperty) { $set.Value = (& $bc $s.Accent) }
+                    }
+                }
+                if ($res -is [Windows.Style] -and $res.TargetType -eq [Windows.Controls.TextBox]) {
+                    foreach ($set in $res.Setters) {
+                        if ($set.Property -eq [Windows.Controls.Control]::BackgroundProperty) { $set.Value = (& $bc $s.Input) }
+                    }
+                }
+            }
+        } catch {}
+        # Chat-Hintergrund-Panel (Border um ChatBox)
+        try {
+            $scroll = $Win.FindName('ChatScroll')
+            if ($scroll -and $scroll.Parent) { $scroll.Parent.Background = (& $bc $s.Panel) }
+        } catch {}
+        # Hintergrundbild (optional, local path)
+        try {
+            if ($s.Image -and (Test-Path ([string]$s.Image))) {
+                $img = [Windows.Media.Imaging.BitmapImage]::new([Uri]([string]$s.Image))
+                $brush = [Windows.Media.ImageBrush]::new($img)
+                $brush.Stretch = 'UniformToFill'
+                $Win.Background = $brush
+            }
+        } catch {}
+    } catch {}
+    return $true
+}
+
+function Invoke-SysPilotHerbertSkinCommand {
+    <# '!/'-Befehle fuer Skins: !/skin [name], !/skins, !/skinformat,
+       !/addons. #>
+    param([Parameter(Mandatory)][string]$Line)
+    $r = @{ Handled=$false; Reply=''; SkinId='' }
+    $parts = $Line -split '\s+',2
+    $verb = [string]$parts[0]; $arg = if ($parts.Count -gt 1) { [string]$parts[1].Trim() } else { '' }
+    switch ($verb) {
+        '!/skin' {
+            if (-not $arg) {
+                $cur = Get-SysPilotHerbertSkin
+                $all = @(Get-SysPilotHerbertSkins)
+                $r.Handled=$true
+                $r.Reply = "Aktueller Skin: $($cur.Id)`n" + (($all | ForEach-Object { "- $($_.Name) [$($_.Id)] ($($_.Source))" }) -join "`n") + "`n`nWechseln: !/skin <id>`nEigene Skins: JSON nach $env:LOCALAPPDATA\SysPilot\herbert-skins\"
+            } else {
+                $hit = @((Get-SysPilotHerbertSkins) | Where-Object { $_.Id -eq $arg -or $_.Name -like "*$arg*" } | Select-Object -First 1)
+                if (-not $hit.Count) { $r.Reply="Kein Skin '$arg'. Siehe !/skin"; break }
+                Set-SysPilotHerbertSkin -Id ([string]$hit[0].Id)
+                $r.Handled=$true; $r.SkinId=[string]$hit[0].Id
+                $r.Reply="Skin gewechselt zu '$($hit[0].Name)' - gilt sofort."
+            }
+        }
+        '!/skins' { $r.Handled=$true; $r.Reply = Invoke-SysPilotHerbertSkinCommand -Line '!/skin' | Select-Object -ExpandProperty Reply }
+        '!/skinformat' {
+            $r.Handled=$true
+            $r.Reply = @"
+Skin-JSON-Vorlage (in $env:LOCALAPPDATA\SysPilot\herbert-skins\<name>.json speichern, dann !/skin <id>):
+{
+  "id": "mein-skin",
+  "name": "Mein Skin",
+  "font": "Segoe UI",
+  "size": 12,
+  "italic": false,
+  "bg": "#FF14141E",
+  "panel": "#FF1A1A28",
+  "accent": "#FF4FC3F7",
+  "user": "#FFB0B0C0",
+  "bot": "#FFEAEAF2",
+  "sys": "#FF9E9E9E",
+  "input": "#FF252538",
+  "image": ""
+}
+Farben: #AARRGGBB. image: optionaler lokaler Bildpfad als Hintergrund.
+Frag einfach Herbert: 'erstelle mir einen Herbert-Skin' - die KI gibt dir JSON zum Speichern.
+"@
+        }
+        '!/addons' {
+            $dir = Get-SysPilotHerbertAddonDir
+            $files = @(Get-ChildItem $dir -Filter '*.psm1' -File -ErrorAction SilentlyContinue)
+            $r.Handled=$true
+            if ($files.Count -eq 0) { $r.Reply="Keine Addons. Ordner: $dir`nAddon = .psm1-Datei mit Export-ModuleMember - wird automatisch in den Herbert-Runspace geladen." }
+            else { $r.Reply = "Addons ($($files.Count)) in $dir`n" + (($files | ForEach-Object Name) -join "`n") }
+        }
+    }
+    return $r
 }
 
 function Get-SysPilotHerbertFullscreen {
@@ -10073,12 +10286,15 @@ function Show-SysPilotHerbertAssistant {
             $st.browseTimer.Start()
             return
         }
-        # '!/'-Befehle: Agenten-Erinnerungen + Agentenwechsel (lokal, kein KI-Call)
+        # '!/'-Befehle: Skins, Agenten-Erinnerungen, Agentenwechsel
+        # (lokal, kein KI-Call)
         if ($q.StartsWith('!/')) {
-            $mc = Invoke-SysPilotHerbertMemoryCommand -Line $q -AgentId $st.agentId
+            $mc = Invoke-SysPilotHerbertSkinCommand -Line $q
+            if (-not $mc.Handled) { $mc = Invoke-SysPilotHerbertMemoryCommand -Line $q -AgentId $st.agentId }
             $fc.TxtInput.Text=''
             if ($mc.Handled) {
                 & $addMsg 'System' $mc.Reply '#9CCC65'
+                if ($mc.SkinId) { try { Apply-SysPilotHerbertSkin -Win $win } catch {} }
                 if ($mc.NewAgentId) {
                     $st.agentId = $mc.NewAgentId
                     try { $hit = @($fc.CmbAgent.Items | Where-Object { $_.Id -eq $mc.NewAgentId } | Select-Object -First 1); if ($hit.Count) { $fc.CmbAgent.SelectedItem = $hit[0] } } catch {}
@@ -10152,6 +10368,14 @@ function Show-SysPilotHerbertAssistant {
                 if(-not (Get-Module AiAssist)){ Import-Module $modAi -Force -Global -WarningAction SilentlyContinue }
                 if((Test-Path $modMcp) -and -not (Get-Module McpClient)){ Import-Module $modMcp -Force -Global -WarningAction SilentlyContinue }
                 if((Test-Path $modUia) -and -not (Get-Module UiAutomation)){ Import-Module $modUia -Force -Global -WarningAction SilentlyContinue }
+                # Herbert-Addons: eigene .psm1-Dateien aus
+                # %LOCALAPPDATA%\SysPilot\herbert-addons\ automatisch laden
+                $addonDir = Join-Path $env:LOCALAPPDATA 'SysPilot\herbert-addons'
+                if (Test-Path $addonDir) {
+                    foreach ($af in (Get-ChildItem $addonDir -Filter '*.psm1' -File -ErrorAction SilentlyContinue)) {
+                        try { Import-Module $af.FullName -Force -WarningAction SilentlyContinue } catch {}
+                    }
+                }
                 $defs=@()
                 if(Get-Command Get-SysPilotMcpChatToolDefs -ErrorAction SilentlyContinue){ try{$defs=@(Get-SysPilotMcpChatToolDefs)}catch{$defs=@()} }
                 $onTry = { param($n) try { $tryQ.Enqueue("Versuche: $n") } catch {} }
@@ -10366,6 +10590,8 @@ function Show-SysPilotHerbertAssistant {
         try { $hasLiveOwner = [bool]($Owner.IsLoaded -and $Owner.IsVisible) } catch { $hasLiveOwner = $false }
     }
     try { $fc.TxtInput.Focus() | Out-Null } catch {}
+    # Aktiven Skin anwenden (Schrift, Farben, Hintergrund, Bild)
+    try { Apply-SysPilotHerbertSkin -Win $win } catch {}
     if ($hasLiveOwner) {
         $win.Show()
         $frame = New-Object System.Windows.Threading.DispatcherFrame
@@ -18043,6 +18269,9 @@ Export-ModuleMember -Function `
     Add-SysPilotHerbertAgentMemory, Remove-SysPilotHerbertAgentMemory, `
     Invoke-SysPilotHerbertMemoryCommand, Invoke-SysPilotHerbertPromptHooks, `
     Show-SysPilotHerbertAgentsWindow, `
+    Get-SysPilotHerbertSkin, Set-SysPilotHerbertSkin, Get-SysPilotHerbertSkins, `
+    Get-SysPilotHerbertSkinPresets, Apply-SysPilotHerbertSkin, `
+    Invoke-SysPilotHerbertSkinCommand, Get-SysPilotHerbertAddonDir, `
     Get-SysPilotSkillDescription, Find-SysPilotSkillsPopular, `
     Get-SysPilotRssFeedDirectory, Show-SysPilotRssCenter, `
     Get-SysPilotMinifluxConfig, Set-SysPilotMinifluxConfig, `
