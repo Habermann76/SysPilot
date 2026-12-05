@@ -12293,6 +12293,7 @@ function Show-SysPilotNewsletterMenu {
     Write-Host "    2) FEEDOMO - Labels pro Sender, Tracking-Pixel raus, Free-Tier" -ForegroundColor DarkCyan
     Write-Host "    3) LETTERFEED - self-hosted, scannt dein BESTEHENDES Postfach per IMAP`n       ( Gmail: App-Passwort noetig; laeuft als Docker-Container neben Miniflux )" -ForegroundColor DarkCyan
     Write-Host "`n  Danach: Feed-URL in Miniflux importieren (RSS-Center > Miniflux importieren)." -ForegroundColor DarkGray
+    Write-Host "`n  DE-Newsletter-Verwaltung: USER.ID (user.id) buendelt Abos ueber 80+ Ippen-Portale`n  (Merkur, tz, FR, kreiszeitung u.a.) - Abo-Manager, aber KEIN RSS-Export." -ForegroundColor DarkYellow
     $items = @()
     foreach ($b in (Get-SysPilotNewsletterBridges)) {
         $items += @{ Label="$($b.Name) - $($b.Fit)"; Color='Green'; Tag=$b }
