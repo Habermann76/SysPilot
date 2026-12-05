@@ -1,3 +1,16 @@
+# SysPilot 0.9.5.20 beta
+
+## Fehlgeschlagene Updates: Auto-Fix fuer alle
+
+- **Checkbox „Auto-Fix fuer alle (nacheinander)"** im
+  Fehlgeschlagenen-Updates-Fenster: startet eine Queue ueber
+  alle Eintraege - jeder bekommt die volle Herbert-Behandlung
+  (KI-Analyse, alternativer Paketmanager, sichere Befehle,
+  SmartDownload)
+- Fortschritt in Statuszeile, aktueller Eintrag markiert,
+  Stopp per Abhaken des Kaestchens
+- Erfolgreiche Fixes verschwinden automatisch aus der Liste
+
 # SysPilot 0.9.5.19 beta
 
 ## VirusTotal: Auto-Check bei jedem Download

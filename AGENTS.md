@@ -97,7 +97,10 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
 - Nicht verwenden: Simultanes $args +=-Füllen
 
 ## Aktuelle Version
-- **0.9.5.19** ist der aktuelle Stand (neu: **VT-Auto-Check
+- **0.9.5.20** ist der aktuelle Stand (neu: **Auto-Fix fuer
+  alle fehlgeschlagenen Updates** — Checkbox-Queue im
+  Failed-Updates-Fenster, Stopp per Abhaken);
+- **0.9.5.19** ist der bisherige Stand (neu: **VT-Auto-Check
   bei jedem Download** — Invoke-SysPilotFileDownload zeigt
   [VT] CLEAN/SUSPICIOUS/MALICIOUS in der Konsole, SHA256-Cache);
 - **0.9.5.18** ist der bisherige Stand (Fix-Release: **VirusTotal-

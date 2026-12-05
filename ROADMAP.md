@@ -1,5 +1,13 @@
 # SysPilot — Roadmap
 
+## Version 0.9.5.20
+
+- ✅ **Auto-Fix fuer alle fehlgeschlagenen Updates**: Checkbox
+  startet Queue - jeder Eintrag mit voller Herbert-Behandlung
+  (KI-Analyse, PM-Fallback, Befehle, SmartDownload), Stopp per
+  Abhaken
+- ✅ `version.txt` = 0.9.5.20
+
 ## Version 0.9.5.19
 
 - ✅ **VT-Auto-Check bei jedem Download**: Invoke-SysPilotFileDownload
