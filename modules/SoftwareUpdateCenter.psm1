@@ -4214,7 +4214,14 @@ $oq.Enqueue([pscustomobject]@{Type='prog';Idx=1;Total=1;Name='';Kind='Install'})
                     Start-Process powershell.exe -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path $root 'SysPilot.ps1'),'-Tool','updatesc'
                 }
             }
-            { $_ -in @('pkgs','ninite','ksearch','status','virustotal') } {
+            'virustotal' {
+                try {
+                    if (-not (Get-Command Show-SysPilotVirusTotalWindow -ErrorAction SilentlyContinue)) { Import-SysPilotModule -Name 'VirusTotal' -ErrorAction SilentlyContinue }
+                    if (Get-Command Show-SysPilotVirusTotalWindow -ErrorAction SilentlyContinue) { Show-SysPilotVirusTotalWindow -Owner $ucw }
+                    else { Show-SysPilotVirusTotalMenu }
+                } catch { & $setStatus "Virenschutz: $($_.Exception.Message)" '#FFFF5252' }
+            }
+            { $_ -in @('pkgs','ninite','ksearch','status') } {
                 # Konsolen-Funktionen in eigenem Fenster (kein -Tool-Key,
                 # also direkter Modul-Aufruf in neuer PowerShell-Konsole)
                 $fn = switch ($m) {
@@ -4222,7 +4229,6 @@ $oq.Enqueue([pscustomobject]@{Type='prog';Idx=1;Total=1;Name='';Kind='Install'})
                     'ninite'  { 'Show-SysPilotNinitePicker' }
                     'ksearch' { 'Show-SysPilotWebCatalogSearch' }
                     'status'  { 'Show-SysPilotUpdateSourcesStatus' }
-                    'virustotal' { 'Show-SysPilotVirusTotalMenu' }
                 }
                 $mods = @('Common.psm1','SoftwareUpdateCenter.psm1','PackageManagers.psm1','PortableTools.psm1','SmartDownload.psm1','VirusTotal.psm1') |
                     ForEach-Object { "Import-Module '$ucModDir\$_' -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue" }

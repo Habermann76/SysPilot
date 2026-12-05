@@ -260,6 +260,156 @@ function Show-SysPilotVirusTotalMenu {
     }
 }
 
+function Show-SysPilotVirusTotalWindow {
+    <# WPF-Frontend: API-Key-Eingabe, Status, Datei-/URL-/Hash-Scan.
+       Laeuft in jedem STA-Kontext (GUI, powershell.exe). #>
+    param($Owner)
+    Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,Microsoft.VisualBasic -ErrorAction SilentlyContinue
+    $vxaml = @"
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="SysPilot - VirusTotal" Width="680" Height="560" MinWidth="560" MinHeight="440"
+        WindowStartupLocation="CenterOwner" ResizeMode="CanResizeWithGrip"
+        Background="#FF1E1E2E" Foreground="#FFE0E0E0">
+  <Window.Resources>
+    <Style TargetType="Button"><Setter Property="Background" Value="#FF2D2D44"/><Setter Property="Foreground" Value="#FFE0E0E0"/><Setter Property="BorderBrush" Value="#FF4A4A6A"/><Setter Property="Padding" Value="10,4"/><Setter Property="Margin" Value="3"/><Setter Property="Cursor" Value="Hand"/></Style>
+    <Style TargetType="TextBox"><Setter Property="Background" Value="#FF252538"/><Setter Property="Foreground" Value="#FFEAEAF2"/><Setter Property="BorderBrush" Value="#FF4A4A6A"/><Setter Property="Padding" Value="6,4"/></Style>
+    <Style TargetType="TextBlock"><Setter Property="Foreground" Value="#FFE0E0E0"/></Style>
+  </Window.Resources>
+  <DockPanel Margin="14">
+    <StackPanel DockPanel.Dock="Top">
+      <TextBlock Text="VirusTotal - 2. Meinung fuer Downloads" FontSize="17" FontWeight="Bold" Foreground="#FF4FC3F7"/>
+      <TextBlock Text="70+ Scanner pro Hash/Upload. Hash-Lookup gratis &amp; sofort, Upload nur &lt;32MB, URL-Scan laedt VT selbst. Free-Tier: 4 Req/Min, 500/Tag." FontSize="11" Foreground="#FF9E9E9E" TextWrapping="Wrap" Margin="0,2,0,10"/>
+      <DockPanel Margin="0,0,0,8">
+        <TextBlock Text="API-Key:" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="#FF9E9E9E"/>
+        <PasswordBox x:Name="KeyBox" Width="380" VerticalAlignment="Center" ToolTip="Key wird DPAPI-verschluesselt gespeichert, nie angezeigt"/>
+        <Button x:Name="BtnSaveKey" Content="Speichern" Margin="8,0,3,0"/>
+        <Button x:Name="BtnRemoveKey" Content="Entfernen" Margin="3,0,0,0"/>
+      </DockPanel>
+      <TextBlock x:Name="KeyStatus" FontSize="11" Margin="0,0,0,8"/>
+      <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+        <Button x:Name="BtnTest" Content="Verbindung testen" ToolTip="GET /users/current - Prueft Key + Erreichbarkeit"/>
+        <Button x:Name="BtnFile" Content="Datei scannen..." ToolTip="SHA256-Lookup, sonst Upload &lt;32MB + VT-Analyse"/>
+        <Button x:Name="BtnUrl" Content="URL scannen..." ToolTip="VT laedt die Datei selbst - auch >32MB"/>
+        <Button x:Name="BtnHash" Content="Hash-Lookup..." ToolTip="Nur SHA256-Abgleich, kein Upload"/>
+        <Button x:Name="BtnInfo" Content="Info" HorizontalAlignment="Right"/>
+      </StackPanel>
+    </StackPanel>
+    <TextBox x:Name="ResultBox" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+             Background="#FF16161F" Foreground="#FFD7E3F4" BorderThickness="1" BorderBrush="#FF4A4A6A"
+             FontFamily="Consolas" FontSize="12" Padding="8"/>
+    <TextBlock x:Name="StatusText" DockPanel.Dock="Bottom" FontSize="11" Foreground="#FF9E9E9E" Margin="0,8,0,0" TextWrapping="Wrap"/>
+  </DockPanel>
+</Window>
+"@
+    $vwin = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader ([xml]$vxaml)))
+    if ($Owner) { $vwin.Owner = $Owner } else { $vwin.WindowStartupLocation = 'CenterScreen' }
+    $vc = @{}
+    foreach ($n in 'KeyBox','KeyStatus','ResultBox','StatusText','BtnSaveKey','BtnRemoveKey','BtnTest','BtnFile','BtnUrl','BtnHash','BtnInfo') {
+        $vc[$n] = $vwin.FindName($n)
+    }
+    $modPath = (Get-Module VirusTotal).Path
+    $script:_vtJob = $null
+    $setStatus = { param($t,$col) $vc.StatusText.Text = $t; try { $vc.StatusText.Foreground = [Windows.Media.BrushConverter]::new().ConvertFrom($col) } catch {} }
+    $setResult = { param($t,$col) $vc.ResultBox.Text = $t; try { $vc.ResultBox.Foreground = [Windows.Media.BrushConverter]::new().ConvertFrom($col) } catch {} }
+
+    $refreshKeyStatus = {
+        if (Get-SysPilotVirusTotalKey) {
+            $vc.KeyStatus.Text = 'Status: API-Key konfiguriert (DPAPI-verschluesselt)'
+            $vc.KeyStatus.Foreground = [Windows.Media.BrushConverter]::new().ConvertFrom('#FF81C784')
+        } else {
+            $vc.KeyStatus.Text = 'Status: KEIN API-Key - Virenschutz inaktiv. Key: virustotal.com -> Registrieren -> API Key'
+            $vc.KeyStatus.Foreground = [Windows.Media.BrushConverter]::new().ConvertFrom('#FFFFB74D')
+        }
+    }
+    & $refreshKeyStatus
+
+    $fmtReport = {
+        param($rep, [string]$label)
+        $v = [string]$rep.Verdict
+        $col = switch ($v) { 'CLEAN' {'#FF81C784'} 'SUSPICIOUS' {'#FFFFB74D'} 'MALICIOUS' {'#FFE57373'} 'PENDING' {'#FFFFD54F'} default {'#FF9E9E9E'} }
+        $sb = New-Object Text.StringBuilder
+        [void]$sb.AppendLine("=== VirusTotal: $label ===")
+        [void]$sb.AppendLine("Verdict: $v")
+        if ($rep.Stats) { [void]$sb.AppendLine(("Scanner: {0} malicious / {1} suspicious / {2} harmless / {3} benign" -f $rep.Stats.malicious, $rep.Stats.suspicious, $rep.Stats.harmless, $rep.Stats.undetected)) }
+        if ($rep.Hash) { [void]$sb.AppendLine("SHA256: $($rep.Hash)") }
+        if ($rep.PermalinkUrl) { [void]$sb.AppendLine("Report: $($rep.PermalinkUrl)") }
+        if ($rep.Error) { [void]$sb.AppendLine("Hinweis: $($rep.Error)") }
+        if ($v -eq 'MALICIOUS') { [void]$sb.AppendLine("`nNICHT VERWENDEN - VirusTotal meldet Malware. Defender-Scan empfohlen.") }
+        return @{ Text=$sb.ToString(); Color=$col }
+    }
+
+    $startJob = {
+        param([string]$kind, [string]$arg1)
+        if ($script:_vtJob -and $script:_vtJob.State -eq 'Running') { & $setStatus 'Ein Scan laeuft bereits...' '#FFFFB74D'; return }
+        $body = switch ($kind) {
+            'test'   { "`$r = Invoke-SysPilotVtRequest -Path '/users/current'; if (`$r.Ok) { 'OK|'+`$r.Data.data.attributes.username } else { 'ERR|'+`$r.Error }" }
+            'file'   { "`$r = Invoke-SysPilotVirusTotalFileScan -Path '$($arg1 -replace "'","''")'; `$r | ConvertTo-Json -Depth 6 -Compress" }
+            'url'    { "`$r = Invoke-SysPilotVirusTotalUrlScan -Url '$($arg1 -replace "'","''")'; if (`$r.Ok) { `$r | ConvertTo-Json -Depth 6 -Compress } else { 'ERR|'+`$r.Error }" }
+            'hash'   { "`$r = Get-SysPilotVirusTotalFileReport -Path '$($arg1 -replace "'","''")'; `$r | ConvertTo-Json -Depth 6 -Compress" }
+        }
+        $script:_vtJob = Start-Job -ScriptBlock ([scriptblock]::Create("Import-Module '$modPath' -Force; $body"))
+        & $setStatus "Scan laeuft im Hintergrund ($kind) - kein Blockieren der Oberflaeche..." '#FF9E9E9E'
+        $script:_vtKind = $kind
+        $script:_vtTimer = New-Object System.Windows.Threading.DispatcherTimer
+        $script:_vtTimer.Interval = [TimeSpan]::FromSeconds(1)
+        $script:_vtTimer.Add_Tick({
+            if ($script:_vtJob.State -ne 'Running') {
+                $script:_vtTimer.Stop()
+                $out = Receive-Job $script:_vtJob -ErrorAction SilentlyContinue
+                Remove-Job $script:_vtJob -Force -ErrorAction SilentlyContinue
+                $script:_vtJob = $null
+                if (-not $out) { & $setStatus 'Scan ohne Ergebnis beendet.' '#FFFFB74D'; return }
+                $line = [string]($out | Select-Object -First 1)
+                if ($script:_vtKind -eq 'test') {
+                    if ($line.StartsWith('OK|')) { & $setResult "Verbindung OK - VT-User: $($line.Substring(3))" '#FF81C784'; & $setStatus 'Verbindung getestet.' '#FF81C784' }
+                    else { & $setResult "Verbindung fehlgeschlagen: $line" '#FFE57373'; & $setStatus 'Test fehlgeschlagen.' '#FFE57373' }
+                } else {
+                    $rep = $null; try { $rep = $line | ConvertFrom-Json } catch {}
+                    if ($line.StartsWith('ERR|')) { & $setResult $line '#FFE57373'; & $setStatus 'Scan-Fehler.' '#FFE57373' }
+                    elseif ($rep) { $f = & $fmtReport $rep $(if($script:_vtKind -eq 'url'){'URL'}else{'Datei'}); & $setResult $f.Text $f.Color; & $setStatus "Fertig: $($rep.Verdict)" $f.Color }
+                    else { & $setResult $line '#FFD7E3F4'; & $setStatus 'Fertig.' '#FF81C784' }
+                }
+            }
+        })
+        $script:_vtTimer.Start()
+    }
+
+    $pickFile = {
+        $dlg = New-Object Microsoft.Win32.OpenFileDialog
+        $dlg.Title = 'Datei fuer VirusTotal-Scan waehlen'
+        $dlg.Filter = 'Alle Dateien (*.*)|*.*'
+        if ($dlg.ShowDialog() -eq 'OK') { return $dlg.FileName }
+        return $null
+    }
+
+    $vc.BtnSaveKey.Add_Click({
+        $k = $vc.KeyBox.Password
+        if (-not $k.Trim()) { & $setStatus 'Key-Feld leer - nichts gespeichert.' '#FFFFB74D'; return }
+        $r = Set-SysPilotVirusTotalKey -Key $k.Trim()
+        $vc.KeyBox.Password = ''
+        & $setStatus $r.Message '#FF81C784'
+        & $refreshKeyStatus
+    })
+    $vc.BtnRemoveKey.Add_Click({
+        $r = Set-SysPilotVirusTotalKey -Key ''
+        & $setStatus $r.Message '#FFFFB74D'
+        & $refreshKeyStatus
+    })
+    $vc.BtnTest.Add_Click({ & $startJob 'test' '' })
+    $vc.BtnFile.Add_Click({ $p = & $pickFile; if ($p) { & $startJob 'file' $p } })
+    $vc.BtnHash.Add_Click({ $p = & $pickFile; if ($p) { & $startJob 'hash' $p } })
+    $vc.BtnUrl.Add_Click({
+        $u = [Microsoft.VisualBasic.Interaction]::InputBox('URL fuer VirusTotal-Scan eingeben:', 'VirusTotal URL-Scan', '')
+        if ($u) { & $startJob 'url' $u.Trim() }
+    })
+    $vc.BtnInfo.Add_Click({
+        & $setResult "VirusTotal buendelt 70+ Antivirus-Engines.`n`nHASH-LOOKUP: SHA256 gegen VT-Datenbank - gratis, sofort, kein Upload noetig.`nUPLOAD: nur <32MB (API-Limit). Groesse Dateien -> URL-Scan.`nURL-SCAN: VT laedt die Datei selbst - funktioniert auch >32MB.`n`nWichtig: UNKNOWN heisst nicht sauber - nicht jede Datei ist in der VT-DB.`nDefender scannt real-time; VT ist die zweite Meinung + 0-day-Abdeckung.`n`nKEY: virustotal.com -> kostenlos registrieren -> API Key." '#FFD7E3F4'
+    })
+    $vwin.Add_Closed({ try { if ($script:_vtJob -and $script:_vtJob.State -eq 'Running') { Stop-Job $script:_vtJob -ErrorAction SilentlyContinue; Remove-Job $script:_vtJob -Force -ErrorAction SilentlyContinue } } catch {} })
+    $vwin.ShowDialog() | Out-Null
+}
+
 function Invoke-SysPilotVirusTotalQuickCheck {
     <# Schneller Hash-Check fuer Auto-Pfade (SmartDownload):
        nur wenn Key konfiguriert, nur Hash-Lookup (1 Request). #>
@@ -279,4 +429,5 @@ Export-ModuleMember -Function `
     Invoke-SysPilotVtRequest, Get-SysPilotFileSha256, `
     Get-SysPilotVirusTotalFileReport, Invoke-SysPilotVirusTotalFileScan, `
     Invoke-SysPilotVirusTotalUrlScan, Show-SysPilotVirusTotalResult, `
-    Show-SysPilotVirusTotalMenu, Invoke-SysPilotVirusTotalQuickCheck
+    Show-SysPilotVirusTotalMenu, Invoke-SysPilotVirusTotalQuickCheck, `
+    Show-SysPilotVirusTotalWindow

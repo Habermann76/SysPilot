@@ -322,6 +322,12 @@ function Get-SysPilotToolbox {
     $tools += @{ Category = 'Sicherheit & Reparatur'; Key = 'security'; Name = 'Sicherheits-Check'
         Desc = 'Prueft Virenschutz, Firewall, UAC, veraltete Protokolle - mit Erklaerungen.'
         NeedsAdmin = $false; Action = { Show-SysPilotSecurityCheck; Read-SysPilotChoice 'Weiter' | Out-Null } }
+    $tools += @{ Category = 'Sicherheit & Reparatur'; Key = 'virustotal'; Name = 'Virenschutz (VirusTotal)'
+        Desc = 'API-Key eintragen, Downloads per SHA256/Upload/URL gegen 70+ Scanner pruefen (2. Meinung zu Defender).'
+        NeedsAdmin = $false; Action = {
+            if (-not (Get-Command Show-SysPilotVirusTotalWindow -ErrorAction SilentlyContinue)) { Import-SysPilotModule -Name 'VirusTotal' -ErrorAction SilentlyContinue }
+            if (Get-Command Show-SysPilotVirusTotalWindow -ErrorAction SilentlyContinue) { Show-SysPilotVirusTotalWindow } else { Show-SysPilotVirusTotalMenu }
+        } }
     $tools += @{ Category = 'Sicherheit & Reparatur'; Key = 'netrepair'; Name = 'Netzwerk / Internet reparieren'
         Desc = '14 bewaehrte Reparaturen: Winsock, DNS, IP-Reset, Proxy-Reset u.v.m. (wie Complete Internet Repair).'
         NeedsAdmin = $true; Action = { Show-SysPilotNetworkRepair } }
