@@ -106,7 +106,9 @@ Beitrag zu etwas Größerem: **kostenlose Werkzeuge für alle**.
   - **Cumiland** — Android-TV-App; für mich auch eine
     *sanfte Handentspannung* (Stöbern, Stöbern, Stöbern)
   - **Rumbland** — Rumble-Client für Android TV, gebaut für
-    eine gute Freundin und ihren Ex-Freund, der Wrestling schaut
+    eine Ex-Freundin, eine gute Freundin und mich selbst —
+    angefangen hat es mit Wrestling, aber Rumble hat viel
+    mehr zu bieten
 - **Numerologie-Ecke:** Geboren am 10.03.1976 → 13+23=36
   Grad vom Pentagramm, 1+2+…+36=666 — ich könnte rein
   rechnerisch der Antichrist sein. Ich bin es aber nicht,
