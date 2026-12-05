@@ -12247,7 +12247,7 @@ function Get-SysPilotNewsletterProviders {
     <# Newsletter-Abo-Dienste/Portale: zentral Newsletter abonnieren
        und verwalten (DE-Fokus: Behoerden, Medien-Netzwerke). #>
     return @(
-        @{ Name='einnews';              Desc='DE News-Aggregator-Newsletter (Tagesschau, SPON, Focus ...)'; Url='https://www.einnews.com/' }
+        @{ Name='einnews [WICHTIG]';      Desc='DE News-Aggregator-Newsletter (Tagesschau, SPON, Focus ...)'; Url='https://www.einnews.com/' }
         @{ Name='USER.ID (Ippen.Media)'; Desc='Medien-Login buendelt Newsletter-Abos ueber 80+ Portale: Merkur, tz, FR, kreiszeitung u.a.'; Url='https://user.id/' }
         @{ Name='Bundesregierung';      Desc='Offizielle Newsletter der Bundesregierung (Themen-Newsletter, Mo-Fr)'; Url='https://www.bundesregierung.de/breg-de/service/newsletter' }
         @{ Name='heise online';         Desc='heise-Newsletter: Tech, Sicherheit, Netzpolitik';            Url='https://www.heise.de/news/newsletter/' }
@@ -12350,7 +12350,8 @@ function Get-SysPilotNewsletterBridges {
 function Get-SysPilotNewsletterPicks {
     <# Kuratierte Newsletter-Empfehlungen (DE+EN). #>
     return @(
-        @{ Name='einnews';        Desc='Deutscher News-Aggregator (Tagesschau, SPON, Focus ...)'; Url='https://www.einnews.com/' }
+        @{ Name='einnews [WICHTIG]'; Desc='Deutscher News-Aggregator (Tagesschau, SPON, Focus ...)'; Url='https://www.einnews.com/' }
+        @{ Name='XDA [WICHTIG]';      Desc='XDA-Newsletter: Android-Mods, Custom-ROMs, Root, News';   Url='https://www.xda-developers.com/' }
         @{ Name='heise online';   Desc='Heise-Newsletter: Tech, Sicherheit, Netzpolitik';        Url='https://www.heise.de/news/newsletter/' }
         @{ Name='Golem';          Desc='Golem-Newsletter: IT-News, Tests, Hardware';             Url='https://www.golem.de/newsletter/' }
         @{ Name='t3n';            Desc='t3n-Newsletter: Digital, KI, Business';                   Url='https://t3n.de/newsletter/' }
@@ -12362,7 +12363,6 @@ function Get-SysPilotNewsletterPicks {
         @{ Name='Latent Space';   Desc='KI-Engineering-Podcast + Newsletter (swyx & Alessio)';     Url='https://www.latent.space/' }
         @{ Name='Dense Discovery'; Desc='Wissenschaft + Tech, sehr kuratiert';                   Url='https://www.densediscovery.com/' }
         @{ Name='Import AI';      Desc='Jack Clark (Anthropic): KI-Policy + Forschung';           Url='https://jack-clark.net/' }
-        @{ Name='XDA';            Desc='XDA-Newsletter: Android-Mods, Custom-ROMs, Root, News';   Url='https://www.xda-developers.com/' }
         @{ Name='StackSocial';    Desc='Tech-Deals-Newsletter: Software, Gadgets, Bundles';        Url='https://www.stacksocial.com/' }
     )
 }
