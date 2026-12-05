@@ -786,7 +786,7 @@ function Invoke-SysPilotTool {
         }
         'aisearch'     {
             $q = Read-SysPilotInput 'KI-Suche (Begriff)' 'SysPilot'
-            if ($q) { Start-Process 'https://duckduckgo.com/?q=' + [Uri]::EscapeDataString($q) }
+            if ($q) { Open-SysPilotTarget ('https://duckduckgo.com/?q=' + [Uri]::EscapeDataString($q)) }
             Read-SysPilotChoice 'Weiter' | Out-Null; return
         }
         'kiassist'     { Show-SysPilotAiAssist; return }

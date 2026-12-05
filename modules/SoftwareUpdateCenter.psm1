@@ -4234,7 +4234,7 @@ $oq.Enqueue([pscustomobject]@{Type='prog';Idx=1;Total=1;Name='';Kind='Install'})
     $fc.WebList.Add_SelectionChanged({ & $webSelInfo }.GetNewClosure())
     $fc.BtnWebOpen.Add_Click({
         $w = $fc.WebList.SelectedItem
-        if ($w -and $w.Url) { Start-Process ([string]$w.Url) }
+        if ($w -and $w.Url) { Open-SysPilotTarget ([string]$w.Url) }
     })
     # Versions-Job (Get-SysPilotWebSourceVersions im Hintergrund)
     $fc.ucWvCode = @'
@@ -4308,11 +4308,11 @@ $oq.Enqueue([pscustomobject]@{Type='done'})
     $fc.BtnClose.Add_Click({ $ucw.Close() })
     $fc.BtnOpenLink.Add_Click({
         $it = $fc.ResultList.SelectedItem
-        if($it -and $it.Url){ Start-Process ([string]$it.Url) }
+        if($it -and $it.Url){ Open-SysPilotTarget ([string]$it.Url) }
     })
     $fc.ResultList.Add_MouseDoubleClick({
         $it = $fc.ResultList.SelectedItem
-        if($it -and $it.Url){ Start-Process ([string]$it.Url) }
+        if($it -and $it.Url){ Open-SysPilotTarget ([string]$it.Url) }
     })
 
     # Poll-Timer: Queue + Proc-Tail + Job-State

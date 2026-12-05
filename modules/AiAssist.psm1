@@ -6533,7 +6533,7 @@ function Invoke-SysPilotAiSpeak {
                 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
                 $out = Join-Path $outDir ("tts-" + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.mp3')
                 if (Send-SysPilotAiSpeech -Provider $p -Text $Text -OutFile $out) {
-                    Start-Process $out -WindowStyle Hidden
+                    Open-SysPilotTarget $out
                     $spoken = $true
                 }
             }
@@ -13944,7 +13944,7 @@ function Show-SysPilotMobileSideload {
                 Write-Host "     Download-Seiten: altstore.io / sideloadly.io" -ForegroundColor DarkGray
                 Write-Host "`n  Hinweis: iOS-Signaturen laufen nach 7 Tagen ab (kostenlos) -" -ForegroundColor DarkGray
                 Write-Host "  SideStore erneuert automatisch, wenn Geraet ab+an." -ForegroundColor DarkGray
-                Start-Process 'https://altstore.io/' -ErrorAction SilentlyContinue
+                Open-SysPilotTarget 'https://altstore.io/'
                 Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
                 continue
             }

@@ -1311,15 +1311,15 @@ $oq.Enqueue([pscustomobject]@{Type='inst';Manager=$instMgr;Id=$instId;Ok=$finalO
     $fc.TxtQuery.Add_KeyUp({ param($s,$e) if($e.Key -eq 'Enter'){ & $startSearch } })
     $fc.WebList.Add_MouseDoubleClick({
         $it=$fc.WebList.SelectedItem
-        if($it -and $it.Url){ Start-Process ([string]$it.Url) }
+        if($it -and $it.Url){ Open-SysPilotTarget ([string]$it.Url) }
     })
     $fc.ResultList.Add_MouseDoubleClick({
         $it=$fc.ResultList.SelectedItem
-        if($it -and $it.Url){ Start-Process ([string]$it.Url) }
+        if($it -and $it.Url){ Open-SysPilotTarget ([string]$it.Url) }
     })
     $fc.BtnOpenLink.Add_Click({
         $it=$fc.WebList.SelectedItem
-        if($it -and $it.Url){ Start-Process ([string]$it.Url) }
+        if($it -and $it.Url){ Open-SysPilotTarget ([string]$it.Url) }
     })
 
     $poll = New-Object System.Windows.Threading.DispatcherTimer

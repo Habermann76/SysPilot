@@ -1894,7 +1894,7 @@ if($ai.Ok){
             foreach($e in $cats[$ck]){
                 $row=New-Object Windows.Controls.StackPanel;$row.Orientation='Horizontal'
                 $nb=New-Object Windows.Controls.Button;$nb.Content=$e.Name;$nb.Padding='8,2';$nb.Margin='0,0,8,0';$nb.Tag=$e.Url
-                $nb.Add_Click({param($s,$ev) Start-Process ([string]$s.Tag)})
+                $nb.Add_Click({param($s,$ev) Open-SysPilotTarget ([string]$s.Tag)})
                 [void]$row.Children.Add($nb)
                 $tag=New-Object Windows.Controls.TextBlock;$tag.Text=$(if($e.Auto){'[auto]'}else{'[manuell]'})
                 $tag.Foreground=[Windows.Media.BrushConverter]::new().ConvertFrom('#FF6E6E85');$tag.FontSize='10';$tag.VerticalAlignment='Center'

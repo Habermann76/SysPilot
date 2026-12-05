@@ -199,9 +199,42 @@ function Open-SysPilotTarget {
     <# Oeffnet URLs, Dateien, Ordner und App-URIs (shell:AppsFolder, steam:,
        mailto: u.ae.). Unter Admin-Rechten schlaegt ShellExecute auf
        UWP-assoziierte Typen (z.B. .jpg -> Fotos) mit "keine App gefunden"
-       fehl - dann ueber explorer.exe delegieren (unelevated Shell). #>
+       fehl - dann ueber explorer.exe delegieren (unelevated Shell).
+       Guards: URI-Schemes ohne registrierten Handler und nicht
+       installierte AppX-Pakete werden gar nicht erst an ShellExecute
+       gegeben (verhindert den Windows-Dialog "unbekannte Anwendung").
+       Gibt $true bei delegiertem/versuchtem Oeffnen zurueck. #>
     param([Parameter(Mandatory, Position = 0)][AllowEmptyString()][string]$Target)
-    if ([string]::IsNullOrWhiteSpace($Target)) { return }
+    if ([string]::IsNullOrWhiteSpace($Target)) { return $false }
+    # Guard 1: URI-Scheme ohne Handler in der Registry -> nicht oeffnen
+    if ($Target -match '^([a-zA-Z][a-zA-Z0-9+.-]{1,40}):') {
+        $scheme = $Matches[1].ToLower()
+        $builtin = @('http','https','mailto','file','ftp','ftps','shell','ms-settings',
+                     'ms-windows-store','search-ms','windows-feedback','ms-personacard')
+        if ($scheme -notin $builtin) {
+            $hasHandler = $false
+            try {
+                if (Test-Path "Registry::HKEY_CLASSES_ROOT\$scheme") { $hasHandler = $true }
+                elseif (Test-Path "Registry::HKEY_CURRENT_USER\Software\Classes\$scheme") { $hasHandler = $true }
+            } catch {}
+            if (-not $hasHandler) {
+                Write-SysPilotLog "Open-SysPilotTarget: kein Handler fuer Protokoll '$scheme' ($Target)" 'WARN'
+                return $false
+            }
+        }
+    }
+    # Guard 2: shell:AppsFolder\<PackageFamilyName>!<AppId> - AppX-Paket pruefen
+    if ($Target -match 'shell:AppsFolder\\([^!\\]+)!') {
+        $pfn = $Matches[1]
+        try {
+            $pkgName = ($pfn -split '_')[0]
+            $found = @(Get-AppxPackage -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq $pkgName })
+            if ($found.Count -eq 0) {
+                Write-SysPilotLog "Open-SysPilotTarget: AppX-Paket nicht installiert ($pfn)" 'WARN'
+                return $false
+            }
+        } catch {}
+    }
     $viaExplorer = $false
     if (Test-SysPilotAdmin) {
         if ($Target -match '^[a-zA-Z][a-zA-Z0-9+.-]{1,}:') { $viaExplorer = $true }  # URI-Scheme (https, shell, mailto, steam ...)
@@ -209,12 +242,13 @@ function Open-SysPilotTarget {
         elseif ($Target -match '[\\/]' -or $Target -match '\.[A-Za-z0-9]{1,10}$') { $viaExplorer = $true }  # Pfad/Ordner/Datei
     }
     if ($viaExplorer) {
-        try { Microsoft.PowerShell.Management\Start-Process explorer.exe -ArgumentList "`"$Target`""; return } catch { }
+        try { Microsoft.PowerShell.Management\Start-Process explorer.exe -ArgumentList "`"$Target`""; return $true } catch { }
     }
-    try { Microsoft.PowerShell.Management\Start-Process $Target; return } catch { }
+    try { Microsoft.PowerShell.Management\Start-Process $Target; return $true } catch { }
     if (-not $viaExplorer) {
-        try { Microsoft.PowerShell.Management\Start-Process explorer.exe -ArgumentList "`"$Target`"" } catch { }
+        try { Microsoft.PowerShell.Management\Start-Process explorer.exe -ArgumentList "`"$Target`""; return $true } catch { }
     }
+    return $false
 }
 
 function Get-SysPilotLogFiles {

@@ -59,7 +59,7 @@ function Invoke-SysPilotAISearch {
     $fullUrl = $url + [System.Web.HttpUtility]::UrlEncode($Query)
     Write-Host "  [i] Oeffne Browser: $fullUrl" -ForegroundColor DarkGray
     try {
-        Start-Process -FilePath $fullUrl -ErrorAction Stop
+        Open-SysPilotTarget $fullUrl
     } catch {
         Write-Host "  [!] Konnte Browser nicht oeffnen: $_" -ForegroundColor Red
         Write-Host "      URL: $fullUrl" -ForegroundColor DarkGray
