@@ -434,10 +434,16 @@ function Invoke-SysPilotVirusTotalAutoCheck {
         if ($st) { $mal = [int]$st.malicious; $total = $mal + [int]$st.suspicious + [int]$st.harmless + [int]$st.undetected }
         $cnt = if ($total -gt 0) { "$mal/$total" } else { '?' }
         $name = if ($Label) { $Label } else { Split-Path $Path -Leaf }
+        $line = $null; $col = 'DarkGray'
         switch ($rep.Verdict) {
-            'MALICIOUS'  { Write-Host "  [VT] MALICIOUS ($cnt Scanner) - $name : DATEI NICHT AUSFUEHREN!" -ForegroundColor Red }
-            'SUSPICIOUS' { Write-Host "  [VT] SUSPICIOUS ($cnt Scanner) - $name : bitte pruefen" -ForegroundColor Yellow }
-            'CLEAN'      { Write-Host "  [VT] CLEAN ($cnt Scanner) - $name" -ForegroundColor DarkGray }
+            'MALICIOUS'  { $line = "[VT] MALICIOUS ($cnt Scanner) - $name : DATEI NICHT AUSFUEHREN!"; $col = 'Red' }
+            'SUSPICIOUS' { $line = "[VT] SUSPICIOUS ($cnt Scanner) - $name : bitte pruefen"; $col = 'Yellow' }
+            'CLEAN'      { $line = "[VT] CLEAN ($cnt Scanner) - $name" }
+        }
+        if ($line) {
+            Write-Host "  $line" -ForegroundColor $col
+            # Auch ins Aktivitaets-Log der offenen Fenster (WPF-Panels)
+            try { if (Get-Command Write-SysPilotPanelLog -ErrorAction SilentlyContinue) { Write-SysPilotPanelLog $line } } catch {}
         }
         return $rep
     } catch { return $null }
