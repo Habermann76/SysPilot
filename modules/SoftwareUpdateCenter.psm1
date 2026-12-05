@@ -240,9 +240,24 @@ function Invoke-SysPilotScoopUpdateAuto {
     if (-not $exe) { return @{ Ok=$false; Error='scoop nicht gefunden' } }
     $seExe = $exe -replace '\.ps1$','.cmd'
     if (-not (Test-Path $seExe)) { $seExe = $exe }
+    # Auto-Heilung: 'Install failed'-Geister fuer diese App vorher
+    # entfernen, sonst vermutet scoop eine kaputte Installation.
+    if (-not (Get-Command Get-SysPilotScoopFailedApps -ErrorAction SilentlyContinue)) {
+        try { Import-Module (Join-Path $PSScriptRoot 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue } catch {}
+    }
+    try {
+        if ((Get-Command Get-SysPilotScoopFailedApps -ErrorAction SilentlyContinue) -and
+            ((Get-SysPilotScoopFailedApps) -contains $App)) {
+            [void](Invoke-SysPilotScoopCleanupFailed -App $App -Quiet)
+        }
+    } catch {}
     $sr = Invoke-SysPilotMonitoredProcess -FilePath $seExe -ArgList @('update',$App) -Label "scoop update $App" -TimeoutSec 600 -Quiet:$Quiet.IsPresent
     $out = [string]$sr.Output
     $code = $sr.ExitCode
+    if ($code -ne 0) {
+        # Fehlgeschlagenen Versuch nicht als Geister zuruecklassen.
+        try { [void](Invoke-SysPilotScoopCleanupFailed -App $App -Quiet) } catch {}
+    }
     $low = $out.ToLower()
     $upToDate = ($low -match 'up to date|up-to-date|already.*latest|is up.to.date')
     $updated  = ($low -match 'updated|scoop updated')

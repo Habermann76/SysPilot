@@ -285,11 +285,63 @@ function Invoke-SysPilotScoopRaw {
     return $out
 }
 
+function Get-SysPilotScoopFailedApps {
+    <# 'scoop list' markiert abgebrochene Installationen mit
+       'Install failed' (z.B. nach Timeouts oder Auto-Fix-Abbruellen).
+       Solche Geister-Eintraege lassen scoop glauben, die App sei
+       kaputt installiert - und blockieren/verwirren spaetere Updates. #>
+    $out = Invoke-SysPilotScoopRaw -ScoopArgs @('list') -TimeoutSec 120 -Quiet
+    $apps = @()
+    foreach ($line in ($out -split "`r?`n")) {
+        $clean = $line -replace "\x1b\[[0-9;]*[A-Za-z]", ''
+        if ($clean -match 'Install failed') {
+            $toks = @($clean -split '\s+' | Where-Object { $_ -ne '' })
+            if ($toks.Count -ge 1) { $apps += $toks[0] }
+        }
+    }
+    return @($apps | Select-Object -Unique)
+}
+
+function Invoke-SysPilotScoopCleanupFailed {
+    <# Entfernt 'Install failed'-Geister aus scoop (scoop uninstall
+       raeumt App-Reste + Manifest-Verknuepfung). Ohne -App werden
+       alle gefundenen Geister bereinigt. #>
+    param([string[]]$App = @(), [switch]$Quiet)
+    $targets = @($App | Where-Object { $_ })
+    if ($targets.Count -eq 0) { $targets = @(Get-SysPilotScoopFailedApps) }
+    if ($targets.Count -eq 0) { return @{ Ok=$true; Removed=@(); Error='' } }
+    $removed = @(); $errs = @()
+    foreach ($a in $targets) {
+        if (-not $Quiet) { Write-Host "  scoop cleanup: '$a' (Install failed) ..." -ForegroundColor DarkGray }
+        $null = Invoke-SysPilotScoopRaw -ScoopArgs @('uninstall', $a) -TimeoutSec 120 -Quiet
+        # Invoke-SysPilotScoopRaw meldet den Exit-Code in
+        # $script:ScoopLastExitCode, nicht in $LASTEXITCODE.
+        if ($script:ScoopLastExitCode -eq 0) { $removed += $a }
+        else { $errs += "$a (exit $($script:ScoopLastExitCode))" }
+    }
+    $left = @(Get-SysPilotScoopFailedApps)
+    foreach ($l in $left) { if ($l -notin $removed) { $errs += "$l (verblieben)" } }
+    return @{ Ok=($errs.Count -eq 0); Removed=$removed; Error=($errs -join '; ') }
+}
+
 function Get-SysPilotScoopOutdated {
     <# scoop status listet Apps mit Verfuegbarkeit-Info; die 'Info'-Spalte
        enthaelt bei Updates die verfuegbare Version. #>
     $exe = (Get-Command scoop -ErrorAction SilentlyContinue).Source
     if (-not $exe) { return @() }
+    # Auto-Cleanup: 'Install failed'-Geister (abgebrochene Installationen)
+    # einml pro 24h still bereinigen - sonst blockieren sie Updates.
+    try {
+        if (Test-SysPilotAutoFixDue -Name 'scoop-failed-cleanup' -Hours 24) {
+            $ff = @(Get-SysPilotScoopFailedApps)
+            if ($ff.Count -gt 0) {
+                Save-SysPilotAutoFixStamp -Name 'scoop-failed-cleanup'
+                Write-SysPilotLog "Scoop: $($ff.Count) 'Install failed'-Eintrag/Eintraege gefunden - bereinige automatisch: $($ff -join ', ')"
+                $cr = Invoke-SysPilotScoopCleanupFailed -Quiet
+                Write-SysPilotLog "Scoop-Cleanup: $($cr.Removed.Count) entfernt, Fehler: $($cr.Error)"
+            }
+        }
+    } catch {}
     try {
         $out = Invoke-SysPilotScoopRaw -ScoopArgs @('status')
     } catch { return @() }
@@ -744,8 +796,21 @@ function Install-SysPilotPmPackage {
         return @{ Ok=$ok; Error=$(if($ok){''}else{"choco exit $code"}) }
     }
     if ($mgr -eq 'scoop') {
+        # Vorher: 'Install failed'-Geister fuer genau dieses Paket entfernen
+        # (verhindert, dass scoop eine kaputte Alt-Installation vermutet).
+        try {
+            if ((Get-SysPilotScoopFailedApps) -contains $Id) {
+                [void](Invoke-SysPilotScoopCleanupFailed -App $Id -Quiet)
+            }
+        } catch {}
         $out = Invoke-SysPilotScoopRaw -ScoopArgs @('install', $Id)
-        return @{ Ok=($LASTEXITCODE -eq 0); Error=$(if($LASTEXITCODE -eq 0){''}else{$out.Substring([Math]::Max(0,$out.Length-300))}) }
+        $code = $LASTEXITCODE
+        if ($code -ne 0) {
+            # Nachher: fehlgeschlagene Installation nicht als Geister
+            # zuruecklassen - naechster Versuch soll sauber starten.
+            try { [void](Invoke-SysPilotScoopCleanupFailed -App $Id -Quiet) } catch {}
+        }
+        return @{ Ok=($code -eq 0); Error=$(if($code -eq 0){''}else{$out.Substring([Math]::Max(0,$out.Length-300))}) }
     }
     if ($mgr -eq 'npm') {
         $r = Invoke-SysPilotNpmInstallGlobal -Spec $Id -TimeoutSec 600
@@ -1820,6 +1885,7 @@ Export-ModuleMember -Function Get-SysPilotPackageManagerDefs, Get-SysPilotPackag
     Show-SysPilotWslMenu, Get-SysPilotWslOnlineDistros, Install-SysPilotWslDistroByName,
     Show-SysPilotWslFirstRunGuide,
     Show-SysPilotWslDistroPicker, Update-SysPilotScoopBuckets, Invoke-SysPilotScoopRaw,
+    Get-SysPilotScoopFailedApps, Invoke-SysPilotScoopCleanupFailed,
     Get-SysPilotNpmBlockedScriptNames, Repair-SysPilotNpmAllowScripts,
     Invoke-SysPilotNpmInstallGlobal,
     Find-SysPilotChocoGui, Find-SysPilotOuiGui, Find-SysPilotChocoExeLocal,
