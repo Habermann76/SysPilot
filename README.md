@@ -1,4 +1,4 @@
-# SysPilot 0.9.5.18 beta — Dein intelligenter PC-Autopilot
+# SysPilot 0.9.5.19 beta — Dein intelligenter PC-Autopilot
 
 Kostenlose, offene Alternative zu Camomile Pro — aber cleverer und mit mehr Funktionen.
 Reines PowerShell, bewusst keine Electron-App: klein und schlank, ohne Telemetrie,
@@ -146,6 +146,16 @@ diese Seite hier der richtige Einstieg; die Notes sind für alle,
 die den Fortschritt von Version zu Version verfolgen wollen.
 
 ---
+
+## Version 0.9.5.19 beta
+
+### Was ist neu? (VirusTotal-Vertiefung)
+
+- **VT-Auto-Check bei jedem Download**: Konsole zeigt
+  CLEAN/SUSPICIOUS/MALICIOUS mit Scanner-Zahlen - zentral in
+  Invoke-SysPilotFileDownload (Updates, Tools, Treiber,
+  SmartDownload, Selbstupdate)
+- SHA256-Session-Cache gegen doppelte API-Calls
 
 ## Version 0.9.5.18 beta
 

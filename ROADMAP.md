@@ -1,5 +1,13 @@
 # SysPilot — Roadmap
 
+## Version 0.9.5.19
+
+- ✅ **VT-Auto-Check bei jedem Download**: Invoke-SysPilotFileDownload
+  zeigt [VT] CLEAN/SUSPICIOUS/MALICIOUS (x/y Scanner) in der
+  Konsole - deckt Updates, Tools, Treiber, SmartDownload,
+  Selbstupdate ab; SHA256-Session-Cache
+- ✅ `version.txt` = 0.9.5.19
+
 ## Version 0.9.5.18
 
 - ✅ **VirusTotal-Fenster (WPF)**: API-Key-Eingabe (PasswordBox,

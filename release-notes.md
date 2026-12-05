@@ -1,3 +1,16 @@
+# SysPilot 0.9.5.19 beta
+
+## VirusTotal: Auto-Check bei jedem Download
+
+- **Zentraler VT-Check** in Invoke-SysPilotFileDownload: nach
+  jedem erfolgreichen Download (SmartDownload, Updates,
+  portable Tools, Treiber, Runtimes, SysPilot-Selbstupdate)
+  erscheint das Ergebnis in der Konsole:
+  [VT] CLEAN / SUSPICIOUS / MALICIOUS (x/y Scanner)
+- **SHA256-Session-Cache**: gleiche Datei = kein zweiter
+  API-Call; QuickCheck nutzt denselben Cache
+- SmartDownload-Detail zeigt Verdict weiterhin in der UI-Liste
+
 # SysPilot 0.9.5.18 beta
 
 ## Fix-Release: VirusTotal-Oberflaeche

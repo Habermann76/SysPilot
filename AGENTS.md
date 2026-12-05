@@ -97,7 +97,10 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
 - Nicht verwenden: Simultanes $args +=-Füllen
 
 ## Aktuelle Version
-- **0.9.5.18** ist der aktuelle Stand (Fix-Release: **VirusTotal-
+- **0.9.5.19** ist der aktuelle Stand (neu: **VT-Auto-Check
+  bei jedem Download** — Invoke-SysPilotFileDownload zeigt
+  [VT] CLEAN/SUSPICIOUS/MALICIOUS in der Konsole, SHA256-Cache);
+- **0.9.5.18** ist der bisherige Stand (Fix-Release: **VirusTotal-
   Fenster** — WPF-API-Key-Eingabe, Scans als Hintergrund-Job,
   SoftwareCenter > Mehr + Toolbox; DPAPI-Fix im Job-Kontext);
 - **0.9.5.17** ist der bisherige Stand (neu: **MCP-Security**
