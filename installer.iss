@@ -58,6 +58,7 @@ Source: "INSTALL.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "DEBUG.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "ROADMAP.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "PROMPT-BIBLIOTHEK.md"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "modules\*.psm1"; DestDir: "{app}\modules"; Flags: ignoreversion recursesubdirs
 Source: "scripts\*.ps1"; DestDir: "{app}\scripts"; Flags: ignoreversion recursesubdirs
 Source: "extension\*"; DestDir: "{app}\extension"; Flags: ignoreversion recursesubdirs skipifsourcedoesntexist

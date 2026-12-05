@@ -27,7 +27,7 @@ foreach ($d in 'extension','extension-manager','kaggle-tpu','reggallery','assets
   $sp = Join-Path $root $d
   if (Test-Path $sp) { Copy-Item $sp "$stage\$d" -Recurse }
 }
-foreach ($f in 'SysPilot.ps1','SysPilot-GUI.ps1','setup-automation.ps1','stop-syspilot.ps1','Restart-SysPilot.ps1','version.txt','config.json','README.md','INSTALL.md','DEBUG.md','ROADMAP.md','LICENSE') {
+foreach ($f in 'SysPilot.ps1','SysPilot-GUI.ps1','setup-automation.ps1','stop-syspilot.ps1','Restart-SysPilot.ps1','version.txt','config.json','README.md','INSTALL.md','DEBUG.md','ROADMAP.md','LICENSE','PROMPT-BIBLIOTHEK.md') {
   $p = Join-Path $root $f; if (Test-Path $p) { Copy-Item $p $stage }
 }
 Copy-Item (Join-Path $root 'modules\*.psm1') "$stage\modules"

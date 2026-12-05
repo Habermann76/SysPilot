@@ -1,3 +1,37 @@
+# SysPilot 0.9.5.11 beta
+
+## Prompt-Bibliothek (Anhang A „Die Claude AI Bibel")
+
+Komplette Prompt-Sammlung aus dem Buch, geordnet in 8
+Kategorien mit 30 fertigen Prompts — direkt in SysPilot
+nutzbar:
+
+- **`PROMPT-BIBLIOTHEK.md`** liegt im Repo-Root und wird
+  vom Installer (`{app}`) und der Portable-Version mitgeliefert
+- **Neuer Menüpunkt**: Herbert-API-Menü → `[B] Prompt-
+  Bibliothek` → Kategorie wählen → Prompt anzeigen,
+  in die Zwischenablage kopieren oder als Herbert-
+  Schnellfrage öffnen (Platzhalter [...] mit echtem
+  Kontext füllen)
+- **Parser** `Get-SysPilotPromptBibliothek`: zerlegt die MD
+  in Kategorie/Titel/Text — alle 30 Prompts verifiziert
+
+### Kategorien
+
+Planung & Priorisierung (3), Schreiben & Kommunikation (4),
+Recherche & Zusammenfassung (5), Meetings & Nachbereitung (3),
+Entscheidungen & Risiko (5), Aufbauen & Vorlagen (4),
+Qualitätskontrolle (3), Lernen & Kompetenzaufbau (3)
+
+### SysPilot-relevant
+
+Risikoregister/Pre-Mortem vor Updates, Fakten- &
+Sicherheitscheck für Herbert-Antworten, Standardarbeits-
+anweisung für Wartungsroutinen, Optionen vergleichen
+(Tools/Alternativen), wiederverwendbare Vorlage.
+
+---
+
 # SysPilot 0.9.5.10 beta
 
 ## Auto-Fix: npm-12 allowScripts-Block

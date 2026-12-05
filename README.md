@@ -1,4 +1,4 @@
-# SysPilot 0.9.5.10 beta — Dein intelligenter PC-Autopilot
+# SysPilot 0.9.5.11 beta — Dein intelligenter PC-Autopilot
 
 Kostenlose, offene Alternative zu Camomile Pro — aber cleverer und mit mehr Funktionen.
 Reines PowerShell, bewusst keine Electron-App: klein und schlank, ohne Telemetrie,
@@ -135,6 +135,21 @@ diese Seite hier der richtige Einstieg; die Notes sind für alle,
 die den Fortschritt von Version zu Version verfolgen wollen.
 
 ---
+
+## Version 0.9.5.11 beta
+
+### Was ist neu? (Prompt-Bibliothek)
+
+- **30 fertige Prompts** aus „Die Claude AI Bibel" (Anhang A),
+  geordnet in 8 Kategorien: Planung, Schreiben, Recherche,
+  Meetings, Entscheidungen, Vorlagen, Qualitätskontrolle,
+  Lernen
+- **Herbert-Menü → `[B] Prompt-Bibliothek`**: Kategorie
+  wählen, Prompt anzeigen, per Klick in die Zwischenablage
+  kopieren oder direkt als Herbert-Schnellfrage stellen
+  (Platzhalter mit echtem Kontext füllen)
+- `PROMPT-BIBLIOTHEK.md` wird mit Installer und
+  Portable-Version mitgeliefert
 
 ## Version 0.9.5.10 beta
 

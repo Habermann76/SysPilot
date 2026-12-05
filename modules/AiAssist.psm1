@@ -16076,6 +16076,7 @@ function Show-SysPilotHerbertApiMenu {
             @{ Label='[V] Continue (VS Code) eintragen'; Color='Green'; Tag='continue' }
             @{ Label='[O] Router-Sync (OmniRoute/FreeLLMAPI/freelm/9router)'; Color='Green'; Tag='omni' }
             @{ Label='[W] Wissen (Herbert-Wissensdatenbank: lokal + Team via GitHub)'; Color='Green'; Tag='wissen' }
+            @{ Label='[B] Prompt-Bibliothek (31 Vorlagen: Planen, Schreiben, QA, Entscheidungen ...)'; Color='Cyan'; Tag='prompts' }
             @{ Label='[E] Browser-Extension installieren (Chrome/Firefox)'; Color='Cyan'; Tag='ext' }
             @{ Label='[P] Provider-API-Key-Assistent (Signup + Key eintragen)'; Color='Green'; Tag='pkey' }
             @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
@@ -16184,6 +16185,9 @@ function Show-SysPilotHerbertApiMenu {
             }
             'wissen' {
                 Show-SysPilotKnowledgeMenu
+            }
+            'prompts' {
+                Show-SysPilotPromptBibliothek
             }
             'continue' {
                 if (Confirm-SysPilot 'Herbert in Continue (~\.continue\config.json) eintragen?') {
@@ -16555,6 +16559,83 @@ function Show-SysPilotKnowledgeOwnerSetup {
     Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
 }
 
+function Get-SysPilotPromptBibliothek {
+    <# Liest PROMPT-BIBLIOTHEK.md (Repo-Wurzel, liegt neben modules/)
+       und zerlegt sie in Kategorien -> Prompt-Titel -> Text.
+       Gibt @(@{Category;Title;Text}) zurueck. #>
+    $path = Join-Path (Split-Path $PSScriptRoot) 'PROMPT-BIBLIOTHEK.md'
+    if (-not (Test-Path $path)) { return @() }
+    $cat = ''; $title = ''; $buf = New-Object System.Text.StringBuilder
+    $items = New-Object System.Collections.Generic.List[object]
+    $inPrompt = $false
+    foreach ($line in (Get-Content $path -Encoding UTF8)) {
+        if ($line -match '^##\s+\d+\.\s+(.+)$') {
+            if ($title -and $buf.Length -gt 0) { $items.Add(@{ Category=$cat; Title=$title; Text=([string]$buf).Trim() }) }
+            $cat = $Matches[1].Trim(); $title=''; $buf = New-Object System.Text.StringBuilder; $inPrompt=$false
+        } elseif ($line -match '^###\s+(.+)$') {
+            if ($title -and $buf.Length -gt 0) { $items.Add(@{ Category=$cat; Title=$title; Text=([string]$buf).Trim() }) }
+            $title = $Matches[1].Trim(); $buf = New-Object System.Text.StringBuilder; $inPrompt=$false
+        } elseif ($title -and $line -match '^>\s?(.*)$') {
+            $inPrompt = $true
+            [void]$buf.AppendLine($Matches[1])
+        } elseif ($title -and $inPrompt -and $buf.Length -gt 0 -and $line -match '^\s*\S' -and $line -notmatch '^---|^#|^\*') {
+            [void]$buf.AppendLine($line.Trim())
+        }
+    }
+    if ($title -and $buf.Length -gt 0) { $items.Add(@{ Category=$cat; Title=$title; Text=([string]$buf).Trim() }) }
+    return @($items | Where-Object { $_.Text })
+}
+
+function Show-SysPilotPromptBibliothek {
+    <# Prompt-Bibliothek (Anhang A aus "Die Claude AI Bibel"):
+       Kategorie -> Prompt -> anzeigen, kopieren oder als
+       Herbert-Schnellfrage oeffnen. #>
+    $items = @(Get-SysPilotPromptBibliothek)
+    if ($items.Count -eq 0) {
+        Write-Host '  [!] PROMPT-BIBLIOTHEK.md nicht gefunden (Repo-Wurzel).' -ForegroundColor Yellow
+        Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+        return
+    }
+    while ($true) {
+        $cats = @($items | ForEach-Object { $_.Category } | Select-Object -Unique)
+        $menu = foreach ($c in $cats) {
+            $n = @($items | Where-Object { $_.Category -eq $c }).Count
+            @{ Label="[$c] ($n Prompts)"; Color='Cyan'; Tag=$c }
+        }
+        $menu += @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
+        $cat = Show-SysPilotArrowMenu -Items $menu -Title 'Prompt-Bibliothek' -Footer 'Enter = Kategorie, Esc = zurueck'
+        if ($null -eq $cat) { return }
+        while ($true) {
+            $sub = @($items | Where-Object { $_.Category -eq $cat })
+            $pitems = foreach ($p in $sub) {
+                @{ Label=$p.Title; Color='White'; Tag=$p.Title }
+            }
+            $pitems += @{ Label='Zurueck zu Kategorien'; Color='DarkGray'; Tag='__back' }
+            $pt = Show-SysPilotArrowMenu -Items $pitems -Title $cat -Footer 'Enter = Prompt anzeigen, Esc = zurueck'
+            if ($null -eq $pt -or $pt -eq '__back') { break }
+            $p = $sub | Where-Object { $_.Title -eq $pt } | Select-Object -First 1
+            Write-Host "`n  === $($p.Title) ===" -ForegroundColor Cyan
+            Write-Host $p.Text -ForegroundColor White
+            Write-Host ''
+            try { $p.Text | Set-Clipboard; Write-Host '  (Prompt in Zwischenablage kopiert)' -ForegroundColor DarkGray } catch {}
+            $act = Show-SysPilotArrowMenu -Items @(
+                @{ Label='Als Herbert-Schnellfrage oeffnen (Template zum Editieren)'; Color='Green'; Tag='ask' },
+                @{ Label='Nochmal anzeigen'; Color='DarkGray'; Tag='again' },
+                @{ Label='Zurueck'; Color='DarkGray'; Tag='back' }
+            ) -Title 'Aktion' -Footer 'Enter = Aktion, Esc = zurueck'
+            if ($act -eq 'ask') {
+                $q = Read-SysPilotInput 'Frage/Prompt (Platzhalter [...] mit echtem Kontext fuellen):' '' 'Prompt'
+                if ($q) {
+                    $r = Invoke-SysPilotAiChat -Prompt $q -TimeoutSec 120
+                    if ($r.Ok) { Write-Host "`n  [$($r.Provider) / $($r.Model)]`n$($r.Text)" -ForegroundColor White }
+                    else { Write-Host "  [!] $($r.Error)" -ForegroundColor Red }
+                }
+            }
+            if ($null -eq $act -or $act -eq 'back') { break }
+        }
+    }
+}
+
 function Show-SysPilotKnowledgeMenu {
     <# Herbert-Wissensdatenbank: lokal + Team (GitHub). #>
     while ($true) {
@@ -16749,6 +16830,7 @@ Export-ModuleMember -Function `
     Remove-SysPilotKnowledgeEntry, Find-SysPilotKnowledgeEntries, Get-SysPilotKnowledgePromptBlock, `
     Get-SysPilotKnowledgeConfig, Set-SysPilotKnowledgeConfig, Sync-SysPilotKnowledge, `
     Show-SysPilotKnowledgeMenu, Show-SysPilotKnowledgeJoinWizard, Show-SysPilotKnowledgeOwnerSetup, `
+    Get-SysPilotPromptBibliothek, Show-SysPilotPromptBibliothek, `
     ConvertTo-SysPilotGithubRepo, Invoke-SysPilotGithubApi, Get-SysPilotKnowledgeOwnFileName, `
     Get-SysPilotHerbertInterests, Set-SysPilotHerbertInterests, Get-SysPilotHerbertInterestTopics, Show-SysPilotHerbertInterestsSetup, `
     Get-SysPilotHerbertApiStatus, Start-SysPilotHerbertApi, Stop-SysPilotHerbertApi, `

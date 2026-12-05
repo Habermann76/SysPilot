@@ -1,5 +1,16 @@
 # SysPilot — Roadmap
 
+## Version 0.9.5.11
+
+- ✅ **Prompt-Bibliothek**: `PROMPT-BIBLIOTHEK.md` (30
+  Prompts, 8 Kategorien, aus „Die Claude AI Bibel"
+  Anhang A) + Menuepunkt `[B]` im Herbert-API-Menue —
+  anzeigen, kopieren, als Herbert-Schnellfrage oeffnen
+- ✅ Parser `Get-SysPilotPromptBibliothek` +
+  `Show-SysPilotPromptBibliothek` (Arrow-Menues,
+  Clipboard, Invoke-SysPilotAiChat-Integration)
+- ✅ `version.txt` = 0.9.5.11
+
 ## Version 0.9.5.10
 
 - ✅ **npm allowScripts Auto-Fix**:

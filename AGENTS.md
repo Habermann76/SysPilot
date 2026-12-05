@@ -97,7 +97,12 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
 - Nicht verwenden: Simultanes $args +=-Füllen
 
 ## Aktuelle Version
-- **0.9.5.10** ist der aktuelle Stand (neu: **npm-
+- **0.9.5.11** ist der aktuelle Stand (neu: **Prompt-
+  Bibliothek** — `PROMPT-BIBLIOTHEK.md` mit 30 Prompts in
+  8 Kategorien aus „Die Claude AI Bibel" Anhang A,
+  Menuepunkt `[B]` im Herbert-API-Menue: anzeigen,
+  kopieren, als Herbert-Schnellfrage oeffnen);
+- **0.9.5.10** ist der bisherige Stand (neu: **npm-
   allowScripts-Auto-Fix** — `Invoke-SysPilotNpmInstallGlobal`
   erkennt blockierte Install-Skripte, merged in user+global
   .npmrc, retrytet; in allen npm-Pfaden);
