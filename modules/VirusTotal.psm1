@@ -412,13 +412,46 @@ function Show-SysPilotVirusTotalWindow {
     $vwin.ShowDialog() | Out-Null
 }
 
+$script:VtHashCache = @{}
+
+function Invoke-SysPilotVirusTotalAutoCheck {
+    <# Auto-Check nach jedem Download: SHA256-Lookup (Session-Cache),
+       eine Konsole-Zeile fuer JEdes VT-Ergebnis, Report zurueck.
+       Nur aktiv wenn API-Key konfiguriert. #>
+    param([Parameter(Mandatory)][string]$Path, [string]$Label='')
+    if (-not (Get-SysPilotVirusTotalKey)) { return $null }
+    try {
+        $hash = Get-SysPilotFileSha256 -Path $Path
+        if ($script:VtHashCache.ContainsKey($hash)) { $rep = $script:VtHashCache[$hash] }
+        else {
+            $rep = Get-SysPilotVirusTotalFileReport -Path $Path
+            if ($script:VtHashCache.Count -gt 500) { $script:VtHashCache.Clear() }
+            $script:VtHashCache[$hash] = $rep
+        }
+        if (-not $rep -or $rep.Verdict -notin @('CLEAN','SUSPICIOUS','MALICIOUS')) { return $rep }
+        $st = $rep.Stats
+        $total = 0; $mal = 0
+        if ($st) { $mal = [int]$st.malicious; $total = $mal + [int]$st.suspicious + [int]$st.harmless + [int]$st.undetected }
+        $cnt = if ($total -gt 0) { "$mal/$total" } else { '?' }
+        $name = if ($Label) { $Label } else { Split-Path $Path -Leaf }
+        switch ($rep.Verdict) {
+            'MALICIOUS'  { Write-Host "  [VT] MALICIOUS ($cnt Scanner) - $name : DATEI NICHT AUSFUEHREN!" -ForegroundColor Red }
+            'SUSPICIOUS' { Write-Host "  [VT] SUSPICIOUS ($cnt Scanner) - $name : bitte pruefen" -ForegroundColor Yellow }
+            'CLEAN'      { Write-Host "  [VT] CLEAN ($cnt Scanner) - $name" -ForegroundColor DarkGray }
+        }
+        return $rep
+    } catch { return $null }
+}
+
 function Invoke-SysPilotVirusTotalQuickCheck {
     <# Schneller Hash-Check fuer Auto-Pfade (SmartDownload):
        nur wenn Key konfiguriert, nur Hash-Lookup (1 Request). #>
     param([Parameter(Mandatory)][string]$Path)
     if (-not (Get-SysPilotVirusTotalKey)) { return $null }
     try {
-        $rep = Get-SysPilotVirusTotalFileReport -Path $Path
+        $hash = Get-SysPilotFileSha256 -Path $Path
+        if ($script:VtHashCache.ContainsKey($hash)) { $rep = $script:VtHashCache[$hash] }
+        else { $rep = Get-SysPilotVirusTotalFileReport -Path $Path }
         if ($rep.Verdict -eq 'MALICIOUS' -or $rep.Verdict -eq 'SUSPICIOUS') {
             return $rep
         }
@@ -432,4 +465,4 @@ Export-ModuleMember -Function `
     Get-SysPilotVirusTotalFileReport, Invoke-SysPilotVirusTotalFileScan, `
     Invoke-SysPilotVirusTotalUrlScan, Show-SysPilotVirusTotalResult, `
     Show-SysPilotVirusTotalMenu, Invoke-SysPilotVirusTotalQuickCheck, `
-    Show-SysPilotVirusTotalWindow
+    Show-SysPilotVirusTotalWindow, Invoke-SysPilotVirusTotalAutoCheck

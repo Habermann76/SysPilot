@@ -762,11 +762,21 @@ function Invoke-SysPilotFileDownload {
         $r = Invoke-SysPilotTorrentDownload -Source $Url -OutDir $outDir -Label $Label -TimeoutSec 0
         return [bool]$r.Ok
     }
+    $vtCheck = {
+        param([string]$p)
+        try {
+            if (-not (Get-Command Invoke-SysPilotVirusTotalAutoCheck -ErrorAction SilentlyContinue)) { Import-SysPilotModule -Name 'VirusTotal' -ErrorAction SilentlyContinue }
+            if (Get-Command Invoke-SysPilotVirusTotalAutoCheck -ErrorAction SilentlyContinue) { Invoke-SysPilotVirusTotalAutoCheck -Path $p -Label (Split-Path $p -Leaf) | Out-Null }
+        } catch {}
+    }
     if ([Threading.Thread]::CurrentThread.ApartmentState -eq 'STA') {
         $d = Show-SysPilotDownloadDialog -Url $Url -OutFile $OutFile -Label $Label -TimeoutSec $TimeoutSec -Title $(if($Title){"SysPilot - $Title"}else{"SysPilot - $Label"})
+        if ($d.Ok -and (Test-Path $OutFile)) { & $vtCheck $OutFile }
         return [bool]$d.Ok
     }
-    return [bool](Invoke-SysPilotSmartFileDownload -Uri $Url -OutFile $OutFile -Label $Label -TimeoutSec $TimeoutSec)
+    $okDl = [bool](Invoke-SysPilotSmartFileDownload -Uri $Url -OutFile $OutFile -Label $Label -TimeoutSec $TimeoutSec)
+    if ($okDl -and (Test-Path $OutFile)) { & $vtCheck $OutFile }
+    return $okDl
 }
 
 function Get-SysPilotWpfPalette {
