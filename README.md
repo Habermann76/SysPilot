@@ -1,4 +1,4 @@
-# SysPilot 0.9.5.12 beta — Dein intelligenter PC-Autopilot
+# SysPilot 0.9.5.13 beta — Dein intelligenter PC-Autopilot
 
 Kostenlose, offene Alternative zu Camomile Pro — aber cleverer und mit mehr Funktionen.
 Reines PowerShell, bewusst keine Electron-App: klein und schlank, ohne Telemetrie,
@@ -135,6 +135,21 @@ diese Seite hier der richtige Einstieg; die Notes sind für alle,
 die den Fortschritt von Version zu Version verfolgen wollen.
 
 ---
+
+## Version 0.9.5.13 beta
+
+### Was ist neu? (Android-Flash + Enigma2)
+
+- **Android-Flash-Assistent**: Smartphones + TV-Boxen flashen
+  (Stock + Custom-ROMs) — SoC-Wege Samsung/Xiaomi/MTK/
+  Qualcomm/SPD/Realme, Boxen mit CoreELEC/LibreELEC/EmuELEC,
+  ROM-Quellen-Katalog, Treiber, Backup-Decrypt-Werkzeuge
+- **Enigma2-Assistent**: Dreambox/VU+/GigaBlue — Images
+  (OpenPLi/OpenATV/OpenViX/EGAMI), Flash-Anleitungen,
+  EPG/tvheadend/Vavoo/Kodi, Cardsharing-Info (OSCam/CCcam/
+  C-Line, Diablo-CAMs, Pay-Server) + Recht/Risiken
+- Beide unter **KI-Aktionen** (android-flash, enigma2);
+  10 Herbert-Wissenseintraege team-synct
 
 ## Version 0.9.5.12 beta
 

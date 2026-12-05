@@ -1,5 +1,22 @@
 # SysPilot — Roadmap
 
+## Version 0.9.5.13
+
+- ✅ **Android-Flash-Assistent**: `Show-SysPilotAndroidFlashMenu`
+  + `Get-SysPilotAndroidFlashTools` — Bootloader/fastboot,
+  SoC-Wege (Odin, Mi Unlock, BROM/mtkclient, EDL 9008, SPD,
+  Realme), TV-Boxen (Amlogic/AllWinner/Rockchip,
+  CoreELEC/LibreELEC/EmuELEC), ROM-/Firmware-Katalog,
+  Treiber, Platform-Tools, Backup-Decrypt-Guide
+- ✅ **Enigma2-Assistent**: `Show-SysPilotEnigma2Menu` —
+  Image-Quellen (OpenPLi/OpenATV/OpenViX/EGAMI), Flash-Wege
+  (USB/Online/Rescue/Multiboot), EPG (EPGshare/tvheadend/
+  Vavoo), Kodi, Tools/Foren, Cardsharing (OSCam/CCcam/C-Line,
+  Diablo Wireless/WiFi, Pay-Server) + Recht/Risiken
+- ✅ KiActions `android-flash` + `enigma2`
+- ✅ 10 Herbert-Wissenseintraege (team-synct)
+- ✅ `version.txt` = 0.9.5.13
+
 ## Version 0.9.5.12
 
 - ✅ **Metasploit-Manager**: `Show-SysPilotMetasploitMenu` +

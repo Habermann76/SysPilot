@@ -97,7 +97,12 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
 - Nicht verwenden: Simultanes $args +=-Füllen
 
 ## Aktuelle Version
-- **0.9.5.12** ist der aktuelle Stand (neu: **Metasploit-
+- **0.9.5.13** ist der aktuelle Stand (neu: **Android-Flash-
+  Assistent** + **Enigma2-Assistent** — KiActions
+  `android-flash`/`enigma2`, ROM-/Image-Quellen, Tools,
+  Cardsharing-Info inkl. Rechtshinweise; 10 Herbert-
+  Wissenseintraege);
+- **0.9.5.12** ist der bisherige Stand (neu: **Metasploit-
   Manager** — `Show-SysPilotMetasploitMenu` mit Install
   (Win-Installer/Kali-WSL/Docker), msfconsole-Start,
   msfvenom-Generator, handler.rc-Generator, Guides,

@@ -1,4 +1,32 @@
-# SysPilot 0.9.5.12 beta
+# SysPilot 0.9.5.13 beta
+
+## Android-Flash-Assistent + Enigma2-Assistent
+
+Zwei neue Media-/Geraete-Assistenten als KiActions:
+
+- **Android-Flash-Assistent** (`Show-SysPilotAndroidFlashMenu`):
+  Smartphones + TV-Boxen flashen — Bootloader/fastboot-Grundlagen,
+  SoC-Wege (Samsung Odin, Xiaomi Mi Unlock, MediaTek BROM +
+  mtkclient, Qualcomm EDL 9008, SPD/Unisoc, Realme),
+  Amlogic/AllWinner/Rockchip-Boxen (CoreELEC/LibreELEC/EmuELEC/
+  Armbian, PhoenixSuit/RKDevTool), ROM-/Firmware-Quellen-Katalog
+  (needrom, xiaomifirmwareupdater, LineageOS, crDroid, ...),
+  USB-Treiber, Platform-Tools-Download, Backup-Decrypt-Guide
+  (.ab/Smart Switch -> TWRP/BROM/EDL, abe.jar)
+- **Enigma2-Assistent** (`Show-SysPilotEnigma2Menu`): Dreambox,
+  VU+, GigaBlue, Zgemma u.a. — Image-Quellen (OpenPLi, OpenATV,
+  OpenViX, EGAMI), USB-/Online-Flash + Rescue/Multiboot,
+  EPG (EPGshare/EPGRefresh/tvheadend/Vavoo), Kodi-Plugins,
+  Tools+Foren (linuxsat-support, dreamboxbeginner, hdfreaks),
+  Cardsharing-Info (OSCam/CCcam/C-Line, Diablo Wireless/WiFi CAMs,
+  Pay-Server) inkl. ehrlicher Recht/Risiken-Uebersicht (DE)
+
+### Herbert-Wissen (team-synct)
+
+9 neue Eintraege: 5x Android-Flash (Grundlagen, SoC-Wege,
+TV-Boxen, ROM-Quellen, Backup-Decrypt) + 5x Enigma2
+(Grundlagen/Images, Tools/Foren, EPG, Cardsharing,
+Recht/Risiken).
 
 ## Metasploit-Manager
 
