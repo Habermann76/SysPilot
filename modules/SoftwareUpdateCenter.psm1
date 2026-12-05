@@ -4003,7 +4003,7 @@ $oq.Enqueue([pscustomobject]@{Type='search';Res=$r})
                 $doneArp = (-not $done) -and $arpV -and (Test-SysPilotVersionAtLeast -Have $arpV -Need ([string]$r.Available))
                 if ($doneArp) { try { Register-SysPilotResolvedUpdate -Id ([string]$r.Id) -Version ([string]$r.Available) } catch {} }
                 $instDisp = $(if($arpV){$arpV}else{[string]$r.Installed})
-                $stTxt = $(if($done){ 'bereits aktualisiert' } elseif($doneArp){ "aktuell ($arpV)" } elseif($na){ "manuell noetig (x$([int]$fk.Count))" } else { '' })
+                $stTxt = $(if($done){ 'bereits aktualisiert' } elseif($doneArp){ "aktuell ($arpV)" } elseif($na){ "Useraktion erf. (x$([int]$fk.Count))" } else { '' })
                 $fc.ucRows += [pscustomobject]@{ Name=[string]$r.Name; Installed=$instDisp; Available=[string]$r.Available; Source=$srcTxt; StatusText=$stTxt; Checked=(-not $na -and -not $done -and -not $doneArp); Hidden=[bool]($done -or $doneArp); Orig=$r }
                 & $refreshUpdList
             }
