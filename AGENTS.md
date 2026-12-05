@@ -97,7 +97,11 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
 - Nicht verwenden: Simultanes $args +=-Füllen
 
 ## Aktuelle Version
-- **0.9.5.14** ist der aktuelle Stand (neu: **Open-SysPilotTarget**
+- **0.9.5.15** ist der aktuelle Stand (neu: **Herbert-Agenten**
+  — Agent-Profile/Manager, pro-Agent-Gedaechtnis, Fusion,
+  !/browse Browser-Augen, Lifecycle-Hooks; Open-SysPilotTarget
+  Handler-Guards gegen "unbekannte Anwendung");
+- **0.9.5.14** ist der bisherige Stand (neu: **Open-SysPilotTarget**
   — explorer-Delegation fuer Shell-Opens unter Admin,
   ~140 Aufrufe; KI-Fehlerzaehler ohne INFO-Rauschen;
   Prompt-Quellen [EXTERN]);

@@ -1,5 +1,25 @@
 # SysPilot — Roadmap
 
+## Version 0.9.5.15
+
+- ✅ **Herbert-Agenten**: Agent-Profile (Persona, Provider/
+  Modell-Pin, Rolle act/plan, Fusion, Keywords) — 9 eingebaute
+  + eigene via herbert-agents.json; Agenten-Manager-Fenster
+  Show-SysPilotHerbertAgentsWindow + Chat-Button
+- ✅ **Pro-Agent-Gedaechtnis**: !/remember, !/memories,
+  !/forget, !/agent, !/agents
+- ✅ **Fusion-Agent**: guenstiger Entwurf (Plan-Route) +
+  staerkere Pruefung (2-stufig, Devin-Style)
+- ✅ **`!/browse <url>`**: Browser-MCP (neo) Seiten lesen +
+  KI-Zusammenfassung ins Chat
+- ✅ **Lifecycle-Hooks**: UserPromptSubmit aus
+  hooks.v1.json (Devin/Claude-kompatibel), 4s-Timeout
+- ✅ **Open-SysPilotTarget-Guards**: URI-Schemes ohne Handler
+  + fehlende AppX-Pakete blockieren den "unbekannte
+  Anwendung"-Dialog; ~10 restliche Start-Process-URLs
+  umgestellt
+- ✅ `version.txt` = 0.9.5.15
+
 ## Version 0.9.5.14
 
 - ✅ `Open-SysPilotTarget` (Common.psm1): explorer-Delegation

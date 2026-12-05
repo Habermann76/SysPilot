@@ -1,4 +1,4 @@
-# SysPilot 0.9.5.14 beta — Dein intelligenter PC-Autopilot
+# SysPilot 0.9.5.15 beta — Dein intelligenter PC-Autopilot
 
 Kostenlose, offene Alternative zu Camomile Pro — aber cleverer und mit mehr Funktionen.
 Reines PowerShell, bewusst keine Electron-App: klein und schlank, ohne Telemetrie,
@@ -135,6 +135,24 @@ diese Seite hier der richtige Einstieg; die Notes sind für alle,
 die den Fortschritt von Version zu Version verfolgen wollen.
 
 ---
+
+## Version 0.9.5.15 beta
+
+### Was ist neu? (Herbert-Agenten + explorer-Fix)
+
+- **Herbert-Agenten** (PocketAI/Layla-Style): Agent-Combo +
+  Agenten-Manager — eigene Profile mit Persona,
+  Modell-Pin, Rolle, Fusion-Modus, Keywords; 9 eingebaute
+  Agents (Auto, Schnell, Tief, Fusion, Recherche, Code,
+  Schreiben, SysPilot-Experte)
+- **Pro-Agent-Gedaechtnis**: `!/remember`, `!/memories`,
+  `!/forget`; `!/agent` wechselt den Agenten
+- **`!/browse <url>`**: Herbert-Augen — Seite via Browser-MCP
+  (BrowserOS neo) lesen + per KI zusammenfassen
+- **Lifecycle-Hooks**: UserPromptSubmit aus hooks.v1.json
+  Dateien (Devin/Claude-kompatibel)
+- **„Unbekannte Anwendung" gefixt**: Handler-Guards in
+  Open-SysPilotTarget + restliche Oeffnen-Pfade umgestellt
 
 ## Version 0.9.5.14 beta
 
