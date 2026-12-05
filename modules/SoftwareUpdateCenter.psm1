@@ -3770,6 +3770,11 @@ foreach($row in $sel){
         else {
             if ($src -eq 'chocolatey') { $cr=Invoke-SysPilotChocoUpgradeAuto -Pkg $id -Quiet; $ok=[bool]$cr.Ok;$err=[string]$cr.Error }
             elseif ($src -like 'pm:*') { $pr=Invoke-SysPilotPmUpgrade -Row $row; $ok=[bool]$pr.Ok;$err=[string]$pr.Error }
+            elseif ($mode -eq 'admin' -and (Get-Command Invoke-SysPilotWingetElevated -ErrorAction SilentlyContinue)) {
+                $eargs = @('upgrade','--id',$id,'--exact','--accept-package-agreements','--accept-source-agreements')
+                $er = Invoke-SysPilotWingetElevated -ArgList $eargs
+                $ok=[bool]$er.Ok;$err=[string]$er.Error
+            }
             else { $r=Invoke-SysPilotWingetUpdateAuto -Row $row -Silent -TimeoutSec 900 -AllowElevated -Quiet; $ok=[bool]$r.Ok;$err=[string]$r.Error }
         }
     } catch { $err=$_.Exception.Message }
@@ -4074,6 +4079,49 @@ $oq.Enqueue([pscustomobject]@{Type='search';Res=$r})
             }
         }
     }.GetNewClosure())
+
+    # ===== Kontextmenue auf der Update-Liste =====
+    # Rechtsklick auf eine Zeile waehlt sie aus und bietet die
+    # Update-Modi direkt an. 'silent' laeuft ueber ucUpdCode - der
+    # Job fuehrt bei Fehlschlag automatisch den Herbert-Auto-Fix aus.
+    $fc.UpdList.Add_PreviewMouseRightButtonDown({
+        param($s,$e)
+        $dep = $e.OriginalSource
+        while ($dep -and $dep -isnot [System.Windows.Controls.ListViewItem]) {
+            $dep = [System.Windows.Media.VisualTreeHelper]::GetParent($dep)
+        }
+        if ($dep) { $dep.IsSelected = $true }
+    }.GetNewClosure())
+    $updCtxClick = {
+        param($s,$e)
+        $m = [string]$s.Tag
+        $raw = @($fc.UpdList.SelectedItems | ForEach-Object { $_.Orig })
+        if ($raw.Count -eq 0) { & $setStatus 'Bitte Zeile(n) in der Update-Liste markieren.' '#FFFFB74D'; return }
+        if ($m -eq 'manual') {
+            Open-SysPilotManualUpdateTerminal -Rows $raw
+            return
+        }
+        if ($m -eq 'interaktiv') {
+            $r0=[System.Windows.MessageBox]::Show("Interaktiver Modus: winget-Installer zeigen ihre eigene UI`n(fuer $($raw.Count) Programm(e), nacheinander). Fortfahren?",'Softwarecenter','YesNo','Question')
+            if($r0 -ne 'Yes'){return}
+        }
+        $sel = @($raw | ForEach-Object { $h=@{}; foreach($p in $_.psobject.Properties){$h[$p.Name]=$p.Value}; [pscustomobject]$h })
+        $lbl = @{ silent='silent (mit Auto-Fix)'; admin='admin (erhoeht)'; interaktiv='interaktiv' }[$m]
+        & $ucEnqueue "Update-Lauf: $($sel.Count) Programm(e) [$lbl]" $fc.ucUpdCode @{ selRows=$sel; updMode=$m } "Update laeuft fuer $($sel.Count) Programm(e) [$lbl] ..."
+    }.GetNewClosure()
+    $updCtx = New-Object System.Windows.Controls.ContextMenu
+    foreach ($ci in @(
+        @{ H='Aktualisieren (silent, Auto-Fix bei Fehler)'; T='silent' },
+        @{ H='Admin (erhoeht)';                          T='admin' },
+        @{ H='Interaktiv (Installer-UI)';                T='interaktiv' },
+        @{ H='Manuell (Terminal oeffnen)';               T='manual' }
+    )) {
+        $mi = New-Object System.Windows.Controls.MenuItem
+        $mi.Header = $ci.H; $mi.Tag = $ci.T
+        $mi.Add_Click($updCtxClick)
+        [void]$updCtx.Items.Add($mi)
+    }
+    $fc.UpdList.ContextMenu = $updCtx
 
     $fc.ucKiName=''; $fc.ucKiId=''; $fc.ucKiCat=''
     $startKiSearch = {
