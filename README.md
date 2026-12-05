@@ -1,4 +1,4 @@
-# SysPilot 0.9.5.16 beta — Dein intelligenter PC-Autopilot
+# SysPilot 0.9.5.17 beta — Dein intelligenter PC-Autopilot
 
 Kostenlose, offene Alternative zu Camomile Pro — aber cleverer und mit mehr Funktionen.
 Reines PowerShell, bewusst keine Electron-App: klein und schlank, ohne Telemetrie,
@@ -146,6 +146,19 @@ diese Seite hier der richtige Einstieg; die Notes sind für alle,
 die den Fortschritt von Version zu Version verfolgen wollen.
 
 ---
+
+## Version 0.9.5.17 beta
+
+### Was ist neu? (Sicherheit + Newsletter)
+
+- **MCP-Security**: IoC-Sweep (MIOU/Beretta) + npm-Supply-Chain-
+  Check; Checkup-Item "KI-Sicherheit", KiActions
+- **GGUF-Security-Scan**: Payload-Overlays + Template-Injection
+  (Malspark), Auto-Check nach Download, alle Modelle scannbar
+- **VirusTotal**: API-Key, Hash/Upload/URL-Scan, SmartDownload-
+  Auto-Check, SoftwareCenter-Menue
+- **Newsletter-Center**: KTN/Feedomo/LetterFeed (IMAP),
+  Abo-Portale, Picks, LetterFeed-Docker-Setup
 
 ## Version 0.9.5.16 beta
 

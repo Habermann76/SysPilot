@@ -97,7 +97,13 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
 - Nicht verwenden: Simultanes $args +=-Füllen
 
 ## Aktuelle Version
-- **0.9.5.16** ist der aktuelle Stand (neu: **Herbert-Skins**
+- **0.9.5.17** ist der aktuelle Stand (neu: **MCP-Security**
+  — IoC-Sweep + npm-Supply-Chain-Check, **GGUF-Security-Scan**
+  — Payload-Overlays + Template-Injection, **VirusTotal-Integration**
+  — Hash/Upload/URL-Scan + SmartDownload-Check,
+  **Newsletter-Center** — E-Mail->RSS-Bruecken + Abo-Portale +
+  LetterFeed-Docker-Setup);
+- **0.9.5.16** ist der bisherige Stand (neu: **Herbert-Skins**
   + **Addons** — anpassbares Aussehen, .psm1-Erweiterungen,
   HERBERT-ADDONS.md);
 - **0.9.5.15** ist der bisherige Stand (neu: **Herbert-Agenten**

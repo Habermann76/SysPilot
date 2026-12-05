@@ -1,5 +1,21 @@
 # SysPilot — Roadmap
 
+## Version 0.9.5.17
+
+- ✅ **MCP-Security**: IoC-Sweep (MIOU/Beretta) + npm-Supply-Chain-
+  Check (Alter, Install-Skripte); Checkup-Item "KI-Sicherheit",
+  KiActions mcp-security + gguf-scan
+- ✅ **GGUF-Security-Scan**: Payload-Overlays (PE/ELF/Mach-O/ZIP)
+  + Chat-Template-Injection (Malspark); Auto-Check nach HF-Download,
+  Scan aller Modelle
+- ✅ **VirusTotal-Integration**: API-Key DPAPI, Hash-Lookup,
+  Upload <32MB, URL-Scan; SmartDownload-Auto-Check,
+  SoftwareCenter > Mehr > Virenschutz
+- ✅ **Newsletter-Center**: E-Mail->RSS-Bruecken (KTN, Feedomo,
+  LetterFeed/IMAP), Abo-Portale (einnews, USER.ID,
+  Bundesregierung u.a.), Picks DE+EN, LetterFeed-Docker-Setup
+- ✅ `version.txt` = 0.9.5.17
+
 ## Version 0.9.5.16
 
 - ✅ **Herbert-Skins**: Schriftart/-groesse/-stil, alle Farben,

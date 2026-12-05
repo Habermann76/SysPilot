@@ -1,3 +1,24 @@
+# SysPilot 0.9.5.17 beta
+
+## Sicherheit + Newsletter-Center
+
+- **MCP-Security (MIOU/Beretta)**: IoC-Sweep gegen Fake-MCP-
+  Server-Malware (msedgeview.dll, CLSID-Hijack, rundll32,
+  Payload-Pakete) — MCP-Menue [S], Checkup-Item
+  "KI-Sicherheit", KiAction mcp-security
+- **MCP-Supply-Chain-Check**: npm view Alter/Version/
+  Install-Skripte vor Paket-Install + Warnung im Server-Detail
+- **GGUF-Security-Scan**: Head/Tail-Check auf Payload-Overlays
+  + Chat-Template-Injection (Malspark-Muster); Auto-Check nach
+  HF-Download, Scan aller Modelle, KiAction gguf-scan
+- **VirusTotal-Integration**: API-Key (DPAPI), Hash-Lookup,
+  Upload <32MB, URL-Scan; SmartDownload-Auto-Check,
+  SoftwareCenter > Mehr > Virenschutz
+- **Newsletter-Center**: E-Mail->RSS-Bruecken (KTN, Feedomo,
+  LetterFeed/IMAP), Abo-Portale (einnews, USER.ID,
+  Bundesregierung u.a.), Picks DE+EN, gefuehrtes
+  LetterFeed-Docker-Setup (Port 8082)
+
 # SysPilot 0.9.5.16 beta
 
 ## Herbert: Skins + Addons
