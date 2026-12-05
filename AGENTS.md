@@ -97,7 +97,11 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
 - Nicht verwenden: Simultanes $args +=-Füllen
 
 ## Aktuelle Version
-- **0.9.5.13** ist der aktuelle Stand (neu: **Android-Flash-
+- **0.9.5.14** ist der aktuelle Stand (neu: **Open-SysPilotTarget**
+  — explorer-Delegation fuer Shell-Opens unter Admin,
+  ~140 Aufrufe; KI-Fehlerzaehler ohne INFO-Rauschen;
+  Prompt-Quellen [EXTERN]);
+- **0.9.5.13** ist der bisherige Stand (neu: **Android-Flash-
   Assistent** + **Enigma2-Assistent** — KiActions
   `android-flash`/`enigma2`, ROM-/Image-Quellen, Tools,
   Cardsharing-Info inkl. Rechtshinweise; 10 Herbert-

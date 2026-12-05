@@ -1,5 +1,14 @@
 # SysPilot — Roadmap
 
+## Version 0.9.5.14
+
+- ✅ `Open-SysPilotTarget` (Common.psm1): explorer-Delegation
+  fuer Shell-Opens unter Admin — ~140 Aufrufe umgestellt
+- ✅ KI-Fehlerzaehler: nur [ERROR]/[WARN]/Exception, kein
+  INFO-Failover-Rauschen
+- ✅ Prompt-Quellen [EXTERN] in Show-SysPilotPromptBibliothek
+- ✅ `version.txt` = 0.9.5.14
+
 ## Version 0.9.5.13
 
 - ✅ **Android-Flash-Assistent**: `Show-SysPilotAndroidFlashMenu`

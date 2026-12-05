@@ -1,4 +1,22 @@
-# SysPilot 0.9.5.13 beta
+# SysPilot 0.9.5.14 beta
+
+## Fixes & Prompt-Quellen
+
+- **Admin-Fix „keine App gefunden"**: neuer Helper
+  `Open-SysPilotTarget` (Common.psm1) — unter Admin-Rechten
+  werden URLs, Dateien, Ordner und App-URIs ueber explorer.exe
+  delegiert (unelevated Shell), weil ShellExecute aus dem
+  elevated Kontext UWP-assoziierte Typen (.jpg->Fotos u.ae.)
+  nicht oeffnen kann. ~140 Oeffnen-Aufrufe in allen Modulen
+  umgestellt; Programmstarts bleiben Start-Process.
+- **KI-Fehlerzaehler**: der Abwesenheits-Scanner zaehlte
+  [INFO]-Provider-Failover-Logs („KI-Chat X fehlgeschlagen")
+  als Fehler -> jetzt nur [ERROR]/[WARN]/Exception.
+- **Prompt-Quellen**: neue Kategorie [EXTERN] in der
+  Prompt-Bibliothek — kuratierte externe Datenbanken in 3
+  Gruppen (kostenlos ohne Anmeldung: prompts.chat,
+  Anthropic/OpenAI-Official; kostenlos mit Signup: FlowGPT,
+  PromptHero, TopFreePrompts; paid: PromptBase u.a.)
 
 ## Android-Flash-Assistent + Enigma2-Assistent
 

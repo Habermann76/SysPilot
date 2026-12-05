@@ -1,4 +1,4 @@
-# SysPilot 0.9.5.13 beta — Dein intelligenter PC-Autopilot
+# SysPilot 0.9.5.14 beta — Dein intelligenter PC-Autopilot
 
 Kostenlose, offene Alternative zu Camomile Pro — aber cleverer und mit mehr Funktionen.
 Reines PowerShell, bewusst keine Electron-App: klein und schlank, ohne Telemetrie,
@@ -135,6 +135,18 @@ diese Seite hier der richtige Einstieg; die Notes sind für alle,
 die den Fortschritt von Version zu Version verfolgen wollen.
 
 ---
+
+## Version 0.9.5.14 beta
+
+### Was ist neu? (Fixes + Prompt-Quellen)
+
+- **„Keine App gefunden" unter Admin gefixt**: alle
+  Oeffnen-Aufrufe laufen jetzt ueber `Open-SysPilotTarget`
+  (explorer-Delegation) — URLs, Bilder, Ordner, UWP-Apps
+- **KI-Fehlerzaehler**: zaehlt nur noch echte Fehler,
+  nicht Provider-Failover-Logs
+- **Externe Prompt-Datenbanken**: neue Kategorie in der
+  Prompt-Bibliothek (gratis/Signup/paid Quellen)
 
 ## Version 0.9.5.13 beta
 
