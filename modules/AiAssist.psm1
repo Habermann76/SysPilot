@@ -12362,6 +12362,8 @@ function Get-SysPilotNewsletterPicks {
         @{ Name='Latent Space';   Desc='KI-Engineering-Podcast + Newsletter (swyx & Alessio)';     Url='https://www.latent.space/' }
         @{ Name='Dense Discovery'; Desc='Wissenschaft + Tech, sehr kuratiert';                   Url='https://www.densediscovery.com/' }
         @{ Name='Import AI';      Desc='Jack Clark (Anthropic): KI-Policy + Forschung';           Url='https://jack-clark.net/' }
+        @{ Name='XDA';            Desc='XDA-Newsletter: Android-Mods, Custom-ROMs, Root, News';   Url='https://www.xda-developers.com/' }
+        @{ Name='StackSocial';    Desc='Tech-Deals-Newsletter: Software, Gadgets, Bundles';        Url='https://www.stacksocial.com/' }
     )
 }
 
