@@ -320,7 +320,7 @@ function Update-SysPilotNpmSelf {
         if ([version]$latest -gt [version]$cur) {
             Save-SysPilotAutoFixStamp -Name 'npm-self'
             Write-Host "  -> npm $cur -> $latest (Selbst-Update) ..." -ForegroundColor DarkGray
-            & npm install -g "npm@$latest" 2>&1 | Out-Null
+            [void](Invoke-SysPilotNpmInstallGlobal -Spec "npm@$latest" -TimeoutSec 300)
             Write-SysPilotLog "npm self-update $cur -> $latest (Exit $LASTEXITCODE)"
         }
     } catch { }
@@ -544,6 +544,107 @@ function Get-SysPilotPythonExeForPip {
     return $null
 }
 
+function Get-SysPilotNpmBlockedScriptNames {
+    <# Extrahiert Paketnamen aus npm-12-'install-scripts blocked'-Warnungen
+       (allowScripts-Policy). npm meldet z.B.
+         "npm warn install-scripts   protobufjs@7.6.6 (postinstall: ...)"
+         "Run `npm config set allow-scripts=a,b,c --location=user`"
+       Gibt die nackten Paketnamen (ohne Version) zurueck. #>
+    param([Parameter(Mandatory)][string]$Output)
+    $names = New-Object System.Collections.Generic.List[string]
+    # Form 1: fertige Liste aus dem npm-Hinweis-Kommentar
+    foreach ($m in [regex]::Matches($Output, 'allow-scripts=([A-Za-z0-9@._,/\-+]+)')) {
+        foreach ($p in ($m.Groups[1].Value -split ',')) {
+            $n = $p.Trim()
+            if ($n -and $n -notmatch '^(location|--|-)' -and $n -notmatch '@$') {
+                if ($n -match '^@[^/]+/[^@/]+') { $n = $Matches[0] }
+                elseif ($n -match '^[^@/]+') { $n = $Matches[0] }
+                if ($n) { [void]$names.Add($n) }
+            }
+        }
+    }
+    # Form 2: Zeilen "npm warn install-scripts   name@x.y.z (postinstall: ...)"
+    if ($Output -match 'install scripts? .*blocked|allowScripts') {
+        foreach ($m in [regex]::Matches($Output, 'install-scripts\s{2,}([^\s(,`]+)')) {
+            $raw = $m.Groups[1].Value.Trim()
+            if ($raw -match '^@[^/]+/[^@/]+') { $n = $Matches[0] }
+            elseif ($raw -match '^[^@/]+') { $n = $Matches[0] }
+            else { continue }
+            [void]$names.Add($n)
+        }
+    }
+    return @($names | Select-Object -Unique)
+}
+
+function Repair-SysPilotNpmAllowScripts {
+    <# merged Paketnamen in die 'allow-scripts'-Liste von USER- und
+       GLOBAL-.npmrc ein. Global ist noetig, weil elevated Kontexte
+       (UniGetUI, Admin-Shells) die User-.npmrc nicht lesen.
+       Gibt $true zurueck, wenn mindestens eine Datei geaendert wurde. #>
+    param([Parameter(Mandatory)][string[]]$Names)
+    $new = @($Names | Where-Object { $_ } | Select-Object -Unique)
+    if ($new.Count -eq 0) { return $false }
+    $paths = @("$env:USERPROFILE\.npmrc")
+    try {
+        $g = (& npm config get globalconfig 2>$null | Out-String).Trim()
+        if ($g -and (Test-Path (Split-Path $g -Parent))) { $paths += $g }
+    } catch { }
+    $changed = $false
+    foreach ($rc in ($paths | Select-Object -Unique)) {
+        try {
+            $lines = @()
+            if (Test-Path $rc) { $lines = @(Get-Content $rc -ErrorAction SilentlyContinue) }
+            $idx = -1
+            for ($i = 0; $i -lt $lines.Count; $i++) {
+                if ($lines[$i] -match '^\s*allow-scripts\s*=') { $idx = $i; break }
+            }
+            $existing = @()
+            if ($idx -ge 0) {
+                $existing = @(($lines[$idx] -replace '^\s*allow-scripts\s*=\s*', '') -split ',' |
+                    ForEach-Object { $_.Trim() } | Where-Object { $_ })
+            }
+            $merged = @($existing + $new | Select-Object -Unique)
+            $line = 'allow-scripts=' + ($merged -join ',')
+            if ($idx -ge 0) {
+                if ($lines[$idx] -ne $line) { $lines[$idx] = $line; $changed = $true }
+            } else {
+                $lines += $line; $changed = $true
+            }
+            if ($changed) {
+                $dir = Split-Path $rc -Parent
+                if ($dir -and -not (Test-Path $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+                Set-Content -Path $rc -Value $lines -Encoding UTF8
+                Write-SysPilotLog "npm allow-scripts aktualisiert ($rc): +$($new -join ',')"
+            }
+        } catch {
+            Write-SysPilotLog "npmrc allow-scripts Update fehlgeschlagen ($rc): $($_.Exception.Message)"
+        }
+    }
+    return $changed
+}
+
+function Invoke-SysPilotNpmInstallGlobal {
+    <# 'npm install -g <spec>' mit Auto-Fix fuer die npm-12-
+       allowScripts-Policy: blockierte Install-Skripte werden in
+       user+global .npmrc erlaubt und der Install einmal wiederholt.
+       Gibt @{Out;Code;Timeout} wie Invoke-SysPilotMonitoredProcess. #>
+    param([Parameter(Mandatory)][string]$Spec, [int]$TimeoutSec = 300)
+    $r = Invoke-SysPilotMonitoredProcess -FilePath 'npm' -ArgList @('install','-g',$Spec) -Label 'npm install' -TimeoutSec $TimeoutSec -Quiet
+    $out = [string]$r.Output
+    if ($out -match 'install scripts? .*blocked|allowScripts') {
+        $names = @(Get-SysPilotNpmBlockedScriptNames -Output $out)
+        if ($names.Count -gt 0) {
+            Write-Host ("  -> npm blockierte Install-Skripte ({0}) - erlaube + retry ..." -f ($names -join ', ')) -ForegroundColor DarkYellow
+            if (Repair-SysPilotNpmAllowScripts -Names $names) {
+                $r2 = Invoke-SysPilotMonitoredProcess -FilePath 'npm' -ArgList @('install','-g',$Spec) -Label 'npm install (retry)' -TimeoutSec $TimeoutSec -Quiet
+                $out = [string]$r2.Output + "`n" + $out
+                return @{ Out=$out; Code=$r2.ExitCode; Timeout=[bool]$r2.Timeout }
+            }
+        }
+    }
+    return @{ Out=$out; Code=$r.ExitCode; Timeout=[bool]$r.Timeout }
+}
+
 function Invoke-SysPilotPmUpgrade {
     <# Upgrade eines Packages ueber seinen Manager.
        $Row braucht: Id, Source ('pm:<mgr>'), Name.
@@ -570,7 +671,7 @@ function Invoke-SysPilotPmUpgrade {
             return @{ Ok=$ok; Error=$err; Ms=$sw.ElapsedMilliseconds }
         }
         'npm' {
-            $r = & $run 'npm' @('install','-g',"$id@latest") 'npm install'
+            $r = Invoke-SysPilotNpmInstallGlobal -Spec "$id@latest" -TimeoutSec 300
             $ok = ($r.Code -eq 0 -and -not $r.Timeout)
             $err = $(if($r.Timeout){'npm: Timeout nach 300s'}elseif(-not $ok){$r.Out.Substring([Math]::Max(0,$r.Out.Length-300))}else{''})
             return @{ Ok=$ok; Error=$err; Ms=$sw.ElapsedMilliseconds }
@@ -647,8 +748,9 @@ function Install-SysPilotPmPackage {
         return @{ Ok=($LASTEXITCODE -eq 0); Error=$(if($LASTEXITCODE -eq 0){''}else{$out.Substring([Math]::Max(0,$out.Length-300))}) }
     }
     if ($mgr -eq 'npm') {
-        $out = & npm install -g "$Id" 2>&1 | Out-String
-        return @{ Ok=($LASTEXITCODE -eq 0); Error=$(if($LASTEXITCODE -eq 0){''}else{$out.Substring([Math]::Max(0,$out.Length-300))}) }
+        $r = Invoke-SysPilotNpmInstallGlobal -Spec $Id -TimeoutSec 600
+        $out = $r.Out
+        return @{ Ok=($r.Code -eq 0); Error=$(if($r.Code -eq 0){''}else{$out.Substring([Math]::Max(0,$out.Length-300))}) }
     }
     if ($mgr -eq 'pip') {
         $py = Get-SysPilotPythonExeForPip
@@ -1718,6 +1820,8 @@ Export-ModuleMember -Function Get-SysPilotPackageManagerDefs, Get-SysPilotPackag
     Show-SysPilotWslMenu, Get-SysPilotWslOnlineDistros, Install-SysPilotWslDistroByName,
     Show-SysPilotWslFirstRunGuide,
     Show-SysPilotWslDistroPicker, Update-SysPilotScoopBuckets, Invoke-SysPilotScoopRaw,
+    Get-SysPilotNpmBlockedScriptNames, Repair-SysPilotNpmAllowScripts,
+    Invoke-SysPilotNpmInstallGlobal,
     Find-SysPilotChocoGui, Find-SysPilotOuiGui, Find-SysPilotChocoExeLocal,
     Install-SysPilotChocoGui, Install-SysPilotOuiGui, Install-SysPilotChocoBrowserExt,
     Install-SysPilotChocoAppStoreExt, Test-SysPilotChocoPkgInstalled,

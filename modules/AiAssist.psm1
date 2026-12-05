@@ -7457,9 +7457,9 @@ function Show-SysPilotAiRouterInstallMenu {
             if (-not $npm) { $npm = (Get-Command npm -ErrorAction SilentlyContinue).Source }
             if (-not $npm) { Write-Host '  [!] npm nicht gefunden (Node.js noetig)' -ForegroundColor Red; break }
             Write-Host "`n  npm install -g omniroute ..." -ForegroundColor Cyan
-            $r = Invoke-SysPilotMonitoredProcess -FilePath $npm -ArgList @('install','-g','omniroute') -Label 'OmniRoute' -TimeoutSec 600
-            if ($r.Ok) { Write-Host '  [OK] OmniRoute installiert - Start: omniroute (localhost:20128)' -ForegroundColor Green }
-            else { Write-Host "  [!] $($r.Error)" -ForegroundColor Red }
+            $r = Invoke-SysPilotNpmInstallGlobal -Spec 'omniroute' -TimeoutSec 600
+            if ($r.Code -eq 0) { Write-Host '  [OK] OmniRoute installiert - Start: omniroute (localhost:20128)' -ForegroundColor Green }
+            else { Write-Host "  [!] npm exit $($r.Code) - $($r.Out.Substring([Math]::Max(0,$r.Out.Length-300)))" -ForegroundColor Red }
         }
         'freelm' {
             $py = $null
@@ -15677,9 +15677,9 @@ function Install-SysPilotNineRouter {
     $npm = Get-Command npm -ErrorAction SilentlyContinue
     if (-not $npm) { return @{ Ok=$false; Message='npm nicht gefunden - Node.js noetig.' } }
     try {
-        $out = & npm install -g 9router 2>&1 | Out-String
-        if ($LASTEXITCODE -eq 0) { return @{ Ok=$true; Message="9router installiert.`n$out" } }
-        return @{ Ok=$false; Message="npm install fehlgeschlagen (Exit $LASTEXITCODE):`n$($out.Substring(0,[Math]::Min(500,$out.Length)))" }
+        $r = Invoke-SysPilotNpmInstallGlobal -Spec '9router' -TimeoutSec 600
+        if ($r.Code -eq 0) { return @{ Ok=$true; Message="9router installiert.`n$($r.Out)" } }
+        return @{ Ok=$false; Message="npm install fehlgeschlagen (Exit $($r.Code)):`n$($r.Out.Substring(0,[Math]::Min(500,$r.Out.Length)))" }
     } catch { return @{ Ok=$false; Message="npm-Fehler: $($_.Exception.Message)" } }
 }
 

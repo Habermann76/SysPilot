@@ -1882,11 +1882,9 @@ function Invoke-SysPilotCatalogNpm {
         Read-SysPilotChoice 'Weiter mit Enter' | Out-Null; return
     }
     Write-Host "`n  npm install -g $pkg ..." -ForegroundColor Cyan
-    $npmExe = (Get-Command npm.cmd -ErrorAction SilentlyContinue).Source
-    if (-not $npmExe) { $npmExe = (Get-Command npm -ErrorAction SilentlyContinue).Source }
-    $nr = Invoke-SysPilotMonitoredProcess -FilePath $npmExe -ArgList @('install','-g',"$pkg@latest") -Label "npm install $pkg" -TimeoutSec 600
-    $out = [string]$nr.Output
-    if ($nr.ExitCode -eq 0) {
+    $nr = Invoke-SysPilotNpmInstallGlobal -Spec "$pkg@latest" -TimeoutSec 600
+    $out = [string]$nr.Out
+    if ($nr.Code -eq 0) {
         Write-Host "  [OK] $pkg installiert" -ForegroundColor Green
         Write-SysPilotLog "npm install -g $pkg OK (catalog)"
         if ($pkg -match '(?i)omniroute|9router|freelm') {
