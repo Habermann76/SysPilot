@@ -2863,41 +2863,38 @@ function Show-SysPilotFailedUpdatesWindow {
                                 $dlErr = "winget download Exit ${code}: $tail"
                             }
                         } else { $dlErr='winget nicht gefunden' }
-                        # Direkter Installer-Link aus der winget-Ausgabe -
-                        # echter Download mit %-Fortschritt.
-                        if (-not $instPath -and $dout) {
-                            $mUrl = [regex]::Match($dout, 'https?://[^\s"''<>]+\.(exe|msi)(\?\S*)?')
-                            if ($mUrl.Success) {
-                                $u = $mUrl.Value
-                                & $say "lade Installer direkt: $u ..."
-                                $ext = [IO.Path]::GetExtension($u.Split('?')[0]); if(-not $ext){$ext='.exe'}
-                                $out = Join-Path $dlDir ('installer' + $ext)
-                                if (Invoke-SysPilotFileDownload -Url $u -OutFile $out -Label $itemName -TimeoutSec 180 -Title 'Update interaktiv') { $instPath = $out }
+                        # Keine Auto-Quelle mehr: alle Fundstellen sammeln
+                        # und dem Nutzer zur Auswahl vorlegen (Pfeilmenue
+                        # im Ergebnis-Handler). Abbrechen ist moeglich.
+                        if (-not $instPath) {
+                            $cands=@()
+                            if ($dout) {
+                                $mUrl=[regex]::Match($dout,'https?://[^\s"''<>]+\.(exe|msi)(\?\S*)?')
+                                if($mUrl.Success){$cands+=[pscustomobject]@{Label="winget-Manifest: $($mUrl.Value)";Url=[string]$mUrl.Value}}
                             }
-                        }
-                        if (-not $instPath -and (Get-Command Find-SysPilotDownload -ErrorAction SilentlyContinue)) {
-                            & $say "winget-Download unmoeglich ($dlErr) - SmartDownload-Suche: '$itemName' ..."
-                            try {
-                                $sr = Find-SysPilotDownload -Name $itemName -Id $itemId -OnProgress $say
-                                $dlUrl=''
-                                foreach($u in @($sr.AiUrls)){ if("$u" -match '^https?://'){$dlUrl=[string]$u;break} }
-                                if(-not $dlUrl){ $top=@($sr.Web | Sort-Object Score -Descending | Select-Object -First 1); if($top.Count -and "$($top[0].Url)" -match '\.(exe|msi)(\?|$)'){$dlUrl=[string]$top[0].Url} }
-                                if($dlUrl){
-                                    $out = Join-Path $dlDir 'installer.exe'
-                                    & $say "lade $dlUrl ..."
-                                    if (Invoke-SysPilotFileDownload -Url $dlUrl -OutFile $out -Label $itemName -TimeoutSec 180 -Title 'Update interaktiv') { $instPath=$out }
-                                }
-                            } catch { & $say "SmartDownload-Fallback Fehler: $($_.Exception.Message)" }
-                        }
-                        if ($instPath) {
+                            if (Get-Command Find-SysPilotDownload -ErrorAction SilentlyContinue) {
+                                & $say "winget-Download unmoeglich ($dlErr) - SmartDownload-Suche: '$itemName' ..."
+                                try {
+                                    $sr = Find-SysPilotDownload -Name $itemName -Id $itemId -OnProgress $say
+                                    foreach($u in @($sr.AiUrls)){ if("$u" -match '^https?://'){$cands+=[pscustomobject]@{Label="KI-Fundstelle: $u";Url=[string]$u}} }
+                                    foreach($h in @($sr.Web | Sort-Object Score -Descending | Select-Object -First 6)){ if("$($h.Url)" -match '\.(exe|msi)(\?|$)'){$cands+=[pscustomobject]@{Label="Web (Score $($h.Score)): $($h.Title)";Url=[string]$h.Url}} }
+                                } catch { & $say "SmartDownload-Fallback Fehler: $($_.Exception.Message)" }
+                            }
+                            $seenU=@{}
+                            $cands=@($cands | Where-Object { $u2=[string]$_.Url; if($seenU.ContainsKey($u2)){$false}else{$seenU[$u2]=$true;$true} } | Select-Object -First 8)
+                            if ($cands.Count -gt 0) {
+                                & $say "$($cands.Count) Download-Quelle(n) gefunden - Auswahl im Fenster ..."
+                                @{ Ok=$false; Err='Download-Quelle wird gewaehlt ...'; Cands=$cands; PickName=$itemName; PickId=$itemId }
+                            } else {
+                                @{ Ok=$false; Err="Kein Installer gefunden ($dlErr)" }
+                            }
+                        } elseif ($instPath) {
                             & $say "starte Installer sichtbar: $(Split-Path $instPath -Leaf) - bitte mit der Maus bedienen ..."
                             try {
                                 $p = Start-Process -FilePath $instPath -Wait -PassThru
                                 $code = [int]$p.ExitCode
                                 @{ Ok = ($code -eq 0 -or $code -eq 3010 -or $code -eq 1641); Err = $(if($code -in 0,3010,1641){''}else{"Installer ExitCode $code"}) }
                             } catch { @{ Ok=$false; Err=$_.Exception.Message } }
-                        } else {
-                            @{ Ok=$false; Err="Kein Installer gefunden ($dlErr)" }
                         }
                     }
                 } elseif ($itemSource -eq 'chocolatey') {
@@ -3021,6 +3018,47 @@ function Show-SysPilotFailedUpdatesWindow {
         }
         $selId = [string]$script:fuRetryId
         $script:fuRetryId = ''
+        # Quellen-Auswahl (interaktiver Pfad): der Job hat Fundstellen
+        # gesammelt - Nutzer waehlt eine, Download+Install laeuft hier
+        # auf der UI (eigener Fortschrittsdialog), Installer sichtbar.
+        if ($res -and $res.Cands -and @($res.Cands).Count -gt 0) {
+            $cands = @($res.Cands)
+            $items = @($cands | ForEach-Object { @{ Label = ([string]$_.Label -replace '\s+',' '); Color = 'Cyan'; Tag = [string]$_.Url } })
+            $items += @{ Label = 'Abbrechen'; Color = 'DarkGray'; Tag = '' }
+            $pick = Show-SysPilotArrowMenu -Items $items -Title ("Download-Quelle waehlen: {0}" -f $res.PickName) -Footer 'Enter = Download + Installer starten, Esc = abbrechen'
+            if ($pick) {
+                $cu = @($cands | Where-Object { [string]$_.Url -eq [string]$pick } | Select-Object -First 1)
+                if ($cu.Count -gt 0) {
+                    $cu = $cu[0]
+                    $ext = [IO.Path]::GetExtension(([string]$cu.Url).Split('?')[0]); if (-not $ext) { $ext = '.exe' }
+                    $dlOut = Join-Path $env:TEMP ("syspilot-dl-" + [guid]::NewGuid().ToString('N').Substring(0,8) + $ext)
+                    & $setStatus "Lade Installer: $($res.PickName) ..." '#FFB0B0C0'
+                    $okDl = Invoke-SysPilotFileDownload -Url ([string]$cu.Url) -OutFile $dlOut -Label ([string]$res.PickName) -TimeoutSec 600 -Title 'Update interaktiv'
+                    if ($okDl -and (Test-Path $dlOut)) {
+                        try {
+                            & $setStatus "starte Installer sichtbar: $(Split-Path $dlOut -Leaf) ..." '#FFB0B0C0'
+                            $p = Start-Process -FilePath $dlOut -Wait -PassThru
+                            $code = [int]$p.ExitCode
+                            $good = ($code -eq 0 -or $code -eq 3010 -or $code -eq 1641)
+                            if ($good) {
+                                $fav = [string](@(Read-SysPilotUpdateState.Failed) | Where-Object { $_.Id -eq $selId } | Select-Object -First 1).Available
+                                Remove-SysPilotFailedUpdate -Id $selId
+                                if ($fav) { Register-SysPilotResolvedUpdate -Id $selId -Version $fav }
+                                & $setStatus 'Update erfolgreich - Eintrag entfernt.' '#FF81C784'
+                            } else {
+                                & $setStatus "Installer ExitCode $code" '#FFFFB74D'
+                            }
+                        } catch { & $setStatus "Start-Process Fehler: $($_.Exception.Message)" '#FFFFB74D' }
+                    } else {
+                        & $setStatus 'Download fehlgeschlagen' '#FFFFB74D'
+                    }
+                }
+            } else {
+                & $setStatus "Download abgebrochen: $($res.PickName)" '#FFFFB74D'
+            }
+            & $loadFailed
+            return
+        }
         if ($res -and $res.Ok) {
             $fav = [string](@(Read-SysPilotUpdateState.Failed) | Where-Object { $_.Id -eq $selId } | Select-Object -First 1).Available
             Remove-SysPilotFailedUpdate -Id $selId
@@ -4010,35 +4048,31 @@ foreach($row in $sel){
                     $err = "winget download fehlgeschlagen (Exit $code): $tail"
                 }
             } else { $err='winget nicht gefunden' }
-            # Direkter Installer-Link aus der winget-Ausgabe ('Download
-            # laeuft <url>') - der eigentliche Download laeuft dann ueber
-            # Invoke-SysPilotFileDownload mit echtem %-Fortschritt.
-            if (-not $instPath -and $dout) {
-                $mUrl = [regex]::Match($dout, 'https?://[^\s"''<>]+\.(exe|msi)(\?\S*)?')
-                if ($mUrl.Success) {
-                    $u = $mUrl.Value
-                    & $say "lade Installer direkt: $u ..."
-                    $ext = [IO.Path]::GetExtension($u.Split('?')[0]); if(-not $ext){$ext='.exe'}
-                    $out = Join-Path $dlDir ('installer' + $ext)
-                    if (Invoke-SysPilotFileDownload -Url $u -OutFile $out -Label $nm -TimeoutSec 180 -Title 'Update interaktiv') { $instPath = $out }
-                }
-            }
-            # Fallback: SmartDownload-Suche nach direktem Installer-Link
+            # Fallback: KEIN Auto-Durchprobieren mehr - alle Fundstellen
+            # (winget-Manifest-URL, Herbert-KI, Web-Kataloge) werden dem
+            # Nutzer als Auswahl vorgelegt (pickdl -> Pfeilmenue ->
+            # dedizierter Download+Install-Job). Abbrechen moeglich.
             if (-not $instPath) {
+                $cands = @()
+                if ($dout) {
+                    $mUrl = [regex]::Match($dout, 'https?://[^\s"''<>]+\.(exe|msi)(\?\S*)?')
+                    if ($mUrl.Success) { $cands += [pscustomobject]@{ Label = "winget-Manifest: $($mUrl.Value)"; Url = [string]$mUrl.Value } }
+                }
                 try {
                     if (Get-Command Find-SysPilotDownload -ErrorAction SilentlyContinue) {
                         & $say "winget-Download unmoeglich - SmartDownload-Suche: '$nm' ..."
                         $sr = Find-SysPilotDownload -Name $nm -Id $id -OnProgress $say
-                        $dlUrl=''
-                        foreach($u in @($sr.AiUrls)){ if("$u" -match '^https?://'){$dlUrl=[string]$u;break} }
-                        if(-not $dlUrl){ $top=@($sr.Web | Sort-Object Score -Descending | Select-Object -First 1); if($top.Count -and "$($top[0].Url)" -match '\.(exe|msi)(\?|$)'){$dlUrl=[string]$top[0].Url} }
-                        if($dlUrl){
-                            $out = Join-Path $dlDir 'installer.exe'
-                            & $say "lade $dlUrl ..."
-                            if (Invoke-SysPilotFileDownload -Url $dlUrl -OutFile $out -Label $nm -TimeoutSec 180 -Title 'Update interaktiv') { $instPath=$out }
-                        } else { & $say 'SmartDownload: kein direkter Installer-Link gefunden' }
+                        foreach($u in @($sr.AiUrls)){ if("$u" -match '^https?://'){ $cands += [pscustomobject]@{ Label = "KI-Fundstelle: $u"; Url = [string]$u } } }
+                        foreach($h in @($sr.Web | Sort-Object Score -Descending | Select-Object -First 6)){ if("$($h.Url)" -match '\.(exe|msi)(\?|$)'){ $cands += [pscustomobject]@{ Label = "Web (Score $($h.Score)): $($h.Title)"; Url = [string]$h.Url } } }
                     }
                 } catch { & $say "SmartDownload-Fallback Fehler: $($_.Exception.Message)" }
+                $seenU=@{}
+                $cands = @($cands | Where-Object { $u2=[string]$_.Url; if($seenU.ContainsKey($u2)){$false}else{$seenU[$u2]=$true;$true} } | Select-Object -First 8)
+                if ($cands.Count -gt 0) {
+                    & $say "$($cands.Count) Download-Quelle(n) gefunden - Auswahl folgt im Fenster ..."
+                    $oq.Enqueue([pscustomobject]@{Type='pickdl';Id=$id;Name=$nm;Cands=$cands})
+                    $err = 'Download-Quelle wird gewaehlt ...'
+                } elseif (-not $err) { $err='keine Download-Quelle gefunden' }
             }
             if ($instPath) {
                 & $say "starte Installer sichtbar: $(Split-Path $instPath -Leaf) - bitte mit der Maus bedienen ..."
@@ -4112,6 +4146,32 @@ $oq.Enqueue([pscustomobject]@{Type='search';Res=$r})
 '@
     $fc.ucKiCode = $kiCode
 
+    # Download+Install-Job: laedt die vom Nutzer in pickdl gewaehlt
+    # e URL ueber den normalen Downloader (echter %-Fortschritt,
+    # VT-Check, Timeout-Kette) und startet den Installer sichtbar.
+    $dlCode = @'
+Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+$q=$ucLogQ; $oq=$ucObjQ
+$say={param($m) if($q){$q.Enqueue([string]$m)}}
+& $say "lade Installer: $dlName <- $dlUrl"
+$okDl = Invoke-SysPilotFileDownload -Url $dlUrl -OutFile $dlOut -Label $dlName -TimeoutSec 600 -Title 'Update interaktiv'
+if ($okDl -and (Test-Path $dlOut)) {
+    & $say "starte Installer sichtbar: $(Split-Path $dlOut -Leaf) - bitte mit der Maus bedienen ..."
+    try {
+        $p = Start-Process -FilePath $dlOut -Wait -PassThru
+        $code=[int]$p.ExitCode
+        $good = ($code -eq 0 -or $code -eq 3010 -or $code -eq 1641)
+        if ($good) { & $say "[OK] Installer ExitCode $code" } else { & $say "[FAIL] Installer ExitCode $code" }
+        $oq.Enqueue([pscustomobject]@{Type='upd';Id=$dlId;Ok=$good})
+    } catch { & $say "Start-Process Fehler: $($_.Exception.Message)"; $oq.Enqueue([pscustomobject]@{Type='upd';Id=$dlId;Ok=$false}) }
+} else {
+    & $say "[FAIL] Download fehlgeschlagen"
+    $oq.Enqueue([pscustomobject]@{Type='upd';Id=$dlId;Ok=$false})
+}
+$oq.Enqueue([pscustomobject]@{Type='done'})
+'@
+    $fc.ucDlCode = $dlCode
+
     # Objekt-Queue-Verarbeitung (Scan-Zeilen, Update-Ergebnisse, Suche)
     $fc.ucResults = @()
     $ucApplyObj = {
@@ -4155,7 +4215,10 @@ $oq.Enqueue([pscustomobject]@{Type='search';Res=$r})
             'upd' {
                 foreach($w in $fc.ucRows){ if([string]$w.Orig.Id -eq [string]$o.Id){
                     $w.StatusText = $(if($o.Ok){'OK'}else{'fehlgeschlagen'})
-                    if ($o.Ok -and $w.Available) { try { Register-SysPilotResolvedUpdate -Id ([string]$o.Id) -Version $w.Available } catch {} }
+                    if ($o.Ok) {
+                        if ($w.Available) { try { Register-SysPilotResolvedUpdate -Id ([string]$o.Id) -Version $w.Available } catch {} }
+                        try { Remove-SysPilotFailedUpdate -Id ([string]$o.Id) } catch {}
+                    }
                 } }
                 & $refreshUpdList
             }
@@ -4199,6 +4262,26 @@ $oq.Enqueue([pscustomobject]@{Type='search';Res=$r})
                 else         { $fc.ucCurLabel = ("{0} {1}/{2}" -f [string]$o.Kind, $o.Idx, $o.Total) }
                 if ($o.Name) {
                     & $setStatus $fc.ucCurLabel '#FFB0B0C0'
+                }
+            }
+            'pickdl' {
+                # Download-Quellen-Auswahl (interaktiver Update-Pfad):
+                # der Job hat alle Fundstellen gesammelt, der Nutzer
+                # waehlt eine - oder bricht ab. Keine Auto-Auswahl.
+                $cands = @($o.Cands)
+                $items = @($cands | ForEach-Object { @{ Label = ([string]$_.Label -replace '\s+',' '); Color = 'Cyan'; Tag = [string]$_.Url } })
+                $items += @{ Label = 'Abbrechen'; Color = 'DarkGray'; Tag = '' }
+                $pick = Show-SysPilotArrowMenu -Items $items -Title ("Download-Quelle waehlen: {0}" -f $o.Name) -Footer 'Enter = Download + Installer starten, Esc = abbrechen'
+                if ($pick) {
+                    $cu = @($cands | Where-Object { [string]$_.Url -eq [string]$pick } | Select-Object -First 1)
+                    if ($cu.Count -gt 0) {
+                        $cu = $cu[0]
+                        $ext = [IO.Path]::GetExtension(([string]$cu.Url).Split('?')[0]); if (-not $ext) { $ext = '.exe' }
+                        $dlOut = Join-Path $env:TEMP ("syspilot-dl-" + [guid]::NewGuid().ToString('N').Substring(0,8) + $ext)
+                        & $ucEnqueue ("Download+Install: {0}" -f $o.Name) $fc.ucDlCode @{ dlUrl=[string]$cu.Url; dlOut=$dlOut; dlId=[string]$o.Id; dlName=[string]$o.Name } ("Lade Installer: {0} ..." -f $o.Name)
+                    }
+                } else {
+                    & $setStatus "Download abgebrochen: $($o.Name)" '#FFFFB74D'
                 }
             }
             'done' { $fc.ucCurLabel=$null; & $setStatus 'Aufgabe abgeschlossen.' '#FF81C784' }
