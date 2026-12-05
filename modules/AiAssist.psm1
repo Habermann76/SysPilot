@@ -2821,6 +2821,9 @@ function Get-SysPilotKiActions {
         @{ Id='metasploit'; Label='Metasploit-Manager (Install, msfconsole, msfvenom, Handler)'; Risk='medium'; NeedsAdmin=$false
            Desc='Metasploit Framework unter Windows 11: offizieller Installer, Kali-WSL oder Docker; Status-Check, Installation, msfconsole-Start, msfvenom-Payload-Generator, Handler-RC-Generator, Cheat-Sheet/Guides. Nur autorisierte Tests auf eigene Systeme/Labs.'
            Run={ Show-SysPilotMetasploitMenu; 'Metasploit-Manager beendet.' } }
+        @{ Id='android-flash'; Label='Android-Flash-Assistent (Smartphones + TV-Boxen: Stock/Custom-ROMs, Tools, Backups)'; Risk='medium'; NeedsAdmin=$false
+           Desc='Android-Smartphones und TV-Boxen flashen: Bootloader/fastboot-Grundlagen, SoC-Wege (Samsung Odin, Xiaomi Mi Unlock, MediaTek BROM/mtkclient, Qualcomm EDL 9008, SPD, Realme), Amlogic/Allwinner/Rockchip-Boxen (CoreELEC/LibreELEC/EmuELEC), ROM-/Firmware-Quellen-Katalog, USB-Treiber, Platform-Tools-Download, Backup-Decrypt-Werkzeuge (nur eigene Geraete).'
+           Run={ Show-SysPilotAndroidFlashMenu; 'Android-Flash-Assistent beendet.' } }
         @{ Id='tv-setup'; Label='TV/Mobil-Setup (Android TV/Fire TV/Smartphone/Tablet: Debloat, Sideload, Apps)'; Risk='medium'; NeedsAdmin=$false
            Desc='ADB-Verbindung (IP/Pairing/Port 5555), CleanYourTV-aehnlicher Debloat via pm disable-user (reversibel + Backup), APK-Sideload, KodiRoll/VYPN/SquiffNet/StreamFlix-Katalog, Launcher, Fire-TV-Downloader-Codes, TroyPoint/F-Droid/Obtainium/Aurora/APKMirror-Quellen. Smartphone/Tablet: Android via ADB identisch; iOS nur ueber AltStore PAL/SideStore moeglich (Apple-Signatur 7 Tage, kein direktes APK).'
            Run={ Show-SysPilotTvSetup; 'TV/Mobil-Setup geoeffnet.' } }
@@ -13216,6 +13219,241 @@ exploit -j -z
     }
 }
 
+function Get-SysPilotAndroidFlashTools {
+    <# Findet adb/fastboot/platform-tools auf dem System. #>
+    $t = @{ Adb=$null; Fastboot=$null; PlatformTools=$false }
+    foreach ($n in 'adb','fastboot') {
+        $c = Get-Command "$n.exe" -ErrorAction SilentlyContinue
+        if (-not $c) { $c = Get-Command $n -ErrorAction SilentlyContinue }
+        if ($c) { $t[$n.Substring(0,1).ToUpper()+$n.Substring(1)] = $c.Source }
+    }
+    foreach ($p in @("$env:LOCALAPPDATA\SysPilot\platform-tools\adb.exe","$env:USERPROFILE\platform-tools\adb.exe","C:\platform-tools\adb.exe","$env:ProgramFiles\platform-tools\adb.exe")) {
+        if (Test-Path $p) { $t.PlatformTools=$true; if (-not $t.Adb) { $t.Adb=$p }; break }
+    }
+    return $t
+}
+
+function Show-SysPilotAndroidFlashMenu {
+    <# Android-Flash-Assistent: Smartphones + TV-Boxen.
+       Guided Guides pro Geraetklasse, Tool-Downloads, ROM-Quellen,
+       Backup/Decrypt-Hinweise. Nur EIGENE Geraete - Hinweis steht oben. #>
+    $dlDir = Join-Path $env:LOCALAPPDATA 'SysPilot\android-flash'
+    if (-not (Test-Path $dlDir)) { New-Item -ItemType Directory -Path $dlDir -Force | Out-Null }
+    while ($true) {
+        $tools = Get-SysPilotAndroidFlashTools
+        Write-Host ""
+        Write-Host "  ========================================================" -ForegroundColor Cyan
+        Write-Host "           SYSPilot ANDROID-FLASH-ASSISTENT" -ForegroundColor Cyan
+        Write-Host "  ========================================================" -ForegroundColor Cyan
+        Write-Host ("  adb: {0} | fastboot: {1} | Platform-Tools: {2}" -f `
+            $(if($tools.Adb){'OK'}else{'FEHLT'}), $(if($tools.Fastboot){'OK'}else{'FEHLT'}), $(if($tools.PlatformTools){'gefunden'}else{'nicht gefunden'})) -ForegroundColor $(if($tools.Adb){'Green'}else{'Yellow'})
+        Write-Host "  HINWEIS: Nur EIGENE Geraete flashen/sichern. Fremde Geraete = strafbar." -ForegroundColor DarkYellow
+        Write-Host ""
+
+        $items = @(
+            @{ Label='Status: Geraete erkennen (adb/fastboot devices)';        Color='Cyan';   Tag='status' }
+            @{ Label='Guide: Smartphone-Grundlagen (Bootloader, fastboot, Backup)'; Color='Yellow'; Tag='phone-basic' }
+            @{ Label='Guide: SoC-Wege (Samsung/Xiaomi/MTK/QC/SPD/Realme)';     Color='Yellow'; Tag='phone-soc' }
+            @{ Label='Guide: TV-Box/Stick (Amlogic, Allwinner, Rockchip)';     Color='Yellow'; Tag='tvbox' }
+            @{ Label='Werkzeuge: Platform-Tools + USB-Treiber laden';          Color='Green'; Tag='tools' }
+            @{ Label='ROM-/Firmware-Quellen-Katalog (Stock + Custom)';          Color='Green'; Tag='roms' }
+            @{ Label='Backup & Decrypt: Daten von gesperrtem/defektem Geraet'; Color='Magenta'; Tag='backup' }
+            @{ Label='ADB-/Fastboot-Befehle Referenz';                         Color='DarkGray'; Tag='cmds' }
+            @{ Label='Zurueck';                                                Color='DarkGray'; Tag='back' }
+        )
+        $sel = Show-SysPilotArrowMenu -Items $items -Title 'Android-Flash' -Footer 'Pfeiltasten, Enter = auswaehlen, Esc = zurueck'
+        if (-not $sel -or $sel -eq 'back') { return }
+        switch ($sel) {
+            'status' {
+                Write-Host "`n  --- Geraete-Check ---" -ForegroundColor Cyan
+                if ($tools.Adb) {
+                    Write-Host "  adb devices:" -ForegroundColor DarkGray
+                    & $tools.Adb devices 2>&1 | ForEach-Object { Write-Host "    $_" -ForegroundColor White }
+                } else { Write-Host "  [!] adb nicht gefunden - erst Platform-Tools installieren (Menue 'Werkzeuge')." -ForegroundColor Yellow }
+                if ($tools.Fastboot) {
+                    Write-Host "  fastboot devices:" -ForegroundColor DarkGray
+                    & $tools.Fastboot devices 2>&1 | ForEach-Object { Write-Host "    $_" -ForegroundColor White }
+                }
+                Write-Host "`n  Handy: USB + USB-Debugging AN. Box: USB Burning/FEL/Maskrom-Modus je SoC." -ForegroundColor DarkGray
+                Write-Host "  Erkennen: adb devices ( Handy), fastboot devices (Bootloader), Device-Manager (Treiber!)." -ForegroundColor DarkGray
+                Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            }
+            'phone-basic' {
+                Write-Host "`n  == Smartphone flashen: Grundlagen ==" -ForegroundColor Cyan
+                Write-Host "  1) GERAET + SoC identifizieren (Einstellungen > Ueber > Modell/Chip)" -ForegroundColor White
+                Write-Host "  2) BOOTLOADER entsperren - HERSTELLERABHAENGIG:" -ForegroundColor White
+                Write-Host "     fastboot flashing unlock  (Pixel/Generic)" -ForegroundColor DarkGray
+                Write-Host "     fastboot oem unlock          (aeltere Ger.)" -ForegroundColor DarkGray
+                Write-Host "     Xiaomi: Mi Unlock Tool + 7-Tage-Wartezeit + Konto" -ForegroundColor DarkGray
+                Write-Host "     Samsung: OEM-Schalter + Ruf fuegen" -ForegroundColor DarkGray
+                Write-Host "  3) BACKUP zuerst! (adb backup, Smart Switch, Cloud) - Unlock = Datenverlust" -ForegroundColor Yellow
+                Write-Host "  4) STOCK-ROM holen (siehe 'ROM-Quellen') - IMMER Original-Signatur nutzen" -ForegroundColor White
+                Write-Host "  5) Flashen je Hersteller: fastboot flash / Odin / MiFlash / SP Flash / EDL" -ForegroundColor White
+                Write-Host "  6) Custom-ROM optional: TWRP -> LineageOS etc. (Guide 'SoC-Wege')" -ForegroundColor White
+                Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            }
+            'phone-soc' {
+                Write-Host "`n  == Flash-Wege je SoC/Hersteller ==" -ForegroundColor Cyan
+                Write-Host "  SAMSUNG: Odin/Heimdall + 4-teiliges FW (BL/AP/CP/CSC; CSC=wipe, HOME_CSC=keep)" -ForegroundColor White
+                Write-Host "    FW-Quellen: samfw.com (SamFirm/SamLoader/Frija), sammobile.com" -ForegroundColor DarkGray
+                Write-Host "  XIAOMI/POCO/REDMI: Mi Unlock (7 Tage!) -> MiFlash oder fastboot" -ForegroundColor White
+                Write-Host "    FW: needrom.com, xiaomifirmwareupdater.com, hyperos.mi.com" -ForegroundColor DarkGray
+                Write-Host "  MEDIATEK: BROM/Preloader - mtkclient (free) oder SP Flash Tool + Scatter" -ForegroundColor White
+                Write-Host "    Treiber: MTK USB VCOM/Preloader; Tool: github.com/bkerler/mtkclient" -ForegroundColor DarkGray
+                Write-Host "  QUALCOMM: EDL/9008 (QDLoader-Treiber) + QFIL/QPST + Firehose-Loader" -ForegroundColor White
+                Write-Host "    Loader muss zum Geraet passen (aus Stock-FW); Unbrick-Weg" -ForegroundColor DarkGray
+                Write-Host "  SPREADTRUM/UNISOC: ResearchDownload/UpgradeDownload + PAC + SPD-Treiber" -ForegroundColor White
+                Write-Host "  REALME: Deep-Testing-App -> Unlock -> fastboot; FW: realmefirmware.com" -ForegroundColor White
+                Write-Host "  Dein Realme GT Master Edition RMX3363: eigener XDA-Thread + TWRP-Anleitung" -ForegroundColor Green
+                Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            }
+            'tvbox' {
+                Write-Host "`n  == Android-TV-Box/Stick flashen ==" -ForegroundColor Cyan
+                Write-Host "  1) SoC + Board-Version prüfen (Sticker unter Box / getprop ro.hardware)" -ForegroundColor White
+                Write-Host "  2) AMLOGIC (S905/S905X/S922 - die meisten Boxen):" -ForegroundColor White
+                Write-Host "     USB Burning Tool + .aml-Paket ODER Update-ZIP via USB" -ForegroundColor DarkGray
+                Write-Host "     Custom: CoreELEC / LibreELEC / EmuELEC (SD-Card-Image)" -ForegroundColor DarkGray
+                Write-Host "  3) ALLWINNER (H313/H700 - z.B. Mortal T1): PhoenixSuit/PhoenixCard" -ForegroundColor White
+                Write-Host "     + FEL-Modus (Power+USB); Treiber: allwinner-tools (github hno)" -ForegroundColor DarkGray
+                Write-Host "  4) ROCKCHIP (RK3318/3328/3566): RKDevTool/Upgrade + Maskrom/Loader" -ForegroundColor White
+                Write-Host "  5) STOCK-ROMs: Update.zip via Recovery/USB - Region beachten!" -ForegroundColor White
+                Write-Host "  ACHTUNG: Boxen haben keinen Recovery-Fallback - erst Image+SoC verifizieren!" -ForegroundColor Yellow
+                Write-Host "  Kodi-Boxen: LibreELEC/CoreELEC auf SD -> booten; EmuELEC = Retro-Gaming" -ForegroundColor White
+                Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            }
+            'tools' {
+                Write-Host "`n  == Werkzeuge laden ==" -ForegroundColor Cyan
+                $toolItems = @(
+                    @{ Label='Platform-Tools (adb+fastboot) von Google laden + entpacken'; Color='Green'; Tag='pt' },
+                    @{ Label='USB-Treiber-Katalog oeffnen (Universal/MTK/QC/SPD/Samsung)'; Color='Cyan'; Tag='drivers' },
+                    @{ Label='MTKclient (MediaTek BROM-Tool) einrichten (Python)'; Color='Cyan'; Tag='mtk' },
+                    @{ Label='USB-Image-Tools: balenaEtcher / Rufus (SD/USB-Images)'; Color='Cyan'; Tag='img' }
+                )
+                $ts = Show-SysPilotArrowMenu -Items $toolItems -Title 'Werkzeuge' -Footer 'Enter = Aktion, Esc = zurueck'
+                switch ($ts) {
+                    'pt' {
+                        $ptDir = Join-Path $env:LOCALAPPDATA 'SysPilot\platform-tools'
+                        $zip = Join-Path $dlDir 'platform-tools-latest-windows.zip'
+                        if (Test-Path (Join-Path $ptDir 'adb.exe')) {
+                            Write-Host "  Bereits vorhanden: $ptDir" -ForegroundColor Green
+                        } else {
+                            if (Confirm-SysPilot "Platform-Tools herunterladen (~15 MB) und nach $ptDir entpacken?") {
+                                try {
+                                    Invoke-WebRequest -Uri 'https://dl.google.com/android/repository/platform-tools-latest-windows.zip' -OutFile $zip -UseBasicParsing -TimeoutSec 120
+                                    Expand-Archive -Path $zip -DestinationPath $env:LOCALAPPDATA\SysPilot -Force
+                                    Write-Host "  Fertig: $ptDir\adb.exe" -ForegroundColor Green
+                                } catch { Write-Host "  [!] Download fehlgeschlagen: $($_.Exception.Message)" -ForegroundColor Red }
+                            }
+                        }
+                        Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+                    }
+                    'drivers' {
+                        $links = @(
+                            @{ Label='Google USB Driver (Android SDK)'; Url='https://developer.android.com/studio/run/win-usb' },
+                            @{ Label='Universal ADB Drivers (koush, GitHub)'; Url='https://github.com/koush/UniversalAdbDriver' },
+                            @{ Label='ADB & Fastboot++ (K3V1991, GitHub)'; Url='https://github.com/K3V1991/ADB-and-FastbootPlusPlus' },
+                            @{ Label='ADB/Fastboot/Flash-Treiber Ueberblick (XDA)'; Url='https://xdaforums.com/t/usb-flashing-drivers-adb-fastboot-and-flashing-drivers.4687473/' },
+                            @{ Label='GSM USB Drivers: Qualcomm 9008, Google, ADB'; Url='https://www.gsmusbdrivers.com/' },
+                            @{ Label='adb.clockworkmod.com (Universal ADB)'; Url='https://adb.clockworkmod.com/' },
+                            @{ Label='adbdriver.com (ADB Driver Installer)'; Url='https://adbdriver.com/' }
+                        )
+                        $lm = foreach ($l in $links) { @{ Label=$l.Label; Color='Cyan'; Tag=$l.Url } }
+                        $lm += @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
+                        $u = Show-SysPilotArrowMenu -Items $lm -Title 'USB-Treiber' -Footer 'Enter = oeffnen, Esc = zurueck'
+                        if ($u) { Start-Process $u }
+                    }
+                    'mtk' {
+                        Write-Host "`n  == MTKclient (MediaTek BROM, kostenlos) ==" -ForegroundColor Cyan
+                        Write-Host "  1) Python 3 installieren (python.org)" -ForegroundColor White
+                        Write-Host "  2) git clone https://github.com/bkerler/mtkclient ODER Zip laden" -ForegroundColor White
+                        Write-Host "  3) pip install -r requirements.txt" -ForegroundColor White
+                        Write-Host "  4) Geraet in BROM/Preloader-Mode: LAUTSTARKE-HOCH + USB" -ForegroundColor White
+                        Write-Host "  5) python mtk.py printgpt / r w <partition> (Backup/Flash/Unlock)" -ForegroundColor White
+                        Write-Host "  Docs: github.com/bkerler/mtkclient - Unterstuetzt viele MTK-SoCs ohne Auth." -ForegroundColor DarkGray
+                        if (Confirm-SysPilot 'mtkclient-Seite im Browser oeffnen?') { Start-Process 'https://github.com/bkerler/mtkclient' }
+                        Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+                    }
+                    'img' {
+                        $links = @(
+                            @{ Label='balenaEtcher (SD/USB-Images flashen)'; Url='https://etcher.balena.io/' },
+                            @{ Label='Rufus (bootfaehige USB-Sticks)'; Url='https://rufus.ie/' }
+                        )
+                        $lm = foreach ($l in $links) { @{ Label=$l.Label; Color='Cyan'; Tag=$l.Url } }
+                        $lm += @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
+                        $u = Show-SysPilotArrowMenu -Items $lm -Title 'USB-Image-Tools' -Footer 'Enter = oeffnen, Esc = zurueck'
+                        if ($u) { Start-Process $u }
+                    }
+                }
+            }
+            'roms' {
+                $groups = @(
+                    @{ Label='Pixel / Google (Flash Tool + Factory Images)'; Tag='pixel' },
+                    @{ Label='Samsung (SamFw/Frija, Odin-FW)';               Tag='samsung' },
+                    @{ Label='Xiaomi/POCO/REDMI (needrom, HyperOS)';         Tag='xiaomi' },
+                    @{ Label='Oppo/OnePlus/realme/vivo (Universal-Suche)';    Tag='universal' },
+                    @{ Label='Custom ROMs (LineageOS, crDroid, Arrow, /e/)';  Tag='custom' },
+                    @{ Label='TV-Boxen (CoreELEC, LibreELEC, EmuELEC)';      Tag='tvbox' }
+                )
+                $gm = foreach ($g in $groups) { @{ Label=$g.Label; Color='Green'; Tag=$g.Tag } }
+                $gm += @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
+                $gsel = Show-SysPilotArrowMenu -Items $gm -Title 'ROM-/Firmware-Quellen' -Footer 'Enter = Gruppe, Esc = zurueck'
+                if (-not $gsel) { continue }
+                $set = @{
+                    'pixel'    = @(@('Android Flash Tool (browserbasiert)','https://flash.android.com/welcome'),@('Factory Images + Anleitung','https://developers.google.com/android/images'),@('Flash-Anleitung (source.android)','https://source.android.com/docs/setup/test/flash'))
+                    'samsung'  = @(@('SamFw.com (SamFirm/SamLoader/Frija)','https://samfw.com/'),@('SamMobile Firmware','https://www.sammobile.com/firmwares/'),@('SamFw Blog: Odin-Versionen','https://samfw.com/blog/download-odin-all-version'),@('Odin-Flash-Anleitung','https://technastic.com/flash-firmware-update-samsung-odin/'))
+                    'xiaomi'   = @(@('Needrom (Xiaomi-FW-Archiv)','https://needrom.com/'),@('Xiaomi Firmware Updater','https://xiaomifirmwareupdater.com/'),@('HyperOS Download','https://hyperos.mi.com/'),@('MIUI ROMs','https://miuirom.xiaomi.com/'))
+                    'universal'= @(@('FirmwareFile','https://firmwarefile.com/'),@('OppoStockRom','https://oppostockrom.com/'),@('Realme Firmware','https://realmefirmware.com/'),@('AndroidDataHost','https://androiddatahost.com/'),@('GSMMAFIA','https://gsmmafia.com/'),@('Needrom Suche','https://needrom.com/'))
+                    'custom'   = @(@('LineageOS Download','https://lineageos.org/'),@('LineageOS Wiki (Install pro Geraet)','https://wiki.lineageos.org/'),@('crDroid','https://crdroid.net/'),@('XDA Custom-ROM-Suche','https://xdaforums.com/'),@('Android File Host','https://androidfilehost.com/'))
+                    'tvbox'    = @(@('CoreELEC (Amlogic/Allwinner/RK)','https://coreelec.org/'),@('LibreELEC','https://libreelec.tv/'),@('EmuELEC (Retro-Gaming)','https://emuelec.github.io/'),@('Armbian (Box als Server)','https://www.armbian.com/'))
+                }
+                $lm = foreach ($l in $set[$gsel]) { @{ Label=$l[0]; Color='Cyan'; Tag=$l[1] } }
+                $lm += @{ Label='Zurueck zu Gruppen'; Color='DarkGray'; Tag=$null }
+                $u = Show-SysPilotArrowMenu -Items $lm -Title $gsel -Footer 'Enter = oeffnen, Esc = zurueck'
+                if ($u) { Start-Process $u }
+            }
+            'backup' {
+                Write-Host "`n  == Backup & Decrypt (NUR EIGENE GERAETE!) ==" -ForegroundColor Cyan
+                Write-Host "  EBENE 1 - Weiche Wege:" -ForegroundColor White
+                Write-Host "    adb backup -> .ab -> Android Backup Extractor (abe.jar, open source)" -ForegroundColor DarkGray
+                Write-Host "    Google-Backup in neues Geraet | Smart Switch PC-Backup | Xiaomi Cloud" -ForegroundColor DarkGray
+                Write-Host "    WhatsApp .crypt12/14 -> WhatsApp-Key-DB-Extractor (braucht altes Root)" -ForegroundColor DarkGray
+                Write-Host "  EBENE 2 - Boot-Level (gesperrt/defekt):" -ForegroundColor White
+                Write-Host "    TWRP flashen -> /sdcard per MTP/adb pull" -ForegroundColor DarkGray
+                Write-Host "    MediaTek: mtkclient (BROM, free) - Dump/Unlock ohne Auth" -ForegroundColor DarkGray
+                Write-Host "    Qualcomm: EDL 9008 + QFIL/QPST + Firehose-Loader (aus Stock-FW)" -ForegroundColor DarkGray
+                Write-Host "    Unisoc/SPD: ResearchDownload/FdlTool Partition-Dump" -ForegroundColor DarkGray
+                Write-Host "  EBENE 3 - Chip-Level: ISP-Clip, JTAG, Chip-Off (Spezialisten)" -ForegroundColor DarkGray
+                Write-Host "`n  Kommerziell (Service-Shops): Hydra, UnlockTool, Chimera, UMT," -ForegroundColor Yellow
+                Write-Host "  Z3X, EasyJTAG, DC-Phoenix, MedusaPro - Dongle/Lizenz, nicht noetig fuer Eigengebrauch." -ForegroundColor Yellow
+                $bl = @(
+                    @{ Label='mtkclient (GitHub, MediaTek BROM)'; Url='https://github.com/bkerler/mtkclient' },
+                    @{ Label='Android Backup Extractor (abe.jar)'; Url='https://github.com/nelenkov/android-backup-extractor' },
+                    @{ Label='TWRP (Custom Recovery)'; Url='https://twrp.me/' },
+                    @{ Label='scrcpy (Bildschirm+Steuerung via USB)'; Url='https://github.com/Genymobile/scrcpy' },
+                    @{ Label='QPST/QFIL (Qualcomm EDL)'; Url='https://forum.xda-developers.com/t/qualcomm-edl-qfil-unbrick.4122427/' }
+                )
+                $lm = foreach ($l in $bl) { @{ Label=$l.Label; Color='Magenta'; Tag=$l.Url } }
+                $lm += @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
+                $u = Show-SysPilotArrowMenu -Items $lm -Title 'Backup/Decrypt-Tools' -Footer 'Enter = oeffnen, Esc = zurueck'
+                if ($u) { Start-Process $u }
+                Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            }
+            'cmds' {
+                Write-Host "`n  == ADB / Fastboot Referenz ==" -ForegroundColor Cyan
+                Write-Host "  ERSTEN: adb devices | adb kill-server && adb start-server" -ForegroundColor White
+                Write-Host "  BOOTLOADER: adb reboot bootloader | fastboot devices | fastboot oem unlock" -ForegroundColor White
+                Write-Host "  FLASH: fastboot flash <part> <img> | fastboot -w (wipe) | fastboot update image.zip" -ForegroundColor White
+                Write-Host "  RECOVERY: adb sideload update.zip | adb reboot recovery" -ForegroundColor White
+                Write-Host "  DATEIEN: adb pull /sdcard/DCIM ./pics | adb push file /sdcard/ | adb shell ls" -ForegroundColor White
+                Write-Host "  INFO: adb shell getprop ro.product.model | getprop ro.hardware | getprop ro.build.version.release" -ForegroundColor White
+                Write-Host "  SCREEN: scrcpy (USB-Bildschirm+Steuerung)" -ForegroundColor White
+                Write-Host "  PROBLEME: 'unauthorized' = RSA-Dialog am Handy bestaetigen; 'no devices' = Treiber!" -ForegroundColor Yellow
+                Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            }
+        }
+    }
+}
+
 function Show-SysPilotMobileSideload {
     <# Smartphone/Tablet-Sideload-Assistent: Android (adb wie TV),
        iPhone/iPad (ehrlicher Guide: AltStore PAL/SideStore - Apple
@@ -17075,6 +17313,7 @@ Export-ModuleMember -Function `
     Show-SysPilotKnowledgeMenu, Show-SysPilotKnowledgeJoinWizard, Show-SysPilotKnowledgeOwnerSetup, `
     Get-SysPilotPromptBibliothek, Show-SysPilotPromptBibliothek, `
     Get-SysPilotMetasploitStatus, Show-SysPilotMetasploitMenu, `
+    Get-SysPilotAndroidFlashTools, Show-SysPilotAndroidFlashMenu, `
     ConvertTo-SysPilotGithubRepo, Invoke-SysPilotGithubApi, Get-SysPilotKnowledgeOwnFileName, `
     Get-SysPilotHerbertInterests, Set-SysPilotHerbertInterests, Get-SysPilotHerbertInterestTopics, Show-SysPilotHerbertInterestsSetup, `
     Get-SysPilotHerbertApiStatus, Start-SysPilotHerbertApi, Stop-SysPilotHerbertApi, `
