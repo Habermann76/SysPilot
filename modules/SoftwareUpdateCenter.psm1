@@ -2789,14 +2789,34 @@ function Show-SysPilotFailedUpdatesWindow {
                         $dlDir = Join-Path $env:TEMP ("syspilot-dl-" + [guid]::NewGuid().ToString('N').Substring(0,8))
                         try { New-Item -ItemType Directory -Path $dlDir -Force | Out-Null } catch {}
                         if ($wexe) {
-                            $dout = & $wexe @('download','--id',$itemId,'--exact','--accept-package-agreements','--accept-source-agreements','--download-directory',$dlDir) 2>&1 | Out-String
-                            if ($LASTEXITCODE -eq 0) {
+                            $dargs = @('download','--id',$itemId,'--exact','--accept-package-agreements','--accept-source-agreements','--download-directory',$dlDir)
+                            $outF = Join-Path $dlDir '_out.txt'; $errF = Join-Path $dlDir '_err.txt'
+                            $proc = $null
+                            try {
+                                $proc = Start-Process -FilePath $wexe -ArgumentList $dargs -PassThru -WindowStyle Hidden -RedirectStandardOutput $outF -RedirectStandardError $errF
+                            } catch { $dlErr = "winget download Start fehlgeschlagen: $($_.Exception.Message)" }
+                            $lastMb = -1.0
+                            if ($proc) {
+                                while (-not $proc.HasExited) {
+                                    Start-Sleep -Milliseconds 1500
+                                    $mb = 0.0
+                                    Get-ChildItem $dlDir -Recurse -File -ErrorAction SilentlyContinue |
+                                        Where-Object { $_.Name -notin @('_out.txt','_err.txt') } |
+                                        ForEach-Object { $mb += ($_.Length / 1MB) }
+                                    if ([math]::Abs($mb - $lastMb) -ge 0.5) { $lastMb = $mb; & $say ("  Download: {0:N1} MB" -f $mb) }
+                                }
+                                $proc.WaitForExit()
+                            }
+                            $code = $(if($proc){[int]$proc.ExitCode}else{1})
+                            $dout = ''
+                            foreach($f in @($outF,$errF)){ if(Test-Path $f){ $dout += (Get-Content $f -Raw -ErrorAction SilentlyContinue) } }
+                            if ($code -eq 0) {
                                 $cand = @(Get-ChildItem $dlDir -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in '.exe','.msi' } | Sort-Object Length -Descending)
                                 if ($cand.Count -gt 0) { $instPath = [string]$cand[0].FullName }
                                 else { $dlErr = 'kein Installer im Download-Verzeichnis' }
                             } else {
                                 $tail = (@($dout -split "`r?`n" | Where-Object { $_.Trim() -ne '' }) | Select-Object -Last 2) -join ' | '
-                                $dlErr = "winget download Exit ${LASTEXITCODE}: $tail"
+                                $dlErr = "winget download Exit ${code}: $tail"
                             }
                         } else { $dlErr='winget nicht gefunden' }
                         if (-not $instPath -and (Get-Command Find-SysPilotDownload -ErrorAction SilentlyContinue)) {
@@ -3868,14 +3888,36 @@ foreach($row in $sel){
             if ($wexe) {
                 & $say "lade Installer fuer $id herunter (winget download) ..."
                 $dargs = @('download','--id',$id,'--exact','--accept-package-agreements','--accept-source-agreements','--download-directory',$dlDir)
-                $dout = & $wexe @dargs 2>&1 | Out-String
-                if ($LASTEXITCODE -eq 0) {
+                # Download als Prozess + Groessen-Polling: winget liefert
+                # keine Prozent, aber die MB im Zielverzeichnis wachsen
+                # sichtbar -> Fortschritt im Protokoll.
+                $outF = Join-Path $dlDir '_out.txt'; $errF = Join-Path $dlDir '_err.txt'
+                $proc = $null
+                try {
+                    $proc = Start-Process -FilePath $wexe -ArgumentList $dargs -PassThru -WindowStyle Hidden -RedirectStandardOutput $outF -RedirectStandardError $errF
+                } catch { $err = "winget download Start fehlgeschlagen: $($_.Exception.Message)" }
+                $lastMb = -1.0
+                if ($proc) {
+                    while (-not $proc.HasExited) {
+                        Start-Sleep -Milliseconds 1500
+                        $mb = 0.0
+                        Get-ChildItem $dlDir -Recurse -File -ErrorAction SilentlyContinue |
+                            Where-Object { $_.Name -notin @('_out.txt','_err.txt') } |
+                            ForEach-Object { $mb += ($_.Length / 1MB) }
+                        if ([math]::Abs($mb - $lastMb) -ge 0.5) { $lastMb = $mb; & $say ("  Download: {0:N1} MB" -f $mb) }
+                    }
+                    $proc.WaitForExit()
+                }
+                $code = $(if($proc){[int]$proc.ExitCode}else{1})
+                $dout = ''
+                foreach($f in @($outF,$errF)){ if(Test-Path $f){ $dout += (Get-Content $f -Raw -ErrorAction SilentlyContinue) } }
+                if ($code -eq 0) {
                     $cand = @(Get-ChildItem $dlDir -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in '.exe','.msi' } | Sort-Object Length -Descending)
                     if ($cand.Count -gt 0) { $instPath = [string]$cand[0].FullName }
                     else { $err = 'winget download: kein Installer im Download-Verzeichnis' }
                 } else {
                     $tail = (@($dout -split "`r?`n" | Where-Object { $_.Trim() -ne '' }) | Select-Object -Last 3) -join ' | '
-                    $err = "winget download fehlgeschlagen (Exit $LASTEXITCODE): $tail"
+                    $err = "winget download fehlgeschlagen (Exit $code): $tail"
                 }
             } else { $err='winget nicht gefunden' }
             # Fallback: SmartDownload-Suche nach direktem Installer-Link
