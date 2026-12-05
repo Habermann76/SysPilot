@@ -980,6 +980,34 @@ function Get-SysPilotInstalledAppMap {
     return $map
 }
 
+function Get-SysPilotArpVersionForName {
+    <# Echte installierte Version aus den Uninstall-Registry-Keys
+       (ARP DisplayVersion) fuer einen Anzeigenamen. wingets
+       Installed-Spalte kann bei Apps außerhalb wingets veralten. #>
+    param([Parameter(Mandatory)][string]$Name)
+    $map = Get-SysPilotInstalledAppMap
+    $nm = $Name.ToLower().Trim()
+    if (-not $nm) { return '' }
+    if ($map.ContainsKey($nm)) { return [string]$map[$nm].Version }
+    $best = $null; $bl = [int]::MaxValue
+    foreach ($k in $map.Keys) {
+        if (-not $k) { continue }
+        if (($k.Contains($nm) -or $nm.Contains($k)) -and $k.Length -lt $bl) { $bl = $k.Length; $best = $map[$k] }
+    }
+    if ($best) { return [string]$best.Version }
+    return ''
+}
+
+function Test-SysPilotVersionAtLeast {
+    <# Vergleicht Versionsstrings tolerant (x.y[.z[.w]], '< x.y' wird
+       akzeptiert). Gibt $true wenn Have >= Need. #>
+    param([string]$Have, [string]$Need)
+    $hv = ConvertTo-SysPilotVerObj $Have
+    $nv = ConvertTo-SysPilotVerObj ($Need -replace '^<\s*', '')
+    if (-not $hv -or -not $nv) { return $false }
+    return ($hv -ge $nv)
+}
+
 function Find-SysPilotCatalogInstalled {
     param([Parameter(Mandatory)][hashtable]$App)
     $map = Get-SysPilotInstalledAppMap
@@ -2067,6 +2095,15 @@ function Invoke-SysPilotAutoUpdate {
         if ($rv -and ([string]$row.Available).Trim() -ieq ([string]$rv).Trim()) {
             Write-SysPilotLog "AutoUpdate SKIP (bereits aktualisiert auf $rv): $($row.Name)"
             if (-not $Quiet) { Write-Host "     uebersprungen (bereits aktualisiert)" -ForegroundColor DarkGray }
+            continue
+        }
+        # Registry-Check: echte ARP-Version kann neuer sein als wingets
+        # Installed-Angabe (Update ausserhalb wingets) -> Update unnoetig.
+        $arpV = Get-SysPilotArpVersionForName -Name ([string]$row.Name)
+        if ($arpV -and (Test-SysPilotVersionAtLeast -Have $arpV -Need ([string]$row.Available))) {
+            Write-SysPilotLog "AutoUpdate SKIP (Registry $arpV >= $($row.Available)): $($row.Name)"
+            Register-SysPilotResolvedUpdate -Id $row.Id -Version $row.Available
+            if (-not $Quiet) { Write-Host "     uebersprungen (Registry zeigt $arpV - bereits aktuell)" -ForegroundColor DarkGray }
             continue
         }
         if ($pref.Mode -eq 'manual') {
@@ -3855,8 +3892,16 @@ $oq.Enqueue([pscustomobject]@{Type='search';Res=$r})
                 # meldet aber noch dieselbe Zielversion -> nicht mehr listen.
                 $resV = $fc.ucResolvedMap[$rid]
                 $done = $resV -and ([string]$r.Available).Trim() -ieq ([string]$resV).Trim()
-                $stTxt = $(if($na){ "manuell noetig (x$([int]$fk.Count))" } elseif($done){ 'bereits aktualisiert' } else { '' })
-                $fc.ucRows += [pscustomobject]@{ Name=[string]$r.Name; Installed=[string]$r.Installed; Available=[string]$r.Available; Source=$srcTxt; StatusText=$stTxt; Checked=(-not $na -and -not $done); Hidden=[bool]$done; Orig=$r }
+                # Echte Registry-Version (ARP): wenn sie die winget-Zielversion
+                # bereits erreicht, ist das Update faktisch erledigt - auch
+                # wenn wingets Installed-Spalte veraltet ist.
+                $arpV = ''
+                try { $arpV = Get-SysPilotArpVersionForName -Name ([string]$r.Name) } catch {}
+                $doneArp = (-not $done) -and $arpV -and (Test-SysPilotVersionAtLeast -Have $arpV -Need ([string]$r.Available))
+                if ($doneArp) { try { Register-SysPilotResolvedUpdate -Id ([string]$r.Id) -Version ([string]$r.Available) } catch {} }
+                $instDisp = $(if($arpV){$arpV}else{[string]$r.Installed})
+                $stTxt = $(if($done){ 'bereits aktualisiert' } elseif($doneArp){ "aktuell ($arpV)" } elseif($na){ "manuell noetig (x$([int]$fk.Count))" } else { '' })
+                $fc.ucRows += [pscustomobject]@{ Name=[string]$r.Name; Installed=$instDisp; Available=[string]$r.Available; Source=$srcTxt; StatusText=$stTxt; Checked=(-not $na -and -not $done -and -not $doneArp); Hidden=[bool]($done -or $doneArp); Orig=$r }
                 & $refreshUpdList
             }
             'upd' {
