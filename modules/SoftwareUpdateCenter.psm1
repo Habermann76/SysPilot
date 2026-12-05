@@ -2600,6 +2600,7 @@ function Show-SysPilotFailedUpdatesWindow {
         <DockPanel>
           <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,10,0,0">
             <Button x:Name="BtnSilent" Content="Silent erneut" ToolTip="Nochmal mit silent-Modus versuchen (winget/choco/scoop-Fallback)"/>
+            <Button x:Name="BtnInteraktiv" Content="Interaktiv" ToolTip="Installer mit sichtbarer UI oeffnen - mit der Maus bedienen (winget --interactive)"/>
             <Button x:Name="BtnAdmin" Content="Admin" ToolTip="Erhoeht ausfuehren (UAC-Abfrage)"/>
             <Button x:Name="BtnManual" Content="Manuell" ToolTip="Oeffnet ein Terminal mit den noetigen Befehlen"/>
             <Button x:Name="BtnSearch" Content="Suchen" ToolTip="Alle Paketmanager + Web-Kataloge + Herbert-KI nach Download-Link/Update suchen"/>
@@ -2623,7 +2624,7 @@ function Show-SysPilotFailedUpdatesWindow {
     if (Test-SysPilotWindowAlreadyOpen -Key 'syspilot-failed-updates' -Win $fwin) { return }
     if ($Owner) { $fwin.Owner = $Owner } else { $fwin.WindowStartupLocation = 'CenterScreen' }
     $fc = @{}
-    foreach ($n in 'FailList','FilterBox','ChkAutoAll','DName','DMeta','DHint','DError','BtnSilent','BtnAdmin','BtnManual','BtnSearch','BtnAutoFix','BtnRemove','BtnNaRemove','BtnRefresh','BtnClose','StatusText','ProgBar','LogBox','ResultList','BtnOpenLink','HerbBox') {
+    foreach ($n in 'FailList','FilterBox','ChkAutoAll','DName','DMeta','DHint','DError','BtnSilent','BtnInteraktiv','BtnAdmin','BtnManual','BtnSearch','BtnAutoFix','BtnRemove','BtnNaRemove','BtnRefresh','BtnClose','StatusText','ProgBar','LogBox','ResultList','BtnOpenLink','HerbBox') {
         $fc[$n] = $fwin.FindName($n)
     }
     $script:fuResults = @()
@@ -2702,6 +2703,7 @@ function Show-SysPilotFailedUpdatesWindow {
         $fc.DHint.Text = $(if ($kindHint.ContainsKey([string]$f.Kind)) { $kindHint[[string]$f.Kind] } else { 'Weitere Aktionen (interaktiv/manuell/KI) im Konsolen-Softwarecenter.' })
         $fc.DError.Text = [string]$f.Error
         $fc.BtnSilent.IsEnabled = (-not $script:fuBusy)
+        $fc.BtnInteraktiv.IsEnabled = (-not $script:fuBusy)
         $fc.BtnAdmin.IsEnabled  = (-not $script:fuBusy)
         $fc.BtnSearch.IsEnabled = (-not $script:fuBusy)
         $fc.BtnAutoFix.IsEnabled = (-not $script:fuBusy)
@@ -2765,6 +2767,26 @@ function Show-SysPilotFailedUpdatesWindow {
                     & $say 'Admin-Pfad: elevation (UAC-Fenster folgt)'
                     $r = Invoke-SysPilotWingetElevated -ArgList @('upgrade','--id',$itemId,'--exact','--accept-package-agreements','--accept-source-agreements')
                     @{ Ok = [bool]$r.Ok; Err = [string]$r.Error }
+                } elseif ($retryMode -eq 'interaktiv') {
+                    # Sichtbarer Installer: Nutzer bedient die UI mit der Maus.
+                    # --interactive zwingt den Installer in die UI (sonst
+                    # laufen viele Manifeste trotzdem silent durch).
+                    if ($itemSource -eq 'chocolatey') {
+                        & $say 'Interaktiv: chocolatey upgrade (sichtbare Konsole)'
+                        $ch = Get-SysPilotChocoExe
+                        if ($ch) {
+                            $p = Start-Process -FilePath $ch -ArgumentList @('upgrade',$itemId) -Wait -PassThru
+                            @{ Ok = ($p.ExitCode -eq 0); Err = $(if($p.ExitCode -eq 0){''}else{"ExitCode $($p.ExitCode)"}) }
+                        } else { @{ Ok=$false; Err='choco nicht gefunden' } }
+                    } else {
+                        & $say 'Interaktiv: winget-Installer oeffnet sich - bitte mit der Maus bedienen'
+                        $wexe = Get-SysPilotWingetExe
+                        if ($wexe) {
+                            $pargs = @('upgrade','--id',$itemId,'--exact','--accept-package-agreements','--accept-source-agreements','--interactive')
+                            $p = Start-Process -FilePath $wexe -ArgumentList $pargs -Wait -PassThru
+                            @{ Ok = ($p.ExitCode -eq 0); Err = $(if($p.ExitCode -eq 0){''}else{"ExitCode $($p.ExitCode)"}) }
+                        } else { @{ Ok=$false; Err='winget nicht gefunden' } }
+                    }
                 } elseif ($itemSource -eq 'chocolatey') {
                     & $say 'Paketmanager: Chocolatey'
                     $cr = Invoke-SysPilotChocoUpgradeAuto -Pkg $itemId -Quiet
@@ -3219,6 +3241,7 @@ sonst nenne die beste manuelle Update-Moeglichkeit. Antworte KURZ auf Deutsch:
     $fc.BtnRefresh.Add_Click({ & $startSync })
     $fc.BtnClose.Add_Click({ $fwin.Close() })
     $fc.BtnSilent.Add_Click({ & $startRetry 'silent' })
+    $fc.BtnInteraktiv.Add_Click({ & $startRetry 'interaktiv' })
     $fc.BtnAdmin.Add_Click({ & $startRetry 'admin' })
     $fc.BtnManual.Add_Click({
         $w = $fc.FailList.SelectedItem
