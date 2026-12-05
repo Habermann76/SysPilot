@@ -1717,7 +1717,7 @@ function Show-SysPilotUpdateScan {
         if ([string]$row.Source -like 'pm:*') {
             Write-Host "     PM-Update via $($row.Source) ..." -ForegroundColor DarkGray
             $pr = Invoke-SysPilotPmUpgrade -Row $row
-            if ($pr.Ok) { Write-Host ("     OK ({0:N0}s)" -f ($pr.Ms/1000)) -ForegroundColor Green; $okN++; Remove-SysPilotFailedUpdate -Id $row.Id; Register-SysPilotResolvedUpdate -Id $row.Id -Version $row.Available }
+            if ($pr.Ok) { Write-Host ("     OK ({0:N0}s)" -f ($pr.Ms/1000)) -ForegroundColor Green; $okN++; Remove-SysPilotFailedUpdate -Id $row.Id }
             else { Write-Host ("     FEHLER: {0}" -f $pr.Error) -ForegroundColor Red; $failN++; Add-SysPilotFailedUpdate -Row $row -Error $pr.Error }
             continue
         }
@@ -2096,6 +2096,13 @@ function Invoke-SysPilotAutoUpdate {
     if ($uniq.Count -eq 0) {
         if (-not $Quiet) { Write-Host "  [OK] Alles aktuell." -ForegroundColor Green }
         return $res
+    }
+    # pm:*-Upgrades brauchen PackageManagers.psm1 - laeuft AutoUpdate in
+    # einem Kontext ohne dieses Modul (geplante Aufgabe, schlankes Job-
+    # Binding), schlug jeder pm-Versuch mit "CommandNotFound" fehl.
+    if (@($uniq | Where-Object { [string]$_.Source -like 'pm:*' }).Count -gt 0 -and
+        -not (Get-Command Invoke-SysPilotPmUpgrade -ErrorAction SilentlyContinue)) {
+        try { Import-Module (Join-Path $PSScriptRoot 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue } catch {}
     }
     foreach ($row in $uniq) {
         if (-not $Quiet) { Write-Host "  -> $($row.Name) ($($row.Id))" -ForegroundColor DarkGray }
@@ -2781,13 +2788,24 @@ function Show-SysPilotFailedUpdatesWindow {
         [void]$script:fuPs.AddScript({
             Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
             Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force
+            Import-Module (Join-Path $modDir 'PackageManagers.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
             Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
             $q = $fuQueue
             $say = { param($m) if ($q) { $q.Enqueue([string]$m) } }
             & $say "Starte Retry ($retryMode) fuer $itemId ..."
             $err = ''
             try {
-                if ($retryMode -eq 'admin') {
+                if ([string]$itemSource -like 'pm:*') {
+                    # pm-Pakete (pip/npm/scoop/...): kein winget-Pfad -
+                    # direkter Manager-Upgrade. UI-Modi sind bei pm nicht
+                    # moeglich, alle Modi laufen daher ueber denselben Pfad.
+                    & $say "Paketmanager-Upgrade: $itemId ($($itemSource -replace '^pm:',''))"
+                    if (Get-Command Invoke-SysPilotPmUpgrade -ErrorAction SilentlyContinue) {
+                        $pmRow = [pscustomobject]@{ Id=$itemId; Source=$itemSource; Name=$itemName }
+                        $pr = Invoke-SysPilotPmUpgrade -Row $pmRow
+                        @{ Ok = [bool]$pr.Ok; Err = [string]$pr.Error }
+                    } else { @{ Ok=$false; Err='PackageManagers-Modul nicht geladen' } }
+                } elseif ($retryMode -eq 'admin') {
                     & $say 'Admin-Pfad: elevation (UAC-Fenster folgt)'
                     $r = Invoke-SysPilotWingetElevated -ArgList @('upgrade','--id',$itemId,'--exact','--accept-package-agreements','--accept-source-agreements')
                     @{ Ok = [bool]$r.Ok; Err = [string]$r.Error }
