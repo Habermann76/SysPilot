@@ -3796,11 +3796,14 @@ foreach($row in $sel){
     $ok=$false;$err=''
     try {
         if ($mode -eq 'interaktiv' -and $src -ne 'chocolatey' -and $src -notlike 'pm:*') {
-            # Interaktiv: winget sichtbar in eigenem Fenster, Exit-Code pruefen
+            # Interaktiv: winget sichtbar in eigenem Fenster, Exit-Code pruefen.
+            # --interactive zwingt den Installer in die UI (sonst laufen
+            # viele Manifeste trotzdem silent durch).
             $wexe = Get-SysPilotWingetExe
             if ($wexe) {
-                & $say "starte sichtbares winget upgrade $id ..."
-                $p = Start-Process -FilePath $wexe -ArgumentList @('upgrade','--id',$id,'--exact','--accept-package-agreements','--accept-source-agreements') -Wait -PassThru
+                & $say "starte sichtbares winget upgrade $id (interaktiv) ..."
+                $pargs = @('upgrade','--id',$id,'--exact','--accept-package-agreements','--accept-source-agreements','--interactive')
+                $p = Start-Process -FilePath $wexe -ArgumentList $pargs -Wait -PassThru
                 $ok = ($p.ExitCode -eq 0); if(-not $ok){$err="ExitCode $($p.ExitCode)"}
             } else { $err='winget nicht gefunden' }
         }
@@ -3825,9 +3828,11 @@ foreach($row in $sel){
         if($notApp){ & $say "[INFO] $nm : winget-Update nicht anwendbar - Herbert sucht Alternativen (anderer PM/Quelle) ..." }
         # Herbert Auto-Fix: bei Fehlschlag automatisch recherchieren
         # (KI) und den besten Fix-Versuch direkt ausfuehren - auch bei
-        # 'nicht anwendbar' (anderer Paketmanager/faengt Alternativen ab)
+        # 'nicht anwendbar' (anderer Paketmanager/faengt Alternativen ab).
+        # Im interaktiven Modus NICHT: der User steuert den Installer
+        # selbst, ein Abbruch darf keinen Auto-Fix ausloesen.
         try {
-            if (Get-Command Invoke-SysPilotAutoInstallFix -ErrorAction SilentlyContinue) {
+            if ($mode -ne 'interaktiv' -and (Get-Command Invoke-SysPilotAutoInstallFix -ErrorAction SilentlyContinue)) {
                 $mgr = $(if($src -eq 'chocolatey'){'choco'}elseif($src -like 'pm:*'){[string]$src -replace '^pm:',''}else{'winget'})
                 & $say "Herbert Auto-Fix: analysiere Fehler fuer $nm ($mgr) ..."
                 $fix = Invoke-SysPilotAutoInstallFix -AppName $nm -AppId $id -FailedManager $mgr -ErrorText $err -OnProgress $say
