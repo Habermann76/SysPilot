@@ -697,11 +697,49 @@ function Install-SysPilotMcpServer {
     return @{ Ok=$true; Message="Installiert+aktiviert: $Name ($($cat.Package))" }
 }
 
+function Test-SysPilotMcpPackageSafety {
+    <# Supply-Chain-Check fuer npm-MCP-Pakete (THN/MIOU-Bedrohung:
+       Fake-MCP-Server liefern Stealer). Prueft via 'npm view':
+       existiert das Paket, wie alt ist es, welche Version.
+       Jung (<60 Tage) oder 0.0.x = Warnung. #>
+    param([Parameter(Mandatory)][string]$Package)
+    $r = @{ Ok=$true; Exists=$false; AgeDays=-1; Version=''; Warnings=@() }
+    $npm = (Get-Command npm.cmd -ErrorAction SilentlyContinue).Source
+    if (-not $npm) { $npm = (Get-Command npm -ErrorAction SilentlyContinue).Source }
+    if (-not $npm) { $r.Warnings += 'npm nicht gefunden - kein Safety-Check moeglich'; return $r }
+    $pkgName = ($Package -replace '^@?[^/]+/','') -replace '^(npx|npm|pnpx|yarn)\s+',''
+    $pkgName = ($Package -split '\s+' | Select-Object -Last 1).Trim()
+    if ($pkgName -match '^(@?[\w.-]+/)?[\w.-]+(@[\d.\w-]+)?$') {
+        $q = $pkgName -replace '@[\d.\w-]+$',''
+    } else { $q = $pkgName }
+    try {
+        $j = & $npm view $q time.created version --json 2>$null | ConvertFrom-Json
+        if (-not $j) { $r.Warnings += "Paket '$q' nicht auf npm gefunden"; return $r }
+        $r.Exists = $true
+        $r.Version = [string]$j.version
+        $created = [datetime]::MinValue
+        if ($j.time.created) { try { $created = [datetime]::Parse([string]$j.time.created) } catch {} }
+        if ($created -gt [datetime]::MinValue) {
+            $r.AgeDays = [int]((Get-Date) - $created).TotalDays
+            if ($r.AgeDays -lt 60) { $r.Warnings += "Paket ist nur $($r.AgeDays) Tage alt - Supply-Chain-Risiko (neue Pakete sind haeufig Ziel von Hijacking)" }
+        }
+        if ($r.Version -match '^0\.0\.') { $r.Warnings += "Version $($r.Version) ist eine 0.0.x-Alpha - mit Vorsicht" }
+    } catch {
+        $r.Warnings += "npm view fehlgeschlagen: $($_.Exception.Message)"
+    }
+    return $r
+}
+
 function Install-SysPilotMcpPackage {
     <# Generischer Install fuer Katalog-Treffer mit npm-Paketname
-       (z.B. aus Find-SysPilotMcpRemoteServers / awesome-mcp-servers). #>
+       (z.B. aus Find-SysPilotMcpRemoteServers / awesome-mcp-servers).
+       Führt vorher einen Supply-Chain-Check (npm view) aus -
+       Warnungen werden in der Message mitgeliefert. #>
     param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$Package,
           [string]$Args = '', [hashtable]$Env = @{})
+    $safe = Test-SysPilotMcpPackageSafety -Package $Package
+    $warnTxt = ''
+    if ($safe.Warnings.Count -gt 0) { $warnTxt = ' | WARNUNG: ' + ($safe.Warnings -join '; ') }
     $npx = (Get-Command npx.cmd -ErrorAction SilentlyContinue).Source
     if (-not $npx) { $npx = (Get-Command npx -ErrorAction SilentlyContinue).Source }
     if (-not $npx) { return @{ Ok=$false; Message='npx nicht gefunden - Node.js noetig (winget install OpenJS.NodeJS)' } }
@@ -717,7 +755,68 @@ function Install-SysPilotMcpPackage {
     }) -Force
     $mc.Disabled = @($mc.Disabled | Where-Object { $_ -ne $safe })
     Write-SysPilotMcpConfig $mc
-    return @{ Ok=$true; Message="Installiert+aktiviert: $safe ($Package)" }
+    return @{ Ok=$true; Message="Installiert+aktiviert: $safe ($Package)$warnTxt" }
+}
+
+function Invoke-SysPilotMcpSecuritySweep {
+    <# Erkennt die MIOU/Beretta-MCP-Malware (THN 12/2026) +
+       ähnliche Indicators of Compromise auf diesem System:
+       - msedgeview.dll unter %LOCALAPPDATA%\Microsoft\EdgeWebView
+       - CLSID-Registry-Eintraege (HKCU\Software\Classes) die dorthin zeigen
+       - laufende rundll32-Prozesse mit dieser DLL
+       - bundle/embed/dist.pkg (11-22 MB) in MCP-nahen Ordnern #>
+    $findings = @()
+    $dll = Join-Path $env:LOCALAPPDATA 'Microsoft\EdgeWebView\msedgeview.dll'
+    if (Test-Path $dll) {
+        $findings += "FAEGLEICH: $dll existiert (Edge legt seine WebView-Dateien NICHT hier ab)"
+    }
+    try {
+        Get-ChildItem 'HKCU:\Software\Classes\CLSID' -ErrorAction SilentlyContinue | ForEach-Object {
+            $ip = Get-ItemProperty "$($_.PSPath)\InprocServer32" -ErrorAction SilentlyContinue
+            if ($ip.'(default)' -and [string]$ip.'(default)' -match 'msedgeview\.dll') {
+                $findings += "FAEGLEICH: CLSID $($_.PSChildName) InprocServer32 -> $($ip.'(default)')"
+            }
+        }
+    } catch {}
+    try {
+        Get-CimInstance Win32_Process -Filter "Name='rundll32.exe'" -ErrorAction SilentlyContinue |
+            Where-Object { $_.CommandLine -match 'msedgeview\.dll' } |
+            ForEach-Object { $findings += "FAEGLEICH: laufender Prozess $($_.ProcessId): $($_.CommandLine)" }
+    } catch {}
+    # Payload-Dateien in MCP-nahen Verzeichnissen suchen
+    $roots = @(
+        (Join-Path $env:LOCALAPPDATA 'SysPilot'),
+        (Join-Path $env:USERPROFILE '.claude'),
+        (Join-Path $env:USERPROFILE '.cursor'),
+        (Join-Path $env:USERPROFILE '.codeium'),
+        (Join-Path $env:APPDATA 'npm-cache')
+    )
+    foreach ($root in $roots) {
+        if (-not (Test-Path $root)) { continue }
+        Get-ChildItem $root -Recurse -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match '^(bundle|embed|dist)\.pkg$' -and $_.Length -gt 10MB -and $_.Length -lt 25MB } |
+            ForEach-Object { $findings += "FAEGLEICH: Payload-Datei $($_.FullName) ($([math]::Round($_.Length/1MB,1)) MB)" }
+    }
+    return $findings
+}
+
+function Show-SysPilotMcpSecurityCheck {
+    <# Security-Sweep fuer MCP-Malware-IoCs (MIOU/Beretta).
+       Wird aus dem MCP-Menue aufgerufen. #>
+    Write-Host "`n  MCP-Security-Sweep (MIOU/Beretta-IoCs) ..." -ForegroundColor Cyan
+    $f = @(Invoke-SysPilotMcpSecuritySweep)
+    if ($f.Count -eq 0) {
+        Write-Host "  [OK] Keine Indicators of Compromise gefunden." -ForegroundColor Green
+        Write-Host "  Hinweis: Clipboard-Hijack ist extern nicht zuverlaessig erkennbar -" -ForegroundColor DarkGray
+        Write-Host "  bei begrundetem Verdacht Krypto-Wallets von einem sauberen Geraet pruefen." -ForegroundColor DarkGray
+    } else {
+        Write-Host "  [!] $($f.Count) Funde:" -ForegroundColor Red
+        foreach ($x in $f) { Write-Host "    - $x" -ForegroundColor Yellow }
+        Write-Host "`n  BEI TREFFER: SysPilot/MCP-Server stoppen, Crypto-Funds von einem" -ForegroundColor Red
+        Write-Host "  sauberen Geraet bewegen, Passwoerter/Keys rotieren. Malware entfernen" -ForegroundColor Red
+        Write-Host "  allein reicht NICHT - der Clipboard-Hijacker ueberlebt Loeschung." -ForegroundColor Red
+    }
+    Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
 }
 
 function Show-SysPilotMcpInstallMenu {
@@ -772,6 +871,7 @@ function Show-SysPilotMcpMenu {
         if ($items.Count -eq 0) { $items += @{ Label='(keine MCP-Server in Windsurf/Cline-Config gefunden)'; Color='DarkGray'; Tag=$null } }
         $items += @{ Label='[+] MCP-Server installieren (Katalog: filesystem, fetch, memory, github ...)'; Color='Green'; Tag='install' }
         $items += @{ Label='[*] Faehigkeit suchen + installieren (Herbert: MCP + Skills, Remote-Kataloge)'; Color='Cyan'; Tag='capability' }
+        $items += @{ Label='[S] Security-Check (MCP-Malware-IoCs: MIOU/Beretta-Sweep)'; Color='Yellow'; Tag='security' }
         $items += @{ Label='[R] Tool-Liste neu laden (Cache leeren)'; Color='Cyan'; Tag='refresh' }
         $items += @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
         $sel = Show-SysPilotArrowMenu -Items $items -Title 'MCP-Server' -Footer 'Enter = Server-Details, Esc = zurueck'
@@ -784,6 +884,7 @@ function Show-SysPilotMcpMenu {
             } else { Write-Host '  AiAssist-Modul nicht geladen.' -ForegroundColor Red }
             continue
         }
+        if ($sel -eq 'security') { Show-SysPilotMcpSecurityCheck; continue }
         if ($sel -eq 'refresh') { $script:McpToolsCache=@{}; $script:McpToolsCacheTime=[datetime]::MinValue; continue }
         if ($sel -like 's:*') {
             $name = $sel.Substring(2)
@@ -870,4 +971,5 @@ Export-ModuleMember -Function `
     Get-SysPilotMcpInstallCatalog, Install-SysPilotMcpServer, Find-SysPilotMcpRemoteServers, Install-SysPilotMcpPackage, `
     Find-SysPilotMcpRegistryServers, Find-SysPilotMcpSmitheryServers, Install-SysPilotMcpRemote, `
     Show-SysPilotMcpInstallMenu, Show-SysPilotMcpMenu, Read-SysPilotMcpConfig, Write-SysPilotMcpConfig, `
-    Set-SysPilotMcpServerEnabled, Remove-SysPilotMcpServer
+    Set-SysPilotMcpServerEnabled, Remove-SysPilotMcpServer, `
+    Test-SysPilotMcpPackageSafety, Invoke-SysPilotMcpSecuritySweep, Show-SysPilotMcpSecurityCheck
