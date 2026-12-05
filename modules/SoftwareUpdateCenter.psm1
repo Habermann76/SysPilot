@@ -3106,7 +3106,7 @@ sonst nenne die beste manuelle Update-Moeglichkeit. Antworte KURZ auf Deutsch:
         & $setStatus ("Auto-Fix-Alle: {0} ({1} offen)" -f $next.Name, $script:fuBatchQueue.Count) '#FFB0B0C0'
         & $startAutoFix -Auto -Item $next
     }
-    $fc.ChkAutoAll.Add_Checked({
+    $fc.ChkAutoAll.Add_Checked(({
         if ($script:fuBatchOn) { return }
         $script:fuBatchOn = $true
         $script:fuBatchQueue = New-Object System.Collections.Generic.Queue[object]
@@ -3122,11 +3122,11 @@ sonst nenne die beste manuelle Update-Moeglichkeit. Antworte KURZ auf Deutsch:
         }
         & $setStatus ("Auto-Fix-Alle gestartet: {0} Eintraege nacheinander - bitte Fenster offen lassen." -f $script:fuBatchQueue.Count) '#FF81C784'
         & $fuBatchNext
-    })
-    $fc.ChkAutoAll.Add_Unchecked({ $script:fuBatchOn = $false })
+    }).GetNewClosure())
+    $fc.ChkAutoAll.Add_Unchecked(({ $script:fuBatchOn = $false }).GetNewClosure())
 
-    $fc.FilterBox.Add_TextChanged({ & $filterScript })
-    $fc.FailList.Add_SelectionChanged({ & $showDetails; & $maybeAutoFix })
+    $fc.FilterBox.Add_TextChanged(({ & $filterScript }).GetNewClosure())
+    $fc.FailList.Add_SelectionChanged(({ & $showDetails; & $maybeAutoFix }).GetNewClosure())
     $fc.BtnRefresh.Add_Click({ & $startSync })
     $fc.BtnClose.Add_Click({ $fwin.Close() })
     $fc.BtnSilent.Add_Click({ & $startRetry 'silent' })
