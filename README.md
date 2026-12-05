@@ -1,4 +1,4 @@
-# SysPilot 0.9.5.8 beta — Dein intelligenter PC-Autopilot
+# SysPilot 0.9.5.9 beta — Dein intelligenter PC-Autopilot
 
 Kostenlose, offene Alternative zu Camomile Pro — aber cleverer und mit mehr Funktionen.
 Reines PowerShell, bewusst keine Electron-App: klein und schlank, ohne Telemetrie,
@@ -135,6 +135,19 @@ diese Seite hier der richtige Einstieg; die Notes sind für alle,
 die den Fortschritt von Version zu Version verfolgen wollen.
 
 ---
+
+## Version 0.9.5.9 beta
+
+### Was ist neu? (Neue KI-Provider & Miniflux-Codespaces)
+
+- **Packet AI (Token Factory)** + **100MillionSeek** +
+  **CoArena** im Provider-Katalog — OpenAI-kompatibel,
+  Sync zu Herbert, OmniRoute & FreeLLMAPI
+- **TV-Sideload-Katalog**: Rumbland neu, APK-Links auf
+  v0.1.4 (Rumbland & Cumiland)
+- **Miniflux-Setup**: GitHub-Codespaces-Option exportiert
+  fertige `devcontainer.json` + `docker-compose.yml`
+  (Free 16 GB / 120 Core-h, Linux-Desktop im Browser)
 
 ## Version 0.9.5.8 beta
 

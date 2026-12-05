@@ -97,7 +97,13 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
 - Nicht verwenden: Simultanes $args +=-Füllen
 
 ## Aktuelle Version
-- **0.9.5.8** ist der aktuelle Stand (neu: **Herbert-
+- **0.9.5.9** ist der aktuelle Stand (neu: **Provider-
+  Katalog** — Packet AI Token Factory (Free bis 16.12.2026),
+  100MillionSeek, CoArena; **TV-Sideload-Katalog** —
+  Rumbland + APK-Links v0.1.4; **Miniflux-Setup** —
+  GitHub-Codespaces-Menuepunkt mit devcontainer.json +
+  docker-compose.yml-Export);
+- **0.9.5.8** ist der bisherige Stand (neu: **Herbert-
   Wissensdatenbank** — lokaler Store `%LOCALAPPDATA%\SysPilot\
   herbert-knowledge\` (verified-Flag, Auto-Injection in den
   System-Prompt aller Chat-Pfade), **Team-Sync** via privatem

@@ -1,5 +1,16 @@
 # SysPilot — Roadmap
 
+## Version 0.9.5.9
+
+- ✅ **Provider-Katalog**: Packet AI (Token Factory,
+  Free bis 16.12.2026), 100MillionSeek (DeepSeek V4.1 Flash
+  free), CoArena — lokal kuratiert + Remote-Katalog
+  providers.json (138), Sync Herbert/OmniRoute/FreeLLMAPI
+- ✅ **TV-Katalog**: Rumbland neu; APK-Links v0.1.4
+- ✅ **Miniflux-Codespaces**: Menuepunkt exportiert
+  devcontainer.json + docker-compose.yml
+- ✅ `version.txt` = 0.9.5.9
+
 ## Version 0.9.5.8
 
 - ✅ **Herbert-Wissensdatenbank**: lokaler Store

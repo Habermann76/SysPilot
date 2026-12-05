@@ -1,3 +1,52 @@
+# SysPilot 0.9.5.9 beta
+
+## Neue KI-Provider & TV-Sideload-Katalog
+
+### Provider-Katalog
+
+- **Packet AI (Token Factory)**: OpenAI-kompatibel,
+  `https://api.packet.ai/v1` — 3 Modelle (DeepSeek V4.1 Flash
+  131K, MiniMax M3.1 Flash, Qwen2.5-1.5B). Hinweis: Free-Phase
+  nur bis 16.12.2026, danach Pay-per-Token.
+- **100MillionSeek**: OpenAI-kompatibel,
+  `https://100milionseek.top/v1`, Modell
+  `deepseek-v4.1-flash-free` — ~100-300 Mio Token/Tag
+  (Promo). Drittanbieter-Warnung im Katalog-Note; Key-Test
+  live verifiziert.
+- **CoArena**: kostenloser Key, 24 Modelle,
+  OpenAI-kompatibel.
+
+Beide neuen Provider sind lokal kuratiert UND im Remote-
+Katalog `catalog/providers.json` (138 Eintraege) — Sync zu
+Herbert, OmniRoute und FreeLLMAPI automatisch.
+
+### TV-Sideload-Katalog (Cumiland & Rumbland)
+
+- **Rumbland** neu im TV-Setup-Katalog (APK installierbar per
+  ADB, Link + QR-Code)
+- APK-Links aktuell: Rumbland v0.1.4, Cumiland v0.1.4
+
+### Miniflux-Setup: GitHub Codespaces
+
+- Neuer Menuepunkt im Miniflux-Setup: „GitHub Codespaces:
+  KOSTENLOS 16GB RAM + Linux-Desktop im Browser"
+- Exportiert `.devcontainer/devcontainer.json`
+  (docker-in-docker + desktop-lite, Port 6080) und
+  `docker-compose.yml` nach `%LOCALAPPDATA%\SysPilot\miniflux\
+  codespace\` — Miniflux+Postgres laeuft im Free-Codespace
+  (120 Core-h/Monat, keine Kreditkarte)
+- Quelle: YouTube-Video-Recherche, Wissenseintrag in
+  Herbert-Wissen
+
+### Wissenseintraege (Herbert-Wissen)
+
+Neue verified-Eintraege: Rumbland-Login (login.php?gus),
+TV-Pairing (okhttp-Pflicht, rumble.com/pair), GL.iNet Opal
+Auto-DHCP/TCP-First, Packet AI, Cumiland Site-Status-Check,
+GitHub Codespaces / Free-VPS-Ranking — alle Team-synct.
+
+---
+
 # SysPilot 0.9.5.8 beta
 
 ## Herbert-Wissensdatenbank (lokal + Team), Chat-Verwaltung & Discord-Bot
