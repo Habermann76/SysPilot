@@ -4068,7 +4068,7 @@ function Add-SysPilotAssistantToWindow {
         [Parameter(Mandatory)]$Win,
         [string]$Context = '',
         [string[]]$Suggestions = @(),
-        [bool]$AutoHerbert = $true
+        [bool]$AutoHerbert = $false
     )
     try {
         if ($Win.Tag -is [hashtable] -and $Win.Tag.Contains('_assistant')) { return $Win.Tag['_assistant'] }
