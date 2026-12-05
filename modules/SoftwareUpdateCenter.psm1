@@ -2810,7 +2810,8 @@ function Show-SysPilotFailedUpdatesWindow {
                             try {
                                 $proc = Start-Process -FilePath $wexe -ArgumentList $dargs -PassThru -WindowStyle Hidden -RedirectStandardOutput $outF -RedirectStandardError $errF
                             } catch { $dlErr = "winget download Start fehlgeschlagen: $($_.Exception.Message)" }
-                            $lastMb = -1.0
+                            $lastMb = -1.0; $t0 = Get-Date; $lastBeat = $t0; $lastSaid = ''; $lastGrow = $t0
+                            $offs = @{ $outF = 0L; $errF = 0L }
                             if ($proc) {
                                 while (-not $proc.HasExited) {
                                     Start-Sleep -Milliseconds 1500
@@ -2818,7 +2819,35 @@ function Show-SysPilotFailedUpdatesWindow {
                                     Get-ChildItem $dlDir -Recurse -File -ErrorAction SilentlyContinue |
                                         Where-Object { $_.Name -notin @('_out.txt','_err.txt') } |
                                         ForEach-Object { $mb += ($_.Length / 1MB) }
-                                    if ([math]::Abs($mb - $lastMb) -ge 0.5) { $lastMb = $mb; & $say ("  Download: {0:N1} MB" -f $mb) }
+                                    $now = Get-Date
+                                    if ([math]::Abs($mb - $lastMb) -ge 0.5) { $lastMb = $mb; $lastGrow = $now; & $say ("  Download: {0:N1} MB" -f $mb) }
+                                    # Stall: 90s ohne Wachstum/Output -> killen,
+                                    # direkter Download der gefundenen URL.
+                                    if (($now - $lastGrow).TotalSeconds -gt 90) {
+                                        & $say "  winget download haengt seit 90s - breche ab, lade direkt ..."
+                                        try { $proc.Kill() } catch {}
+                                        break
+                                    }
+                                    if (($now - $lastBeat).TotalSeconds -ge 15) {
+                                        $lastBeat = $now
+                                        & $say ("  laeuft seit {0:N0}s" -f ($now - $t0).TotalSeconds)
+                                    }
+                                    foreach ($f in @($outF, $errF)) {
+                                        if (-not (Test-Path $f)) { continue }
+                                        try {
+                                            $len = (Get-Item $f).Length
+                                            if ($len -le $offs[$f]) { continue }
+                                            $fs = [IO.File]::Open($f, 'Open', 'Read', 'ReadWrite')
+                                            try {
+                                                [void]$fs.Seek($offs[$f], 'Begin')
+                                                $sr = New-Object IO.StreamReader($fs)
+                                                $txt = $sr.ReadToEnd(); $sr.Close()
+                                            } finally { $fs.Close() }
+                                            $offs[$f] = $len
+                                            $ln = (@($txt -split "`r?`n" | Where-Object { $_.Trim() -ne '' }) | Select-Object -Last 1)
+                                            if ($ln -and $ln -ne $lastSaid) { $lastSaid = $ln; $lastGrow = $now; & $say "  winget: $ln" }
+                                        } catch {}
+                                    }
                                 }
                                 $proc.WaitForExit()
                             }
@@ -2834,6 +2863,18 @@ function Show-SysPilotFailedUpdatesWindow {
                                 $dlErr = "winget download Exit ${code}: $tail"
                             }
                         } else { $dlErr='winget nicht gefunden' }
+                        # Direkter Installer-Link aus der winget-Ausgabe -
+                        # echter Download mit %-Fortschritt.
+                        if (-not $instPath -and $dout) {
+                            $mUrl = [regex]::Match($dout, 'https?://[^\s"''<>]+\.(exe|msi)(\?\S*)?')
+                            if ($mUrl.Success) {
+                                $u = $mUrl.Value
+                                & $say "lade Installer direkt: $u ..."
+                                $ext = [IO.Path]::GetExtension($u.Split('?')[0]); if(-not $ext){$ext='.exe'}
+                                $out = Join-Path $dlDir ('installer' + $ext)
+                                if (Invoke-SysPilotFileDownload -Url $u -OutFile $out -Label $itemName -Title 'Update interaktiv') { $instPath = $out }
+                            }
+                        }
                         if (-not $instPath -and (Get-Command Find-SysPilotDownload -ErrorAction SilentlyContinue)) {
                             & $say "winget-Download unmoeglich ($dlErr) - SmartDownload-Suche: '$itemName' ..."
                             try {
@@ -3911,7 +3952,8 @@ foreach($row in $sel){
                 try {
                     $proc = Start-Process -FilePath $wexe -ArgumentList $dargs -PassThru -WindowStyle Hidden -RedirectStandardOutput $outF -RedirectStandardError $errF
                 } catch { $err = "winget download Start fehlgeschlagen: $($_.Exception.Message)" }
-                $lastMb = -1.0
+                $lastMb = -1.0; $t0 = Get-Date; $lastBeat = $t0; $lastSaid = ''; $lastGrow = $t0
+                $offs = @{ $outF = 0L; $errF = 0L }
                 if ($proc) {
                     while (-not $proc.HasExited) {
                         Start-Sleep -Milliseconds 1500
@@ -3919,7 +3961,40 @@ foreach($row in $sel){
                         Get-ChildItem $dlDir -Recurse -File -ErrorAction SilentlyContinue |
                             Where-Object { $_.Name -notin @('_out.txt','_err.txt') } |
                             ForEach-Object { $mb += ($_.Length / 1MB) }
-                        if ([math]::Abs($mb - $lastMb) -ge 0.5) { $lastMb = $mb; & $say ("  Download: {0:N1} MB" -f $mb) }
+                        if ([math]::Abs($mb - $lastMb) -ge 0.5) { $lastMb = $mb; $lastGrow = Get-Date; & $say ("  Download: {0:N1} MB" -f $mb) }
+                        # Stall-Erkennung: winget puffert Downloads im Cache
+                        # und kann trotzdem ewig bei 0 MB haengen (z.B.
+                        # mega.nz) - dann abbrechen und direkt laden.
+                        $now = Get-Date
+                        if (($now - $lastGrow).TotalSeconds -gt 90) {
+                            & $say "  winget download haengt seit 90s ohne Fortschritt - breche ab, lade direkt ..."
+                            try { $proc.Kill() } catch {}
+                            break
+                        }
+                        # winget puffert Downloads im Cache - die Datei
+                        # erscheint oft erst am Ende. Darum zusaetzlich:
+                        # Heartbeat + neue winget-Output-Zeilen live zeigen.
+                        $now = Get-Date
+                        if (($now - $lastBeat).TotalSeconds -ge 15) {
+                            $lastBeat = $now
+                            & $say ("  laeuft seit {0:N0}s" -f ($now - $t0).TotalSeconds)
+                        }
+                        foreach ($f in @($outF, $errF)) {
+                            if (-not (Test-Path $f)) { continue }
+                            try {
+                                $len = (Get-Item $f).Length
+                                if ($len -le $offs[$f]) { continue }
+                                $fs = [IO.File]::Open($f, 'Open', 'Read', 'ReadWrite')
+                                try {
+                                    [void]$fs.Seek($offs[$f], 'Begin')
+                                    $sr = New-Object IO.StreamReader($fs)
+                                    $txt = $sr.ReadToEnd(); $sr.Close()
+                                } finally { $fs.Close() }
+                                $offs[$f] = $len
+                                $ln = (@($txt -split "`r?`n" | Where-Object { $_.Trim() -ne '' }) | Select-Object -Last 1)
+                                if ($ln -and $ln -ne $lastSaid) { $lastSaid = $ln; $lastGrow = Get-Date; & $say "  winget: $ln" }
+                            } catch {}
+                        }
                     }
                     $proc.WaitForExit()
                 }
@@ -3935,6 +4010,19 @@ foreach($row in $sel){
                     $err = "winget download fehlgeschlagen (Exit $code): $tail"
                 }
             } else { $err='winget nicht gefunden' }
+            # Direkter Installer-Link aus der winget-Ausgabe ('Download
+            # laeuft <url>') - der eigentliche Download laeuft dann ueber
+            # Invoke-SysPilotFileDownload mit echtem %-Fortschritt.
+            if (-not $instPath -and $dout) {
+                $mUrl = [regex]::Match($dout, 'https?://[^\s"''<>]+\.(exe|msi)(\?\S*)?')
+                if ($mUrl.Success) {
+                    $u = $mUrl.Value
+                    & $say "lade Installer direkt: $u ..."
+                    $ext = [IO.Path]::GetExtension($u.Split('?')[0]); if(-not $ext){$ext='.exe'}
+                    $out = Join-Path $dlDir ('installer' + $ext)
+                    if (Invoke-SysPilotFileDownload -Url $u -OutFile $out -Label $nm -Title 'Update interaktiv') { $instPath = $out }
+                }
+            }
             # Fallback: SmartDownload-Suche nach direktem Installer-Link
             if (-not $instPath) {
                 try {
