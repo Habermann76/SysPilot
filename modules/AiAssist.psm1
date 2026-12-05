@@ -13639,6 +13639,7 @@ function Show-SysPilotMinifluxSetup {
             @{ Label='Docker-Stack einrichten (Miniflux + PostgreSQL, docker-compose)'; Color='Green'; Tag='docker' },
             @{ Label='Docker Desktop installieren (winget) und dann Stack'; Color='Cyan'; Tag='dockerinstall' },
             @{ Label='Cloud-Optionen (Oracle Always Free, GCP e2-micro, ~2-4 EUR VPS ...)'; Color='Yellow'; Tag='cloud' },
+            @{ Label='GitHub Codespaces: KOSTENLOS 16GB RAM + Linux-Desktop im Browser'; Color='Green'; Tag='codespaces' },
             @{ Label='Internet-Zugang KOSTENLOS: Cloudflare-Tunnel auf lokalen Miniflux'; Color='Green'; Tag='tunnel' },
             @{ Label='Feste URL KOSTENLOS: Cloudflare named tunnel (gefuehrtes Setup)'; Color='Green'; Tag='cfnamed' },
             @{ Label='Feste URL KOSTENLOS: Tailscale Funnel (empfohlen, kein Domain noetig)'; Color='Green'; Tag='tsfunnel' },
@@ -13772,6 +13773,58 @@ function Show-SysPilotMinifluxSetup {
                 Write-Host "    Geraet reicht. (Dein OpenWrt wurde warm, weil Postgres" -ForegroundColor DarkYellow
                 Write-Host "    dauerhaft rechnet - auf x86-HW unproblematisch.)" -ForegroundColor DarkYellow
                 Write-Host "  - Raspberry Pi 4/5 (8 GB) - images existieren." -ForegroundColor White
+                Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            }
+            'codespaces' {
+                # Quelle: YouTube "5 FREE VPS Servers With No Credit Card" -
+                # Codespaces ist die beste Free-Option (16GB RAM, Desktop
+                # im Browser via devcontainer desktop-lite).
+                Write-Host "`n  GitHub Codespaces - Free-Cloud-Dev-Umgebung:" -ForegroundColor Cyan
+                Write-Host "  - 120 Core-Stunden/Monat (4-Core = ~30h, 2-Core = ~60h)," -ForegroundColor White
+                Write-Host "    15 GB Storage, KEINE Kreditkarte noetig." -ForegroundColor Green
+                Write-Host "  - devcontainer.json mit desktop-lite-Feature liefert einen" -ForegroundColor White
+                Write-Host "    vollen Linux-Desktop im Browser (Port 6080, Passwort 'vscode')." -ForegroundColor DarkGray
+                Write-Host "  - Docker laeuft darin - Miniflux+Postgres-Compose funktioniert." -ForegroundColor White
+                Write-Host "`n  So geht's:" -ForegroundColor Cyan
+                Write-Host "  1. Repo anlegen (z.B. 'miniflux-codespace') auf github.com" -ForegroundColor White
+                Write-Host "  2. .devcontainer/devcontainer.json + docker-compose.yml ablegen" -ForegroundColor White
+                Write-Host "     (Dateien wurden nach %LOCALAPPDATA%\SysPilot\miniflux\codespace exportiert)" -ForegroundColor DarkCyan
+                Write-Host "  3. Codespaces-Tab im Repo -> 'Code' -> im Terminal: docker compose up -d" -ForegroundColor White
+                Write-Host "  4. Port 8080 im Browser 'Open in Browser' -> Miniflux erreichbar" -ForegroundColor White
+                Write-Host "`n  HINWEIS: Codespace schlaeft nach Idle ein; Daten in /workspaces" -ForegroundColor Yellow
+                Write-Host "  sind persistent (15GB), /tmp nicht. Fuer 24/7: Oracle Always Free." -ForegroundColor Yellow
+                # devcontainer + Compose-Template exportieren
+                try {
+                    $csDir = Join-Path $env:LOCALAPPDATA 'SysPilot\miniflux\codespace'
+                    $dcDir = Join-Path $csDir '.devcontainer'
+                    New-Item -ItemType Directory -Force -Path $dcDir | Out-Null
+                    @'
+{
+  "name": "miniflux-codespace",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": { "moby": true },
+    "ghcr.io/devcontainers/features/desktop-lite:1": { "password": "vscode" }
+  },
+  "forwardPorts": [ 8080, 6080 ],
+  "portsAttributes": {
+    "6080": { "label": "Desktop (password: vscode)", "onAutoForward": "notify" }
+  },
+  "postCreateCommand": "docker compose up -d"
+}
+'@ | Set-Content (Join-Path $dcDir 'devcontainer.json') -Encoding UTF8
+                    $srcCompose = Join-Path $env:LOCALAPPDATA 'SysPilot\miniflux\docker-compose.yml'
+                    if (Test-Path $srcCompose) {
+                        Copy-Item $srcCompose (Join-Path $csDir 'docker-compose.yml') -Force
+                    } else {
+                        Write-Host "  [!] docker-compose.yml nicht gefunden - im Codespace 'Docker-Stack'" -ForegroundColor Yellow
+                        Write-Host "      zuerst aus dem Miniflux-Setup erzeugen." -ForegroundColor Yellow
+                    }
+                    Write-Host "`n  Templates exportiert nach:" -ForegroundColor DarkGray
+                    Write-Host "  $csDir" -ForegroundColor DarkCyan
+                } catch {
+                    Write-Host "  [!] Export fehlgeschlagen: $($_.Exception.Message)" -ForegroundColor Yellow
+                }
                 Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
             }
             'dockerinstall' {
