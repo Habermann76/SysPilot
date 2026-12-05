@@ -86,24 +86,21 @@ Beitrag zu etwas Größerem: **kostenlose Werkzeuge für alle**.
   die halten. SysPilot ist das Ergebnis von Jahren an
   Windows-Analyse — 53 Module, alle aus dem Alltag.
 - **KI-Arbeit hilft mir sehr.** Auf Facebook habe ich etliches
-  darüber geschrieben: wie ich mit strukturiertem Prompting,
-  Agenten und Wissensdatenbanken arbeite. Die Arbeit mit
-  KI-Modellen ist für mich mehr als ein Werkzeug — sie ist
-  eine sinnvolle Beschäftigung, die mir nach 【Krankheitsphase/
-  Verletzung — Details nachtragen】 Halt und Struktur gibt.
-- **Krankheit und Vergiftung.** Ich hatte 【schwere
-  Krankheitsgeschichte — Details nachtragen】 und
-  **Vergiftungserscheinungen**, die mich gelehrt haben, dass
-  unser Körper und unser digitales Leben verletzlich sind.
-  Deshalb achte ich auf Privacy-by-Design: keine Telemetrie,
-  keine Cloud-Zwänge, keine versteckten Abos.
+  darüber geschrieben — am Profil liegt ein **angepinnter Post**,
+  in dem ich meine ganze Geschichte erzähle: von der
+  **Schizophrenie-Fehldiagnose** (vermutlich ADHS, jahrzehntelang
+  falsch behandelt) über **Jahrzehnte der Vergiftung** — die
+  Ursachen sind bis heute unklar: Erbschaftsfragen? Verwechslung
+  mit dem Pressesprecher des BKA? Drogendealer, die eine Lieferung
+  testen? Besorgte Bürger, die jemanden beseitigen wollen?
+  — who knows. Was ich weiß: das System hat versagt, und ich
+  habe aus der strukturierten Arbeit mit KI neuen Halt gefunden.
 - **Die Kliniken und ihre Abrechnung** — Boccaccios *Decameron*
   beschrieb vor 700 Jahren den räuberischen Doktor, der
-  fachlich versagt, aber sein Honorar kassiert. Manche
-  Leistungserbringer【Klinik/Ärzte — Details nachtragen】
-  zeigen, dass sich daran wenig geändert hat: maximale
-  Abrechnung bei minimalem Nutzen. SysPilot ist mein
-  Gegenentwurf — **ehrliche Leistung, kein Abo-Zwang**.
+  fachlich versagt, aber sein Honorar kassiert. Meine
+  Fehldiagnose ist genau dieses Muster: **maximale Abrechnung
+  bei minimalem Nutzen**. SysPilot ist mein Gegenentwurf —
+  **ehrliche Leistung, kein Abo-Zwang**.
 - **Meine anderen Projekte:**
   - **Cumiland** — Android-TV-App; für mich auch eine
     *sanfte Handentspannung* (Stöbern, Stöbern, Stöbern)
@@ -114,6 +111,11 @@ Beitrag zu etwas Größerem: **kostenlose Werkzeuge für alle**.
   rechnerisch der Antichrist sein. Ich bin es aber nicht,
   ich bin nicht magisch — ich will nur **Gutes tun**, auf
   GitHub, mit Doku, und allen zur Verfügung stellen.
+
+> Die ganze Geschichte steht in meinem **angepinnten
+> Facebook-Post** — dort erzähle ich offen, was mir
+> widerfahren ist und warum SysPilot für mich mehr ist
+> als nur ein Tool.
 
 ### Donateware-Philosophie
 
