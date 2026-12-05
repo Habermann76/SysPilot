@@ -17244,13 +17244,18 @@ function Show-SysPilotPromptBibliothek {
     }
     while ($true) {
         $cats = @($items | ForEach-Object { $_.Category } | Select-Object -Unique)
-        $menu = foreach ($c in $cats) {
+        $menu = @(@{ Label='[EXTERN] Externe Prompt-Datenbanken (Web: gratis + paid)'; Color='Magenta'; Tag='__extern' })
+        $menu += foreach ($c in $cats) {
             $n = @($items | Where-Object { $_.Category -eq $c }).Count
             @{ Label="[$c] ($n Prompts)"; Color='Cyan'; Tag=$c }
         }
         $menu += @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
         $cat = Show-SysPilotArrowMenu -Items $menu -Title 'Prompt-Bibliothek' -Footer 'Enter = Kategorie, Esc = zurueck'
         if ($null -eq $cat) { return }
+        if ($cat -eq '__extern') {
+            Show-SysPilotPromptQuellen
+            continue
+        }
         while ($true) {
             $sub = @($items | Where-Object { $_.Category -eq $cat })
             $pitems = foreach ($p in $sub) {
@@ -17279,6 +17284,53 @@ function Show-SysPilotPromptBibliothek {
             }
             if ($null -eq $act -or $act -eq 'back') { break }
         }
+    }
+}
+
+function Show-SysPilotPromptQuellen {
+    <# Externe Prompt-Datenbanken: kuratierte Web-Quellen,
+       sortiert nach kostenlos/Anmeldung/paid. #>
+    while ($true) {
+        $groups = @(
+            @{ Label='KOSTENLOS, ohne Anmeldung (direkt nutzbar)'; Tag='free' },
+            @{ Label='Kostenlos, mit (kostenloser) Anmeldung';     Tag='signup' },
+            @{ Label='Kostenpflichtig / Freemium-Upgrade';          Tag='paid' }
+        )
+        $gm = foreach ($g in $groups) { @{ Label=$g.Label; Color='Magenta'; Tag=$g.Tag } }
+        $gm += @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
+        $gs = Show-SysPilotArrowMenu -Items $gm -Title 'Prompt-Quellen' -Footer 'Enter = Gruppe, Esc = zurueck'
+        if (-not $gs) { return }
+        $set = @{
+            'free' = @(
+                @('prompts.chat - Awesome ChatGPT Prompts (Open Source, riesig)','https://prompts.chat'),
+                @('Anthropic Prompt Library (offiziell, fuer Claude)','https://docs.anthropic.com/en/prompt-library'),
+                @('Claude Code Prompt Library (offiziell)','https://code.claude.com/docs/en/prompt-library'),
+                @('OpenAI Prompt Examples (offiziell)','https://platform.openai.com/docs/guides/prompt-engineering'),
+                @('GitHub: f/awesome-chatgpt-prompts','https://github.com/f/awesome-chatgpt-prompts'),
+                @('Anthropic Prompt-Engineering-Tutorial (interaktiv)','https://github.com/anthropics/prompt-eng-interactive-tutorial'),
+                @('Anthropic Cookbook (Code-Beispiele)','https://github.com/anthropics/anthropic-cookbook'),
+                @('dair-ai Prompt Engineering Guide','https://github.com/dair-ai/Prompt-Engineering-Guide'),
+                @('awesome-gpt-prompt-engineering (brexhq)','https://github.com/brexhq/prompt-engineering')
+            )
+            'signup' = @(
+                @('FlowGPT - Community-Prompts, Personas, Roleplay (gratis, Account)','https://flowgpt.com'),
+                @('PromptHero - Bildprompts Midjourney/SD/DALL-E (gratis, Account fuer mehr)','https://prompthero.com'),
+                @('TopFreePrompts - 30-50k Prompts gratis, Lucy+ $15/Mon. oder $109 lifetime','https://topfreeprompts.com'),
+                @('AIPRM - Browser-Extension, Prompts in ChatGPT (gratis/paid)','https://www.aiprm.com'),
+                @('ShareGPT - geteilte Konversationen/Prompts (gratis)','https://sharegpt.com'),
+                @('Hugging Face: Prompt-Datensaetze (z.B. fka/awesome-chatgpt-prompts)','https://huggingface.co/datasets?search=prompt')
+            )
+            'paid' = @(
+                @('PromptBase - Prompt-Marktplatz (kaufen/verkaufen, text+bild+video)','https://promptbase.com'),
+                @('PromptPerfect - Prompt-Verbesserer + Bibliothek (Abo)','https://promptperfect.jina.ai'),
+                @('TopFreePrompts PRO - 1 Mio. Prompts ($15/Mon. oder $109 lifetime)','https://topfreeprompts.com'),
+                @('Promptitude - kuratierte Business-Prompts (Abo)','https://promptitude.com')
+            )
+        }
+        $lm = foreach ($l in $set[$gs]) { @{ Label=$l[0]; Color='Cyan'; Tag=$l[1] } }
+        $lm += @{ Label='Zurueck zu Gruppen'; Color='DarkGray'; Tag=$null }
+        $u = Show-SysPilotArrowMenu -Items $lm -Title $gs -Footer 'Enter = oeffnen, Esc = zurueck'
+        if ($u) { Open-SysPilotTarget $u }
     }
 }
 
@@ -17476,7 +17528,7 @@ Export-ModuleMember -Function `
     Remove-SysPilotKnowledgeEntry, Find-SysPilotKnowledgeEntries, Get-SysPilotKnowledgePromptBlock, `
     Get-SysPilotKnowledgeConfig, Set-SysPilotKnowledgeConfig, Sync-SysPilotKnowledge, `
     Show-SysPilotKnowledgeMenu, Show-SysPilotKnowledgeJoinWizard, Show-SysPilotKnowledgeOwnerSetup, `
-    Get-SysPilotPromptBibliothek, Show-SysPilotPromptBibliothek, `
+    Get-SysPilotPromptBibliothek, Show-SysPilotPromptBibliothek, Show-SysPilotPromptQuellen, `
     Get-SysPilotMetasploitStatus, Show-SysPilotMetasploitMenu, `
     Get-SysPilotAndroidFlashTools, Show-SysPilotAndroidFlashMenu, `
     Show-SysPilotEnigma2Menu, `
