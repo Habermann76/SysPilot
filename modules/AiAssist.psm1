@@ -2824,6 +2824,9 @@ function Get-SysPilotKiActions {
         @{ Id='android-flash'; Label='Android-Flash-Assistent (Smartphones + TV-Boxen: Stock/Custom-ROMs, Tools, Backups)'; Risk='medium'; NeedsAdmin=$false
            Desc='Android-Smartphones und TV-Boxen flashen: Bootloader/fastboot-Grundlagen, SoC-Wege (Samsung Odin, Xiaomi Mi Unlock, MediaTek BROM/mtkclient, Qualcomm EDL 9008, SPD, Realme), Amlogic/Allwinner/Rockchip-Boxen (CoreELEC/LibreELEC/EmuELEC), ROM-/Firmware-Quellen-Katalog, USB-Treiber, Platform-Tools-Download, Backup-Decrypt-Werkzeuge (nur eigene Geraete).'
            Run={ Show-SysPilotAndroidFlashMenu; 'Android-Flash-Assistent beendet.' } }
+        @{ Id='enigma2'; Label='Enigma2-Assistent (Dreambox/VU+/GigaBlue: Images, Flashen, EPG, Cardsharing-Info)'; Risk='medium'; NeedsAdmin=$false
+           Desc='Enigma2-Receiver (Dream Multimedia, VU+, GigaBlue, Zgemma u.a.): Image-Quellen (OpenPLi/OpenATV/OpenViX/EGAMI), USB-/Online-Flash-Anleitungen, Multiboot/Rescue, Tools+Foren (linuxsat-support, dreamboxbeginner, hdfreaks), EPGshare/tvheadend/Vavoo/Kodi, Cardsharing-Protokolle (OSCam/CCcam/C-Line) + Diablo-Wireless-CAMs + Pay-Server + Rechts-Risiken.'
+           Run={ Show-SysPilotEnigma2Menu; 'Enigma2-Assistent beendet.' } }
         @{ Id='tv-setup'; Label='TV/Mobil-Setup (Android TV/Fire TV/Smartphone/Tablet: Debloat, Sideload, Apps)'; Risk='medium'; NeedsAdmin=$false
            Desc='ADB-Verbindung (IP/Pairing/Port 5555), CleanYourTV-aehnlicher Debloat via pm disable-user (reversibel + Backup), APK-Sideload, KodiRoll/VYPN/SquiffNet/StreamFlix-Katalog, Launcher, Fire-TV-Downloader-Codes, TroyPoint/F-Droid/Obtainium/Aurora/APKMirror-Quellen. Smartphone/Tablet: Android via ADB identisch; iOS nur ueber AltStore PAL/SideStore moeglich (Apple-Signatur 7 Tage, kein direktes APK).'
            Run={ Show-SysPilotTvSetup; 'TV/Mobil-Setup geoeffnet.' } }
@@ -13454,6 +13457,171 @@ function Show-SysPilotAndroidFlashMenu {
     }
 }
 
+function Show-SysPilotEnigma2Menu {
+    <# Enigma2-Assistent: Dreambox/VU+/GigaBlue/Zgemma u.a.
+       Images, Flash-Anleitungen, Tools/Foren, EPG/Kodi,
+       Cardsharing-Protokolle + CAMs + Rechts-Info. #>
+    $dlDir = Join-Path $env:LOCALAPPDATA 'SysPilot\enigma2'
+    if (-not (Test-Path $dlDir)) { New-Item -ItemType Directory -Path $dlDir -Force | Out-Null }
+    while ($true) {
+        Write-Host ""
+        Write-Host "  ========================================================" -ForegroundColor Cyan
+        Write-Host "           SYSPilot ENIGMA2-ASSISTENT" -ForegroundColor Cyan
+        Write-Host "  ========================================================" -ForegroundColor Cyan
+        Write-Host "  Receiver: Dreambox, VU+, GigaBlue, Zgemma, Octagon, uClan ..." -ForegroundColor DarkGray
+        Write-Host "  Cardsharing-Hinweis: in DE strafbar (UrhG/StGB/TKG) - Info-Menu zeigt Risiken." -ForegroundColor DarkYellow
+        Write-Host ""
+
+        $items = @(
+            @{ Label='Guide: Enigma2-Grundlagen + Images (OpenPLi/OpenATV/OpenViX/EGAMI)'; Color='Yellow'; Tag='basic' }
+            @{ Label='Guide: Flashen per USB / Online / Rescue / Multiboot';      Color='Yellow'; Tag='flash' }
+            @{ Label='Guide: EPG langfristig, Aufnahmen, tvheadend, Vavoo';       Color='Yellow'; Tag='epg' }
+            @{ Label='Guide: Kodi auf Enigma2 + Addons';                           Color='Yellow'; Tag='kodi' }
+            @{ Label='Image-Quellen-Katalog (je Modell)';                          Color='Green';  Tag='images' }
+            @{ Label='Tools + Foren (linuxsat-support, dreamboxbeginner, hdfreaks)'; Color='Green'; Tag='tools' }
+            @{ Label='Cardsharing: OSCam/CCcam/C-Line + Diablo-Wireless-CAMs';     Color='Magenta'; Tag='cs' }
+            @{ Label='Recht & Risiken: Cardsharing/IPTV in Deutschland';           Color='Red';    Tag='legal' }
+            @{ Label='Zurueck';                                                    Color='DarkGray'; Tag='back' }
+        )
+        $sel = Show-SysPilotArrowMenu -Items $items -Title 'Enigma2' -Footer 'Pfeiltasten, Enter = auswaehlen, Esc = zurueck'
+        if (-not $sel -or $sel -eq 'back') { return }
+        switch ($sel) {
+            'basic' {
+                Write-Host "`n  == Enigma2-Grundlagen ==" -ForegroundColor Cyan
+                Write-Host "  Enigma2 = Open-Source-TV-Software (Linux) fuer Dreambox," -ForegroundColor White
+                Write-Host "  VU+, GigaBlue, Zgemma, Octagon, uClan u.v.m. - KEIN Android." -ForegroundColor White
+                Write-Host "`n  IMAGES (aktiv):" -ForegroundColor Yellow
+                Write-Host "   OpenPLi  - openpli.org/download - stabil, riesige Modell-Liste" -ForegroundColor White
+                Write-Host "   OpenATV  - images.mynonpublic.com/openatv/current - OE-Alliance" -ForegroundColor White
+                Write-Host "   OpenViX  - openvix.de - modern, ViX-Skin" -ForegroundColor White
+                Write-Host "   EGAMI   - egami-image.com - sehr aktiv (v11.0), VU+/GigaBlue/Zgemma/H3" -ForegroundColor White
+                Write-Host "   TuxComm - aelter, inaktiv" -ForegroundColor DarkGray
+                Write-Host "`n  VOR dem Flash: Image-Sicherung + Plugin-Listen exportieren!" -ForegroundColor Yellow
+                Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            }
+            'flash' {
+                Write-Host "`n  == Flashen: 3 Wege ==" -ForegroundColor Cyan
+                Write-Host "  1) USB-STICK (haeufigster):" -ForegroundColor White
+                Write-Host "     Image als .image.zip auf FAT32-Stick; Dateiname je Modell" -ForegroundColor DarkGray
+                Write-Host "     (z.B. vuplus.duo4kse.image.zip - Foren-Thread nennt exakten Namen)" -ForegroundColor DarkGray
+                Write-Host "     Menu > Software > Image laden ODER RESET-Taste beim Boot druecken" -ForegroundColor DarkGray
+                Write-Host "  2) ONLINE-FLASH: viele Images bieten 'Flash online' im Menu -" -ForegroundColor White
+                Write-Host "     vorher Image-URL im Webinterface pruefen (Experten-Setup)" -ForegroundColor DarkGray
+                Write-Host "  3) RESCUE/MULTIBOOT: VU+ hat 4 Boot-Slots (A-D); Rescue = RESET beim Einschalten" -ForegroundColor White
+                Write-Host "`n  WICHTIG: waehrend des Flashs NICHT ausstecken/strom weg!" -ForegroundColor Yellow
+                Write-Host "  Image-Sicherung vorher: Settings > Software > Image sichern" -ForegroundColor White
+                Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            }
+            'epg' {
+                Write-Host "`n  == EPG langfristig + Aufnahmen ==" -ForegroundColor Cyan
+                Write-Host "  DVB-S/S2 liefert EPG automatisch; fuer IPTV/Internet:" -ForegroundColor White
+                Write-Host "   EPGshare (epgshare01.online + Plugins) - mehrtaegige Daten, 1x/Woche" -ForegroundColor White
+                Write-Host "   EPGRefresh-Plugin - aktualisiert EPG im Standby automatisch" -ForegroundColor White
+                Write-Host "   XMLTV-Quellen: epgshare, xmltv.se, epg.pw" -ForegroundColor DarkGray
+                Write-Host "`n  TVHEADEND (PC/Linux): eigener DVB/IPTV-Server mit EPG-Grabbern + DVR" -ForegroundColor Yellow
+                Write-Host "  + Client-Plugin plugin_video_tvheadend fuer Enigma2 (ArchivCZSK) -" -ForegroundColor White
+                Write-Host "    Receiver wird nur Frontend; Sender+EPG+Aufnahmen laufen auf dem Server" -ForegroundColor White
+                Write-Host "`n  AUFNAHMEN: interne HDD/USB, externe Timer, tvheadend-DVR" -ForegroundColor White
+                Write-Host "  TV-BROWSER (PC, tvbrowser.de): EPG-Viewer, kein direkter Receiver-Export" -ForegroundColor DarkGray
+                Write-Host "  VAVOO-Plugin: streamt Vavoo (legale/in offizielle Sender je Region)" -ForegroundColor White
+                Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            }
+            'kodi' {
+                Write-Host "`n  == Kodi auf Enigma2 ==" -ForegroundColor Cyan
+                Write-Host "  Kodi laeuft als Plugin auf VU+/OpenPLi/OpenATV/EGAMI-Images" -ForegroundColor White
+                Write-Host "  (Hardware-Decoding via gstreamer). Auf GigaBlue je Image pruefen." -ForegroundColor White
+                Write-Host "`n  Addons: PVR IPTV Simple Client (Xtream/M3U), EPG via XMLTV," -ForegroundColor White
+                Write-Host "  Discord-Repos ueber Kodi addon-installer, Picons, skins." -ForegroundColor DarkGray
+                Write-Host "`n  Alternativ: separater Kodi-Box (Amlogic + CoreELEC/LibreELEC - siehe" -ForegroundColor White
+                Write-Host "  Android-Flash-Assistent)." -ForegroundColor White
+                Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            }
+            'images' {
+                $groups = @(
+                    @{ Label='OpenPLi - alle Modelle';                    Tag='openpli' },
+                    @{ Label='OpenATV - OE-Alliance-Images';               Tag='openatv' },
+                    @{ Label='OpenViX - moderne Enigma2';                   Tag='openvix' },
+                    @{ Label='EGAMI - sehr aktiv, VU+/GigaBlue/Zgemma/H3'; Tag='egami' },
+                    @{ Label='Flash-Anleitungen je Modell (linuxsat-support)'; Tag='guides' },
+                    @{ Label='Foren: dreamboxbeginner, hdfreaks, i-have-a-dreambox'; Tag='foren' }
+                )
+                $gm = foreach ($g in $groups) { @{ Label=$g.Label; Color='Green'; Tag=$g.Tag } }
+                $gm += @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
+                $gsel = Show-SysPilotArrowMenu -Items $gm -Title 'Enigma2-Quellen' -Footer 'Enter = Gruppe, Esc = zurueck'
+                if (-not $gsel) { continue }
+                $set = @{
+                    'openpli' = @(@('OpenPLi Downloads','https://openpli.org/download/'),@('OpenPLi Wiki','https://wiki.openpli.org/'))
+                    'openatv' = @(@('OpenATV Images (current)','https://images.mynonpublic.com/openatv/current/index.php'),@('OpenATV Forum','https://www.openatv.org/'))
+                    'openvix' = @(@('OpenViX Downloads','https://openvix.de/'),@('OpenViX Wiki','https://wiki.openvix.de/'))
+                    'egami'   = @(@('EGAMI Downloads','https://www.egami-image.com/index.php?app=downloads'),@('EGAMI Forum','https://www.egami-image.com/'))
+                    'guides'  = @(@('linuxsat-support: Flash-Anleitungen','https://www.linuxsat-support.com/cms/category-article-list/21-enigma2-receiver-flashing/'),@('linuxsat-support Forum','https://www.linuxsat-support.com/'),@('XDA Enigma2','https://xdaforums.com/c/enigma2.1234/'))
+                    'foren'   = @(@('dreamboxbeginner','https://www.dreamboxbeginner.de/'),@('hdfreaks Tools','https://www.hdfreaks.cc/index.php/Board/512-Tools/'),@('i-have-a-dreambox','https://i-have-a-dreambox.com/forum/'))
+                }
+                $lm = foreach ($l in $set[$gsel]) { @{ Label=$l[0]; Color='Cyan'; Tag=$l[1] } }
+                $lm += @{ Label='Zurueck zu Gruppen'; Color='DarkGray'; Tag=$null }
+                $u = Show-SysPilotArrowMenu -Items $lm -Title $gsel -Footer 'Enter = oeffnen, Esc = zurueck'
+                if ($u) { Start-Process $u }
+            }
+            'tools' {
+                $links = @(
+                    @{ Label='linuxsat-support.com (Flash-Guides je Modell)'; Url='https://www.linuxsat-support.com/cms/category-article-list/21-enigma2-receiver-flashing/' },
+                    @{ Label='dreamboxbeginner.de'; Url='https://www.dreamboxbeginner.de/' },
+                    @{ Label='hdfreaks.cc (Tools-Board)'; Url='https://www.hdfreaks.cc/index.php/Board/512-Tools/' },
+                    @{ Label='i-have-a-dreambox.com'; Url='https://i-have-a-dreambox.com/forum/' },
+                    @{ Label='digital-eliteboard.com'; Url='https://www.digital-eliteboard.com/' },
+                    @{ Label='XDA Enigma2'; Url='https://xdaforums.com/' }
+                )
+                $lm = foreach ($l in $links) { @{ Label=$l.Label; Color='Cyan'; Tag=$l.Url } }
+                $lm += @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
+                $u = Show-SysPilotArrowMenu -Items $lm -Title 'Enigma2-Foren/Tools' -Footer 'Enter = oeffnen, Esc = zurueck'
+                if ($u) { Start-Process $u }
+                Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            }
+            'cs' {
+                Write-Host "`n  == Cardsharing: Protokolle + CAMs ==" -ForegroundColor Cyan
+                Write-Host "  PROTOKOLLE:" -ForegroundColor Yellow
+                Write-Host "   OSCam  - open-source (oscam.org), Standard auf Enigma2, Nagra/Viaccess/Conax" -ForegroundColor White
+                Write-Host "   CCcam  - aelter, weiter verbreitet, C:`"-Lines in CCcam.cfg" -ForegroundColor White
+                Write-Host "   C-Line - neuere Protokoll-Linie aus China (Alibaba/z2u-Reseller)" -ForegroundColor White
+                Write-Host "   Newcamd/Gbox - weitere Emu-Protokolle (aelter)" -ForegroundColor DarkGray
+                Write-Host "`n  CAM-MODULE (fuer OFFIZIELLE Receiver):" -ForegroundColor Yellow
+                Write-Host "   Diablo Light/Wireless/WiFi/Twin (Conditional-Access)" -ForegroundColor White
+                Write-Host "   Diablo Wireless = ZigBee-Karte + Basis, teilt 1 Karte an bis zu 4 Module" -ForegroundColor DarkGray
+                Write-Host "   Diablo WiFi = LAN-faehig, mit inoffizieller FW Newcamd/Gbox/CCcam-Emus" -ForegroundColor DarkGray
+                Write-Host "   Conax/Viaccess/Nagravision-CAMs je Kartensystem" -ForegroundColor DarkGray
+                Write-Host "`n  PAY-SERVER: jemand betreibt Server mit legitimen Karten und verkauft" -ForegroundColor White
+                Write-Host "  Zugang (z2u.com, Alibaba, Foren, Telegram). Auf Enigma2: OSCam-Plugin" -ForegroundColor White
+                Write-Host '  -> Server-Line eintragen (oscams://, cccam:// oder C-Line-String).' -ForegroundColor White
+                $cs = @(
+                    @{ Label='OSCam (offizielle Seite)'; Url='https://oscam.org/' },
+                    @{ Label='OSCam GitHub'; Url='https://github.com/oscam-source/oscam' },
+                    @{ Label='Diablo CAMs (satmedia.at)'; Url='https://satmedia.at/' },
+                    @{ Label='z2u.com (Marktplatz - Info, KEINE Empfehlung)'; Url='https://www.z2u.com/' }
+                )
+                $lm = foreach ($l in $cs) { @{ Label=$l.Label; Color='Magenta'; Tag=$l.Url } }
+                $lm += @{ Label='Rechts-Info oeffnen'; Color='Red'; Tag='__legal' }
+                $lm += @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
+                $u = Show-SysPilotArrowMenu -Items $lm -Title 'Cardsharing-Quellen' -Footer 'Enter = oeffnen, Esc = zurueck'
+                if ($u -eq '__legal') { $sel='legal'; continue }
+                if ($u) { Start-Process $u }
+            }
+            'legal' {
+                Write-Host "`n  == Cardsharing/IPTV: RECHT (Deutschland) ==" -ForegroundColor Red
+                Write-Host "  STRAFBAR - auch reine Nutzung:" -ForegroundColor Yellow
+                Write-Host "   § 108a UrhG - gewerbsm. Urheberrechtsverletzung (bis 5 J., Banden 10 J.)" -ForegroundColor White
+                Write-Host "   § 263 StGB - Betrug | §§ 202a/303a/303b StGB - Datenzugriff" -ForegroundColor White
+                Write-Host "   TKG - unbefugte Nutzung von Telekommunikationsdiensten" -ForegroundColor White
+                Write-Host "`n  FOLGEN: Strafverfahren, Schadensersatz (Sky/HD+/DAZN)," -ForegroundColor Yellow
+                Write-Host "  Hausdurchsuchung + Beschlagnahme, Provider-Daten als Beweis." -ForegroundColor Yellow
+                Write-Host "`n  MARKT-RISIKEN: Scams auf z2u/Alibaba/Telegram, Fake-Lines," -ForegroundColor White
+                Write-Host "  Malware in guenstigen CAM-Firmwares, Server-Downs, Razzien." -ForegroundColor White
+                Write-Host "`n  EMPFEHLUNG: nur eigene Abos (Sky, DAZN, HD+) oder Free-to-Air." -ForegroundColor Green
+                Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            }
+        }
+    }
+}
+
 function Show-SysPilotMobileSideload {
     <# Smartphone/Tablet-Sideload-Assistent: Android (adb wie TV),
        iPhone/iPad (ehrlicher Guide: AltStore PAL/SideStore - Apple
@@ -17314,6 +17482,7 @@ Export-ModuleMember -Function `
     Get-SysPilotPromptBibliothek, Show-SysPilotPromptBibliothek, `
     Get-SysPilotMetasploitStatus, Show-SysPilotMetasploitMenu, `
     Get-SysPilotAndroidFlashTools, Show-SysPilotAndroidFlashMenu, `
+    Show-SysPilotEnigma2Menu, `
     ConvertTo-SysPilotGithubRepo, Invoke-SysPilotGithubApi, Get-SysPilotKnowledgeOwnFileName, `
     Get-SysPilotHerbertInterests, Set-SysPilotHerbertInterests, Get-SysPilotHerbertInterestTopics, Show-SysPilotHerbertInterestsSetup, `
     Get-SysPilotHerbertApiStatus, Start-SysPilotHerbertApi, Stop-SysPilotHerbertApi, `
