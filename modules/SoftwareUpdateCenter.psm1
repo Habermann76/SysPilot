@@ -2472,6 +2472,7 @@ function Show-SysPilotFailedUpdatesWindow {
   <DockPanel Margin="12">
     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
       <TextBox x:Name="FilterBox" Width="220" ToolTip="Filter: Name, ID oder Fehlertext"/>
+      <CheckBox x:Name="ChkAutoAll" Content="Auto-Fix für alle (nacheinander)" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="#FFE0E0E0" ToolTip="Wenn aktiviert, laeuft der Herbert-Auto-Fix automatisch fuer jeden fehlgeschlagenen Eintrag nacheinander (kann lange dauern - jeder Eintrag bekommt KI-Analyse + PM-/Befehl-/Download-Versuche)"/>
       <Button x:Name="BtnNaRemove" Content="Nicht-anwendbare entfernen" ToolTip="Loescht alle Eintraege, die winget prinzipiell nicht aktualisieren kann"/>
       <Button x:Name="BtnRefresh" Content="Aktualisieren"/>
       <Button x:Name="BtnClose" Content="Schliessen" HorizontalAlignment="Right"/>
@@ -2537,13 +2538,15 @@ function Show-SysPilotFailedUpdatesWindow {
     if (Test-SysPilotWindowAlreadyOpen -Key 'syspilot-failed-updates' -Win $fwin) { return }
     if ($Owner) { $fwin.Owner = $Owner } else { $fwin.WindowStartupLocation = 'CenterScreen' }
     $fc = @{}
-    foreach ($n in 'FailList','FilterBox','DName','DMeta','DHint','DError','BtnSilent','BtnAdmin','BtnManual','BtnSearch','BtnAutoFix','BtnRemove','BtnNaRemove','BtnRefresh','BtnClose','StatusText','ProgBar','LogBox','ResultList','BtnOpenLink','HerbBox') {
+    foreach ($n in 'FailList','FilterBox','ChkAutoAll','DName','DMeta','DHint','DError','BtnSilent','BtnAdmin','BtnManual','BtnSearch','BtnAutoFix','BtnRemove','BtnNaRemove','BtnRefresh','BtnClose','StatusText','ProgBar','LogBox','ResultList','BtnOpenLink','HerbBox') {
         $fc[$n] = $fwin.FindName($n)
     }
     $script:fuResults = @()
     $script:fuQueue = New-Object System.Collections.Concurrent.ConcurrentQueue[string]
     $script:fuProcPath = ''; $script:fuProcOffset = 0L
     $script:fuJobKind = ''
+    $script:fuBatchOn = $false
+    $script:fuBatchQueue = $null
     $kindMap = @{ 'not-applicable'='winget: nicht anwendbar'; 'publisher'='winget: Publisher-Methode'; 'admin'='Admin noetig'; 'timeout'='Timeout' }
     $kindHint = @{
         'not-applicable' = 'winget meldet: kein anwendbares Upgrade (andere Quelle/Architektur). Installer meist nur manuell/interaktiv - im Konsolen-Softwarecenter unter "Fehlgeschlagene Updates".'
@@ -2697,10 +2700,10 @@ function Show-SysPilotFailedUpdatesWindow {
     # wendet die beste Loesung direkt an - auch fuer 'nicht anwendbar'.
     # -Auto: ohne Rueckfrage (automatischer Start bei Auswahl)
     $startAutoFix = {
-        param([switch]$Auto)
+        param([switch]$Auto, $Item)
         $w = $fc.FailList.SelectedItem
-        if (-not $w -or $script:fuBusy) { return }
-        $f = $w.Orig
+        $f = $(if ($Item) { $Item } else { if ($w) { $w.Orig } else { $null } })
+        if (-not $f -or $script:fuBusy) { return }
         $mgr = $(if([string]$f.Source -eq 'chocolatey'){'choco'}elseif([string]$f.Source -like 'pm:*'){[string]$f.Source -replace '^pm:',''}else{'winget'})
         if (-not $Auto) {
             $r=[System.Windows.MessageBox]::Show("Herbert + SmartDownload analysieren den Fehler per KI und wenden die beste Loesung DIREKT an`n(alternativer Paketmanager, sicherer Befehl oder Download-Link).`n`n$($f.Name) [$($f.Source)]`n`nFortfahren?",'Auto-Fix','YesNo','Question')
@@ -2791,6 +2794,7 @@ function Show-SysPilotFailedUpdatesWindow {
                 if($script:fuResults.Count){$fc.ResultList.Visibility='Visible';$fc.BtnOpenLink.Visibility='Visible'}
             }
             & $loadFailed; & $showDetails
+            & $fuBatchNext
             return
         }
         $selId = [string]$script:fuRetryId
@@ -3077,6 +3081,7 @@ sonst nenne die beste manuelle Update-Moeglichkeit. Antworte KURZ auf Deutsch:
     # startet der Auto-Fix automatisch (einmalig pro ID/Session)
     $script:fuAutoTried = @{}
     $maybeAutoFix = {
+        if ($script:fuBatchOn) { return }
         $w = $fc.FailList.SelectedItem
         if (-not $w -or $script:fuBusy) { return }
         $id = [string]$w.Orig.Id
@@ -3084,6 +3089,41 @@ sonst nenne die beste manuelle Update-Moeglichkeit. Antworte KURZ auf Deutsch:
         $script:fuAutoTried[$id] = $true
         & $startAutoFix -Auto
     }
+
+    # --- Auto-Fix-Alle: Checkbox startet Queue, jeder Eintrag nacheinander ---
+    $fuBatchNext = {
+        if (-not $script:fuBatchOn) { return }
+        if (-not $script:fuBatchQueue -or $script:fuBatchQueue.Count -eq 0) {
+            $script:fuBatchOn = $false
+            try { $fc.ChkAutoAll.IsChecked = $false } catch { }
+            & $setStatus 'Auto-Fix-Alle abgeschlossen.' '#FF81C784'
+            return
+        }
+        $next = $script:fuBatchQueue.Dequeue()
+        for ($i = 0; $i -lt $fc.FailList.Items.Count; $i++) {
+            if ([string]$fc.FailList.Items[$i].Orig.Id -eq [string]$next.Id) { $fc.FailList.SelectedIndex = $i; break }
+        }
+        & $setStatus ("Auto-Fix-Alle: {0} ({1} offen)" -f $next.Name, $script:fuBatchQueue.Count) '#FFB0B0C0'
+        & $startAutoFix -Auto -Item $next
+    }
+    $fc.ChkAutoAll.Add_Checked({
+        if ($script:fuBatchOn) { return }
+        $script:fuBatchOn = $true
+        $script:fuBatchQueue = New-Object System.Collections.Generic.Queue[object]
+        foreach ($it in @($script:fuItems)) {
+            $id = [string]$it.Id
+            if (-not $script:fuAutoTried.ContainsKey($id)) { $script:fuAutoTried[$id] = $true; $script:fuBatchQueue.Enqueue($it) }
+        }
+        if ($script:fuBatchQueue.Count -eq 0) {
+            $script:fuBatchOn = $false
+            try { $fc.ChkAutoAll.IsChecked = $false } catch { }
+            & $setStatus 'Auto-Fix-Alle: keine offenen Eintraege (diese Session bereits versucht).' '#FF9E9E9E'
+            return
+        }
+        & $setStatus ("Auto-Fix-Alle gestartet: {0} Eintraege nacheinander - bitte Fenster offen lassen." -f $script:fuBatchQueue.Count) '#FF81C784'
+        & $fuBatchNext
+    })
+    $fc.ChkAutoAll.Add_Unchecked({ $script:fuBatchOn = $false })
 
     $fc.FilterBox.Add_TextChanged({ & $filterScript })
     $fc.FailList.Add_SelectionChanged({ & $showDetails; & $maybeAutoFix })
