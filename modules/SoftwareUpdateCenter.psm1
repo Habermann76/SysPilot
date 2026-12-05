@@ -2106,20 +2106,27 @@ function Invoke-SysPilotAutoUpdate {
             if (-not $Quiet) { Write-Host "     uebersprungen (winget kann nicht - siehe Fehlgeschlagene Updates)" -ForegroundColor DarkGray }
             continue
         }
-        $rv = $resMap[$row.Id.ToLower()]
-        if ($rv -and ([string]$row.Available).Trim() -ieq ([string]$rv).Trim()) {
-            Write-SysPilotLog "AutoUpdate SKIP (bereits aktualisiert auf $rv): $($row.Name)"
-            if (-not $Quiet) { Write-Host "     uebersprungen (bereits aktualisiert)" -ForegroundColor DarkGray }
-            continue
-        }
-        # Registry-Check: echte ARP-Version kann neuer sein als wingets
-        # Installed-Angabe (Update ausserhalb wingets) -> Update unnoetig.
-        $arpV = Get-SysPilotArpVersionForName -Name ([string]$row.Name)
-        if ($arpV -and (Test-SysPilotVersionAtLeast -Have $arpV -Need ([string]$row.Available))) {
-            Write-SysPilotLog "AutoUpdate SKIP (Registry $arpV >= $($row.Available)): $($row.Name)"
-            Register-SysPilotResolvedUpdate -Id $row.Id -Version $row.Available
-            if (-not $Quiet) { Write-Host "     uebersprungen (Registry zeigt $arpV - bereits aktuell)" -ForegroundColor DarkGray }
-            continue
+        # pm:*-Quellen (pip/npm/scoop/...) sind selbst authoritative: wenn
+        # der Manager das Update noch listet, ist es NICHT erledigt -
+        # Resolved/ARP-Suppression wuerde echte Updates verstecken
+        # (pip-"Erfolg" ohne Versionssprung kam real vor).
+        $isPmRow = ([string]$row.Source -like 'pm:*')
+        if (-not $isPmRow) {
+            $rv = $resMap[$row.Id.ToLower()]
+            if ($rv -and ([string]$row.Available).Trim() -ieq ([string]$rv).Trim()) {
+                Write-SysPilotLog "AutoUpdate SKIP (bereits aktualisiert auf $rv): $($row.Name)"
+                if (-not $Quiet) { Write-Host "     uebersprungen (bereits aktualisiert)" -ForegroundColor DarkGray }
+                continue
+            }
+            # Registry-Check: echte ARP-Version kann neuer sein als wingets
+            # Installed-Angabe (Update ausserhalb wingets) -> Update unnoetig.
+            $arpV = Get-SysPilotArpVersionForName -Name ([string]$row.Name)
+            if ($arpV -and (Test-SysPilotVersionAtLeast -Have $arpV -Need ([string]$row.Available))) {
+                Write-SysPilotLog "AutoUpdate SKIP (Registry $arpV >= $($row.Available)): $($row.Name)"
+                Register-SysPilotResolvedUpdate -Id $row.Id -Version $row.Available
+                if (-not $Quiet) { Write-Host "     uebersprungen (Registry zeigt $arpV - bereits aktuell)" -ForegroundColor DarkGray }
+                continue
+            }
         }
         if ($pref.Mode -eq 'manual') {
             Write-SysPilotLog "AutoUpdate SKIP (manuell markiert): $($row.Name)"
@@ -2139,7 +2146,7 @@ function Invoke-SysPilotAutoUpdate {
         if ([string]$row.Source -like 'pm:*') {
             $pr = Invoke-SysPilotPmUpgrade -Row $row -Silent
             $sw.Stop()
-            if ($pr.Ok) { $res.Ok++; Remove-SysPilotFailedUpdate -Id $row.Id; Register-SysPilotResolvedUpdate -Id $row.Id -Version $row.Available; Write-SysPilotLog "AutoUpdate PM OK: $($row.Name) in $([math]::Round($pr.Ms/1000))s" }
+            if ($pr.Ok) { $res.Ok++; Remove-SysPilotFailedUpdate -Id $row.Id; Write-SysPilotLog "AutoUpdate PM OK: $($row.Name) in $([math]::Round($pr.Ms/1000))s" }
             else { $res.Fail++; $res.Errors += "$($row.Name): $($pr.Error)"; Add-SysPilotFailedUpdate -Row $row -Error $pr.Error; Write-SysPilotLog "AutoUpdate PM FAIL: $($row.Name) - $($pr.Error)" }
             continue
         }
@@ -4198,14 +4205,17 @@ $oq.Enqueue([pscustomobject]@{Type='done'})
                 $na = $fk -and $fk.Kind -in @('not-applicable','publisher') -and [int]$fk.Count -ge 2 -and -not $fc.ucExplicit[$rid]
                 # Bereits erfolgreich aktualisiert (Auto-Fix/manuell), winget
                 # meldet aber noch dieselbe Zielversion -> nicht mehr listen.
+                # pm:*-Rows ausgenommen: dort ist der Manager selbst die
+                # Wahrheit - listed er das Update, ist es offen.
+                $isPmRow = ([string]$r.Source -like 'pm:*')
                 $resV = $fc.ucResolvedMap[$rid]
-                $done = $resV -and ([string]$r.Available).Trim() -ieq ([string]$resV).Trim()
+                $done = (-not $isPmRow) -and $resV -and ([string]$r.Available).Trim() -ieq ([string]$resV).Trim()
                 # Echte Registry-Version (ARP): wenn sie die winget-Zielversion
                 # bereits erreicht, ist das Update faktisch erledigt - auch
                 # wenn wingets Installed-Spalte veraltet ist.
                 $arpV = ''
-                try { $arpV = Get-SysPilotArpVersionForName -Name ([string]$r.Name) } catch {}
-                $doneArp = (-not $done) -and $arpV -and (Test-SysPilotVersionAtLeast -Have $arpV -Need ([string]$r.Available))
+                if (-not $isPmRow) { try { $arpV = Get-SysPilotArpVersionForName -Name ([string]$r.Name) } catch {} }
+                $doneArp = (-not $isPmRow) -and (-not $done) -and $arpV -and (Test-SysPilotVersionAtLeast -Have $arpV -Need ([string]$r.Available))
                 if ($doneArp) { try { Register-SysPilotResolvedUpdate -Id ([string]$r.Id) -Version ([string]$r.Available) } catch {} }
                 $instDisp = $(if($arpV){$arpV}else{[string]$r.Installed})
                 $stTxt = $(if($done){ 'bereits aktualisiert' } elseif($doneArp){ "aktuell ($arpV)" } elseif($na){ "Useraktion erf. (x$([int]$fk.Count))" } else { '' })
@@ -4216,7 +4226,7 @@ $oq.Enqueue([pscustomobject]@{Type='done'})
                 foreach($w in $fc.ucRows){ if([string]$w.Orig.Id -eq [string]$o.Id){
                     $w.StatusText = $(if($o.Ok){'OK'}else{'fehlgeschlagen'})
                     if ($o.Ok) {
-                        if ($w.Available) { try { Register-SysPilotResolvedUpdate -Id ([string]$o.Id) -Version $w.Available } catch {} }
+                        if ($w.Available -and [string]$w.Orig.Source -notlike 'pm:*') { try { Register-SysPilotResolvedUpdate -Id ([string]$o.Id) -Version $w.Available } catch {} }
                         try { Remove-SysPilotFailedUpdate -Id ([string]$o.Id) } catch {}
                     }
                 } }
