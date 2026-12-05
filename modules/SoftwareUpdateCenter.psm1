@@ -2750,6 +2750,7 @@ function Show-SysPilotFailedUpdatesWindow {
         $script:fuRs.Open()
         $script:fuRs.SessionStateProxy.SetVariable('modDir', $fuModDir)
         $script:fuRs.SessionStateProxy.SetVariable('itemId', [string]$f.Id)
+        $script:fuRs.SessionStateProxy.SetVariable('itemName', [string]$f.Name)
         $script:fuRs.SessionStateProxy.SetVariable('itemSource', [string]$f.Source)
         $script:fuRs.SessionStateProxy.SetVariable('retryMode', $mode)
         $script:fuRs.SessionStateProxy.SetVariable('fuQueue', $script:fuQueue)
@@ -2758,6 +2759,7 @@ function Show-SysPilotFailedUpdatesWindow {
         [void]$script:fuPs.AddScript({
             Import-Module (Join-Path $modDir 'Common.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
             Import-Module (Join-Path $modDir 'SoftwareUpdateCenter.psm1') -Force
+            Import-Module (Join-Path $modDir 'SmartDownload.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
             $q = $fuQueue
             $say = { param($m) if ($q) { $q.Enqueue([string]$m) } }
             & $say "Starte Retry ($retryMode) fuer $itemId ..."
@@ -2768,9 +2770,10 @@ function Show-SysPilotFailedUpdatesWindow {
                     $r = Invoke-SysPilotWingetElevated -ArgList @('upgrade','--id',$itemId,'--exact','--accept-package-agreements','--accept-source-agreements')
                     @{ Ok = [bool]$r.Ok; Err = [string]$r.Error }
                 } elseif ($retryMode -eq 'interaktiv') {
-                    # Sichtbarer Installer: Nutzer bedient die UI mit der Maus.
-                    # --interactive zwingt den Installer in die UI (sonst
-                    # laufen viele Manifeste trotzdem silent durch).
+                    # Sichtbarer Installer: Installer wird HERUNTERGELADEN
+                    # (winget download = echtes File, richtige Version/Arch)
+                    # und ohne Parameter gestartet - der Nutzer bedient die
+                    # Setup-UI mit der Maus. Fallback: SmartDownload-Link.
                     if ($itemSource -eq 'chocolatey') {
                         & $say 'Interaktiv: chocolatey upgrade (sichtbare Konsole)'
                         $ch = Get-SysPilotChocoExe
@@ -2779,13 +2782,47 @@ function Show-SysPilotFailedUpdatesWindow {
                             @{ Ok = ($p.ExitCode -eq 0); Err = $(if($p.ExitCode -eq 0){''}else{"ExitCode $($p.ExitCode)"}) }
                         } else { @{ Ok=$false; Err='choco nicht gefunden' } }
                     } else {
-                        & $say 'Interaktiv: winget-Installer oeffnet sich - bitte mit der Maus bedienen'
+                        & $say "Interaktiv: lade Installer fuer $itemId herunter ..."
+                        $instPath=''
+                        $dlErr=''
                         $wexe = Get-SysPilotWingetExe
+                        $dlDir = Join-Path $env:TEMP ("syspilot-dl-" + [guid]::NewGuid().ToString('N').Substring(0,8))
+                        try { New-Item -ItemType Directory -Path $dlDir -Force | Out-Null } catch {}
                         if ($wexe) {
-                            $pargs = @('upgrade','--id',$itemId,'--exact','--accept-package-agreements','--accept-source-agreements','--interactive')
-                            $p = Start-Process -FilePath $wexe -ArgumentList $pargs -Wait -PassThru
-                            @{ Ok = ($p.ExitCode -eq 0); Err = $(if($p.ExitCode -eq 0){''}else{"ExitCode $($p.ExitCode)"}) }
-                        } else { @{ Ok=$false; Err='winget nicht gefunden' } }
+                            $dout = & $wexe @('download','--id',$itemId,'--exact','--accept-package-agreements','--accept-source-agreements','--download-directory',$dlDir) 2>&1 | Out-String
+                            if ($LASTEXITCODE -eq 0) {
+                                $cand = @(Get-ChildItem $dlDir -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in '.exe','.msi' } | Sort-Object Length -Descending)
+                                if ($cand.Count -gt 0) { $instPath = [string]$cand[0].FullName }
+                                else { $dlErr = 'kein Installer im Download-Verzeichnis' }
+                            } else {
+                                $tail = (@($dout -split "`r?`n" | Where-Object { $_.Trim() -ne '' }) | Select-Object -Last 2) -join ' | '
+                                $dlErr = "winget download Exit ${LASTEXITCODE}: $tail"
+                            }
+                        } else { $dlErr='winget nicht gefunden' }
+                        if (-not $instPath -and (Get-Command Find-SysPilotDownload -ErrorAction SilentlyContinue)) {
+                            & $say "winget-Download unmoeglich ($dlErr) - SmartDownload-Suche: '$itemName' ..."
+                            try {
+                                $sr = Find-SysPilotDownload -Name $itemName -Id $itemId -OnProgress $say
+                                $dlUrl=''
+                                foreach($u in @($sr.AiUrls)){ if("$u" -match '^https?://'){$dlUrl=[string]$u;break} }
+                                if(-not $dlUrl){ $top=@($sr.Web | Sort-Object Score -Descending | Select-Object -First 1); if($top.Count -and "$($top[0].Url)" -match '\.(exe|msi)(\?|$)'){$dlUrl=[string]$top[0].Url} }
+                                if($dlUrl){
+                                    $out = Join-Path $dlDir 'installer.exe'
+                                    & $say "lade $dlUrl ..."
+                                    if (Invoke-SysPilotFileDownload -Url $dlUrl -OutFile $out -Label $itemName -Title 'Update interaktiv') { $instPath=$out }
+                                }
+                            } catch { & $say "SmartDownload-Fallback Fehler: $($_.Exception.Message)" }
+                        }
+                        if ($instPath) {
+                            & $say "starte Installer sichtbar: $(Split-Path $instPath -Leaf) - bitte mit der Maus bedienen ..."
+                            try {
+                                $p = Start-Process -FilePath $instPath -Wait -PassThru
+                                $code = [int]$p.ExitCode
+                                @{ Ok = ($code -eq 0 -or $code -eq 3010 -or $code -eq 1641); Err = $(if($code -in 0,3010,1641){''}else{"Installer ExitCode $code"}) }
+                            } catch { @{ Ok=$false; Err=$_.Exception.Message } }
+                        } else {
+                            @{ Ok=$false; Err="Kein Installer gefunden ($dlErr)" }
+                        }
                     }
                 } elseif ($itemSource -eq 'chocolatey') {
                     & $say 'Paketmanager: Chocolatey'
@@ -3819,16 +3856,54 @@ foreach($row in $sel){
     $ok=$false;$err=''
     try {
         if ($mode -eq 'interaktiv' -and $src -ne 'chocolatey' -and $src -notlike 'pm:*') {
-            # Interaktiv: winget sichtbar in eigenem Fenster, Exit-Code pruefen.
-            # --interactive zwingt den Installer in die UI (sonst laufen
-            # viele Manifeste trotzdem silent durch).
+            # Interaktiv: Installer HERUNTERLADEN und sichtbar starten -
+            # der Nutzer bedient die Setup-UI mit der Maus. winget
+            # download liefert das echte Installer-File (richtige
+            # Version/Arch), danach Start-Process ohne Parameter.
+            $ok=$false;$err=''
+            $instPath=''
             $wexe = Get-SysPilotWingetExe
+            $dlDir = Join-Path $env:TEMP ("syspilot-dl-" + [guid]::NewGuid().ToString('N').Substring(0,8))
+            try { New-Item -ItemType Directory -Path $dlDir -Force | Out-Null } catch {}
             if ($wexe) {
-                & $say "starte sichtbares winget upgrade $id (interaktiv) ..."
-                $pargs = @('upgrade','--id',$id,'--exact','--accept-package-agreements','--accept-source-agreements','--interactive')
-                $p = Start-Process -FilePath $wexe -ArgumentList $pargs -Wait -PassThru
-                $ok = ($p.ExitCode -eq 0); if(-not $ok){$err="ExitCode $($p.ExitCode)"}
+                & $say "lade Installer fuer $id herunter (winget download) ..."
+                $dargs = @('download','--id',$id,'--exact','--accept-package-agreements','--accept-source-agreements','--download-directory',$dlDir)
+                $dout = & $wexe @dargs 2>&1 | Out-String
+                if ($LASTEXITCODE -eq 0) {
+                    $cand = @(Get-ChildItem $dlDir -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in '.exe','.msi' } | Sort-Object Length -Descending)
+                    if ($cand.Count -gt 0) { $instPath = [string]$cand[0].FullName }
+                    else { $err = 'winget download: kein Installer im Download-Verzeichnis' }
+                } else {
+                    $tail = (@($dout -split "`r?`n" | Where-Object { $_.Trim() -ne '' }) | Select-Object -Last 3) -join ' | '
+                    $err = "winget download fehlgeschlagen (Exit $LASTEXITCODE): $tail"
+                }
             } else { $err='winget nicht gefunden' }
+            # Fallback: SmartDownload-Suche nach direktem Installer-Link
+            if (-not $instPath) {
+                try {
+                    if (Get-Command Find-SysPilotDownload -ErrorAction SilentlyContinue) {
+                        & $say "winget-Download unmoeglich - SmartDownload-Suche: '$nm' ..."
+                        $sr = Find-SysPilotDownload -Name $nm -Id $id -OnProgress $say
+                        $dlUrl=''
+                        foreach($u in @($sr.AiUrls)){ if("$u" -match '^https?://'){$dlUrl=[string]$u;break} }
+                        if(-not $dlUrl){ $top=@($sr.Web | Sort-Object Score -Descending | Select-Object -First 1); if($top.Count -and "$($top[0].Url)" -match '\.(exe|msi)(\?|$)'){$dlUrl=[string]$top[0].Url} }
+                        if($dlUrl){
+                            $out = Join-Path $dlDir 'installer.exe'
+                            & $say "lade $dlUrl ..."
+                            if (Invoke-SysPilotFileDownload -Url $dlUrl -OutFile $out -Label $nm -Title 'Update interaktiv') { $instPath=$out }
+                        } else { & $say 'SmartDownload: kein direkter Installer-Link gefunden' }
+                    }
+                } catch { & $say "SmartDownload-Fallback Fehler: $($_.Exception.Message)" }
+            }
+            if ($instPath) {
+                & $say "starte Installer sichtbar: $(Split-Path $instPath -Leaf) - bitte mit der Maus bedienen ..."
+                try {
+                    $p = Start-Process -FilePath $instPath -Wait -PassThru
+                    $code = [int]$p.ExitCode
+                    $ok = ($code -eq 0 -or $code -eq 3010 -or $code -eq 1641)
+                    if(-not $ok){$err="Installer ExitCode $code"}
+                } catch { $err=$_.Exception.Message }
+            } elseif (-not $err) { $err='kein Installer gefunden' }
         }
         else {
             if ($src -eq 'chocolatey') { $cr=Invoke-SysPilotChocoUpgradeAuto -Pkg $id -Quiet; $ok=[bool]$cr.Ok;$err=[string]$cr.Error }
