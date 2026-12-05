@@ -5,6 +5,7 @@
 # Rate-Limit Free-Tier: 4 Requests/Min, 500/Tag - wird respektiert.
 # ============================================================
 
+Add-Type -AssemblyName System.Security -ErrorAction SilentlyContinue
 $script:VtBase = 'https://www.virustotal.com/api/v3'
 $script:VtConfigPath = Join-Path $env:LOCALAPPDATA 'SysPilot\virustotal.json'
 
@@ -309,6 +310,7 @@ function Show-SysPilotVirusTotalWindow {
         $vc[$n] = $vwin.FindName($n)
     }
     $modPath = (Get-Module VirusTotal).Path
+    $modDir = Split-Path $modPath -Parent
     $script:_vtJob = $null
     $setStatus = { param($t,$col) $vc.StatusText.Text = $t; try { $vc.StatusText.Foreground = [Windows.Media.BrushConverter]::new().ConvertFrom($col) } catch {} }
     $setResult = { param($t,$col) $vc.ResultBox.Text = $t; try { $vc.ResultBox.Foreground = [Windows.Media.BrushConverter]::new().ConvertFrom($col) } catch {} }
@@ -348,7 +350,7 @@ function Show-SysPilotVirusTotalWindow {
             'url'    { "`$r = Invoke-SysPilotVirusTotalUrlScan -Url '$($arg1 -replace "'","''")'; if (`$r.Ok) { `$r | ConvertTo-Json -Depth 6 -Compress } else { 'ERR|'+`$r.Error }" }
             'hash'   { "`$r = Get-SysPilotVirusTotalFileReport -Path '$($arg1 -replace "'","''")'; `$r | ConvertTo-Json -Depth 6 -Compress" }
         }
-        $script:_vtJob = Start-Job -ScriptBlock ([scriptblock]::Create("Import-Module '$modPath' -Force; $body"))
+        $script:_vtJob = Start-Job -ScriptBlock ([scriptblock]::Create("Import-Module '$modDir\Common.psm1' -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue; Import-Module '$modPath' -Force -ErrorAction Stop; $body"))
         & $setStatus "Scan laeuft im Hintergrund ($kind) - kein Blockieren der Oberflaeche..." '#FF9E9E9E'
         $script:_vtKind = $kind
         $script:_vtTimer = New-Object System.Windows.Threading.DispatcherTimer
