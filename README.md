@@ -6,6 +6,17 @@ alles bleibt auf deinem PC.
 
 ---
 
+## Warum SysPilot? — Die Geschichte dahinter
+
+SysPilot ist mein Beitrag zur **kostenlosen Tech für alle** —
+Open Source, Donateware, keine Telemetrie. Die persönliche
+Story (Krankheit, KI-Arbeit als sinnvolle Beschäftigung,
+Clinics-Kritik, meine anderen Projekte Cumiland/Rumbland,
+Numerologie-Ecke) steht in **[MITWIRKUNG.md](MITWIRKUNG.md)** —
+auch als Text für GitHub-Profil und Ko-fi nutzbar.
+
+---
+
 ## Was ist SysPilot? — Die Übersicht
 
 SysPilot ist **keine einzelne Funktion, sondern eine komplette
