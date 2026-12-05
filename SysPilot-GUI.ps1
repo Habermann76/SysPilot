@@ -1571,7 +1571,11 @@ $kiWatch.Add_Tick({
             $chunk = $sr.ReadToEnd(); $sr.Close()
         } finally { $fs.Close() }
         $script:kiLogPos = $len
-        $errs = @($chunk -split "`r?`n" | Where-Object { $_ -match 'ERROR|FEHLER|fehlgeschlagen|Exception' } | Select-Object -First 5)
+        # Zaehlt nur echte Fehler: Keywords matchen, aber [INFO]/[DEBUG]-
+        # Zeilen (z.B. KI-Chat-Provider-Failover "... fehlgeschlagen") nicht.
+        $errs = @($chunk -split "`r?`n" | Where-Object {
+            $_ -match 'ERROR|FEHLER|fehlgeschlagen|Exception' -and $_ -notmatch '\[(INFO|DEBUG)\]'
+        } | Select-Object -First 5)
         if ($errs.Count -gt 0) {
             $script:kiPendingErrors += $errs.Count
             Show-SysPilotHerbertAnnouncement -Category 'turbulenz'
