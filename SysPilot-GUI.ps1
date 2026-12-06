@@ -1021,6 +1021,7 @@ function Update-SysPilotKiProviderList {
         $seen = @{}
         foreach ($p in @(Get-SysPilotAiProviders | Where-Object { $_.Enabled })) {
             $kt = switch ([string]$p.Kind) { 'local' { ' [lokal]' } 'free' { ' [free]' } default { ' [cloud]' } }
+            if ($p.PSObject.Properties['PaidOnly'] -and $p.PaidOnly) { $kt += ' [paid-only]' }
             $list += [pscustomobject]@{ Name=$p.Name; Label="$($p.Name)$kt"; Prov=$p }
             $seen[$p.Name.ToLower()] = $true
         }

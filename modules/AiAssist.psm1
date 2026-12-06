@@ -1200,10 +1200,12 @@ function Get-SysPilotAiProviders {
     $out += [pscustomobject]@{ Name='Pollinations (free)'; BaseUrl='https://text.pollinations.ai/openai'; Model='openai'; ApiKey=''; Kind='free'; Enabled=$true; Configured=$false; Reachable=$null }
     # Intel (Kosten-/Inhaltsklasse) fuer jeden Eintrag - treibt die
     # Free-Budget-Sortierung und Budget-Anzeige in den Provider-Listen.
+    $paidMap = Get-SysPilotAiPaidProviders
     foreach ($p in $out) {
         $intel = Get-SysPilotAiProviderIntel -Name $p.Name -BaseUrl $p.BaseUrl
         $p | Add-Member -NotePropertyName Cost -NotePropertyValue $intel.Cost -Force
         $p | Add-Member -NotePropertyName Content -NotePropertyValue $intel.Content -Force
+        $p | Add-Member -NotePropertyName PaidOnly -NotePropertyValue ($paidMap.ContainsKey($p.BaseUrl.ToLower().TrimEnd('/'))) -Force
     }
     # Reihenfolge: Cloud zuerst (schont CPU/RAM), lokal als Fallback,
     # Pollinations (free, rate-limitiert) als letzte Instanz. Innerhalb
@@ -1336,6 +1338,24 @@ function Get-SysPilotAiUsableProviders {
             # Kranke ans Ende - nie geloescht, Fallback bleibt moeglich.
             $providers = @($providers | Where-Object { -not $dead.ContainsKey($_.Name) }) +
                          @($providers | Where-Object { $dead.ContainsKey($_.Name) })
+        }
+    } catch {}
+    # --- Paid-only (402 Payment Required): ans ABSOLUTE Ende der
+    #     Kette - nur letzte Instanz, Pin ausgenommen. Der Ping-Sweep
+    #     beobachtet alle 24h, ob Free-Budget zurueck ist; ein
+    #     erfolgreicher Chat loescht die Markierung sofort. ---
+    try {
+        $paidMap = Get-SysPilotAiPaidProviders
+        if ($paidMap.Count -gt 0) {
+            $paidNames = @{}
+            foreach ($p in $providers) {
+                $k = $p.BaseUrl.ToLower().TrimEnd('/')
+                if ($paidMap.ContainsKey($k) -and $p.Name -ne $pin) { $paidNames[$p.Name] = $true }
+            }
+            if ($paidNames.Count -gt 0) {
+                $providers = @($providers | Where-Object { -not $paidNames.ContainsKey($_.Name) }) +
+                             @($providers | Where-Object { $paidNames.ContainsKey($_.Name) })
+            }
         }
     } catch {}
     # --- Key-Pflicht: Cloud-Provider OHNE ApiKey ans Ende der Kette -
@@ -1715,11 +1735,26 @@ function Invoke-SysPilotAiProviderPingSweep {
         return @{ Tested=0; Ok=0; Failed=0; Skipped=0; Offline=$true }
     }
     $ok = 0; $fail = 0; $skip = 0; $i = 0
+    $paidMap = Get-SysPilotAiPaidProviders
     foreach ($p in $Providers) {
         $i++
         if ($i % 8 -eq 0 -and -not (Test-SysPilotInternetConnectivity)) {
             try { Write-SysPilotLog "KI-Ping-Sweep: OFFLINE nach $($i-1) Tests - abgebrochen" } catch {}
             break
+        }
+        # Paid-only-Reobservation: frische 402-Marks (>24h alt) werden
+        # uebersprungen (kein Geld verbrennen), alte Marks genau einmal
+        # reprobt - klappt der Ping, ist Free-Budget zurueck und die
+        # Markierung wird unten geloescht. Schlaegt er wieder fehl,
+        # wird der Timestamp erneuert (naechster Versuch in 24h).
+        $pk = $p.BaseUrl.ToLower().TrimEnd('/')
+        $wasPaidMarked = $false
+        if ($paidMap.ContainsKey($pk)) {
+            try {
+                $ageH = ((Get-Date) - [datetime]$paidMap[$pk]).TotalHours
+                if ($ageH -lt 24) { $skip++; continue }
+                $wasPaidMarked = $true
+            } catch { $wasPaidMarked = $true }
         }
         # Modell: Cache zuerst, sonst kurz live aufloesen
         $model = ''
@@ -1752,6 +1787,19 @@ function Invoke-SysPilotAiProviderPingSweep {
         # Latenz nur bei Erfolg melden - ein Timeout ist keine
         # "Antwortzeit" und wuerde den Schnitt nach oben verziehen.
         if ($isOk) { try { Add-SysPilotAiLatency -Provider $p -ElapsedMs $sw.ElapsedMilliseconds } catch {} }
+        # Paid-Mark: erfolgreicher Ping = Free-Budget zurueck ->
+        # Markierung loesen, Provider steigt in der Kette wieder auf.
+        # Fehlgeschlagener Reprobe -> Timestamp erneuern (24h-Takt).
+        if ($wasPaidMarked) {
+            try {
+                if ($isOk) {
+                    Clear-SysPilotAiPaidProvider -Provider $p
+                    try { Write-SysPilotLog "KI-Ping: $($p.Name) Paid-Mark geloescht - Free-Budget wieder da" } catch {}
+                } else {
+                    Add-SysPilotAiPaidProvider -Provider $p
+                }
+            } catch {}
+        }
         try { Add-SysPilotAiProviderHealth -Provider $p -Ok $isOk -ElapsedMs $sw.ElapsedMilliseconds } catch {}
         try { Write-SysPilotLog "KI-Ping: $($p.Name)/$model $(if($isOk){'OK'}else{'FAIL'}) ($([int]$sw.ElapsedMilliseconds)ms)" } catch {}
     }
@@ -1951,6 +1999,66 @@ function Clear-SysPilotAiProviderFailure {
             ($obj | ConvertTo-Json -Depth 3) | Set-Content $f -Encoding UTF8
         } catch {}
     }
+}
+
+# --- Paid-only-Markierung (ai-provider-paid.json):
+#     HTTP 402 / "Payment Required" heisst: Free-Budget ist auf
+#    gebraucht, erst Bezahlung schaltet wieder frei. Solche Provider
+#     werden ans absolute Ende der Auto-Kette einsortiert (nur als
+#     letzte Instanz) - der Ping-Sweep beobachtet alle 24h, ob der
+#     Provider je wieder Free-Budget hat; ein erfolgreicher Ping
+#     loescht die Markierung automatisch. ---
+function Get-SysPilotAiPaidFile {
+    return (Join-Path $env:LOCALAPPDATA 'SysPilot\ai-provider-paid.json')
+}
+function Get-SysPilotAiPaidProviders {
+    <# Hashtable baseUrl -> [datetime] letztes 402. #>
+    $map = @{}
+    $f = Get-SysPilotAiPaidFile
+    if (Test-Path $f) {
+        try {
+            $j = Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json
+            foreach ($prop in $j.PSObject.Properties) {
+                $ts = [datetime]::MinValue
+                if ($prop.Value -is [datetime]) { $ts = [datetime]$prop.Value }
+                else { [void][datetime]::TryParse([string]$prop.Value, [ref]$ts) }
+                if ($ts -gt [datetime]::MinValue) { $map[$prop.Name] = $ts }
+            }
+        } catch {}
+    }
+    return $map
+}
+function Add-SysPilotAiPaidProvider {
+    param([Parameter(Mandatory)]$Provider)
+    $key = "$($Provider.BaseUrl.ToLower().TrimEnd('/'))"
+    $map = Get-SysPilotAiPaidProviders
+    $map[$key] = Get-Date
+    $f = Get-SysPilotAiPaidFile
+    try {
+        $dir = Split-Path $f -Parent; if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+        $obj = [ordered]@{}; foreach ($k in $map.Keys) { $obj[$k] = $map[$k].ToString('o') }
+        ($obj | ConvertTo-Json -Depth 3) | Set-Content $f -Encoding UTF8
+    } catch {}
+}
+function Clear-SysPilotAiPaidProvider {
+    param([Parameter(Mandatory)]$Provider)
+    $key = "$($Provider.BaseUrl.ToLower().TrimEnd('/'))"
+    $map = Get-SysPilotAiPaidProviders
+    if ($map.ContainsKey($key)) {
+        $map.Remove($key)
+        $f = Get-SysPilotAiPaidFile
+        try {
+            $obj = [ordered]@{}; foreach ($k in $map.Keys) { $obj[$k] = $map[$k].ToString('o') }
+            ($obj | ConvertTo-Json -Depth 3) | Set-Content $f -Encoding UTF8
+        } catch {}
+    }
+}
+function Test-SysPilotAiProviderPaid {
+    <# $true = Provider hat 402 geliefert und ist noch nicht
+       als geheilt bestaetigt. #>
+    param([Parameter(Mandatory)]$Provider)
+    $map = Get-SysPilotAiPaidProviders
+    return $map.ContainsKey("$($Provider.BaseUrl.ToLower().TrimEnd('/'))")
 }
 
 function Get-SysPilotAiUsageFile {
@@ -3800,6 +3908,7 @@ function Invoke-SysPilotAiChat {
                     try { Add-SysPilotAiLatency -Provider $p -ElapsedMs $swP.ElapsedMilliseconds } catch {}
                     try { Clear-SysPilotAiProviderCooldown -Provider $p } catch {}
                     try { Clear-SysPilotAiProviderFailure -Provider $p } catch {}
+                    try { Clear-SysPilotAiPaidProvider -Provider $p } catch {}
                     return @{ Ok=$true; Text=''; Provider=$p.Name; Model=$model; Kind=[string]$p.Kind; Thinking=$thinkTxt; Error=''; ToolCalls=$calls; ElapsedMs=$swTotal.ElapsedMilliseconds }
                 }
                 $txt = $msg.content
@@ -3811,6 +3920,7 @@ function Invoke-SysPilotAiChat {
                     try { Add-SysPilotAiLatency -Provider $p -ElapsedMs $swP.ElapsedMilliseconds } catch {}
                     try { Clear-SysPilotAiProviderCooldown -Provider $p } catch {}
                     try { Clear-SysPilotAiProviderFailure -Provider $p } catch {}
+                    try { Clear-SysPilotAiPaidProvider -Provider $p } catch {}
                     return @{ Ok=$true; Text=($txt -join "`n").Trim(); Provider=$p.Name; Model=$model; Kind=[string]$p.Kind; Thinking=$thinkTxt; Error=''; ToolCalls=@(); ElapsedMs=$swTotal.ElapsedMilliseconds }
                 }
                 $providerErr = 'leere Antwort'
@@ -3847,6 +3957,20 @@ function Invoke-SysPilotAiChat {
                         if ($OnStatus) { try { & $OnStatus @{ Type='trim'; Provider=[string]$p.Name; Model=[string]$model } } catch {} }
                     } catch {}
                     continue
+                }
+                # 402 Payment Required: Free-Budget aufgebraucht -
+                # account-level, KEIN Modellwechsel hilft. Provider wird
+                # als paid-only markiert (ans Ende der Kette) und der
+                # Ping-Sweep beobachtet spaeter, ob Free-Budget zurueck
+                # ist. Kommt VOR der Rate-Limit-Rotation.
+                if ($errMsg -match '(?i)\(402\)|payment required|zahlung erforderlich|requires payment|payment_required|billing') {
+                    try { Add-SysPilotAiPaidProvider -Provider $p } catch {}
+                    $providerErr = "$($p.Name): $errMsg"
+                    $script:AiProviderFailCache[$pk] = Get-Date
+                    try { Add-SysPilotAiProviderFailure -Provider $p } catch {}
+                    Write-SysPilotLog "KI-Chat $($p.Name): 402 Payment Required - Provider als paid-only markiert"
+                    if ($OnStatus) { try { & $OnStatus @{ Type='paid'; Provider=[string]$p.Name } } catch {} }
+                    break
                 }
                 # Rate-Limit/Quota: naechstes Modell desselben Providers
                 # versuchen (Freikontingent ist pro Modell) - spart den
@@ -8456,7 +8580,8 @@ function Show-SysPilotAiModelPicker {
         foreach ($p in $items) {
             $kt = switch ([string]$p.Kind) { 'local' { '[lokal]' } 'free' { '[free]' } default { '[cloud]' } }
             $key = if ($p.ApiKey) { ' · Key' } else { '' }
-            [void]$mc.LstProviders.Items.Add("$kt $($p.Name)$key")
+            $po = if ($p.PSObject.Properties['PaidOnly'] -and $p.PaidOnly) { ' · paid-only' } else { '' }
+            [void]$mc.LstProviders.Items.Add("$kt $($p.Name)$key$po")
         }
         # Aktuelle Auswahl vormerken
         $last = Get-SysPilotAiLastSelection
@@ -9958,7 +10083,8 @@ function Show-SysPilotHerbertAssistant {
         try {
             $seenNames = @{}
             foreach ($p in @(Get-SysPilotAiProviders | Where-Object { $_.Enabled })) {
-                $l += [pscustomobject]@{ Name=$p.Name; Label=$p.Name; Prov=$p }
+                $pl = if ($p.PSObject.Properties['PaidOnly'] -and $p.PaidOnly) { "$($p.Name) [paid-only]" } else { $p.Name }
+                $l += [pscustomobject]@{ Name=$p.Name; Label=$pl; Prov=$p }
                 $seenNames[$p.Name.ToLower()] = $true
             }
             foreach ($d in @(Get-SysPilotAiProviderDefaults)) {
@@ -18737,6 +18863,7 @@ Export-ModuleMember -Function `
     Test-SysPilotAiProviderCooledDown, Clear-SysPilotAiProviderCooldown, `
     Get-SysPilotAiProviderFailures, Add-SysPilotAiProviderFailure,
     Clear-SysPilotAiProviderFailure, `
+    Get-SysPilotAiPaidProviders, Add-SysPilotAiPaidProvider, Clear-SysPilotAiPaidProvider, Test-SysPilotAiProviderPaid, `
     Get-SysPilotAiUsage, Add-SysPilotAiUsageRecord, Get-SysPilotAiUsageSummary, `
     Get-SysPilotAiBudgetMode, Set-SysPilotAiBudgetMode, `
     Get-SysPilotAiMonthlyTokenBudget, Set-SysPilotAiMonthlyTokenBudget, `
