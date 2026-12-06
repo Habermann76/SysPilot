@@ -1468,7 +1468,7 @@ function Read-SysPilotYesNo {
             Write-Host ""
             Write-Host "  $Question" -ForegroundColor Yellow
             Write-Host ""
-            $optRow = $Host.UI.RawUI.CursorPosition.Y
+            $optRow = (Get-SysPilotConsoleCursorPos).Y
             Write-Host -NoNewline '   '
             if ($sel -eq 0) { Write-Host -NoNewline '[ Ja ]' -ForegroundColor Black -BackgroundColor Yellow }
             else { Write-Host -NoNewline '[ Ja ]' -ForegroundColor DarkGray }
@@ -1494,8 +1494,10 @@ function Read-SysPilotYesNo {
                 40 { $sel = 1 }        # unten = Nein
             }
         } else {
+            # Buttons: '   [ Ja ]   [ Nein ]' -> Ja belegt Cols 3-8,
+            # Nein Cols 12-19; Toleranz incl. Trenn-/Randabstaende.
             $zoneJa = ($ev.Row -eq $optRow -and $ev.Col -ge 3 -and $ev.Col -le 10)
-            $zoneNein = ($ev.Row -eq $optRow -and $ev.Col -ge 11 -and $ev.Col -le 18)
+            $zoneNein = ($ev.Row -eq $optRow -and $ev.Col -ge 11 -and $ev.Col -le 21)
             switch ($ev.Action) {
                 'Move' {
                     $h = if ($zoneJa) { 0 } elseif ($zoneNein) { 1 } else { $sel }
@@ -1642,6 +1644,31 @@ function Restore-SysPilotConsoleInput {
     }
 }
 
+function Get-SysPilotConsoleCursorPos {
+    <# Zuverlaessige Cursorposition. $Host.UI.RawUI.CursorPosition meldet
+       unter ConPTY/Windows Terminal bekanntermassen falsche Werte (z.B.
+       0,0) - dadurch verfehlen Mausklick-Zonen in Ja/Nein-, Pfeil- und
+       Mehrfachauswahl-Menues ihre Zielzeile und Klicks wirken wie
+       "keine Reaktion". GetConsoleScreenBufferInfo.dwCursorPosition ist
+       die autoritative Quelle. Rueckgabe: @{ X; Y } (Buffer-Koordinaten,
+       konsistent mit MOUSE_EVENT_RECORD.dwMousePosition). #>
+    try {
+        if ('SysPilotConsoleInput' -as [type]) {
+            $h = [SysPilotConsoleInput]::GetStdHandle(-11)   # STD_OUTPUT_HANDLE
+            if ($h -ne [IntPtr]::Zero -and $h.ToInt64() -ne -1) {
+                $info = New-Object SysPilotConsoleInput+CONSOLE_SCREEN_BUFFER_INFO
+                if ([SysPilotConsoleInput]::GetConsoleScreenBufferInfo($h, [ref]$info)) {
+                    return @{ X = [int]$info.dwCursorPosition.X; Y = [int]$info.dwCursorPosition.Y }
+                }
+            }
+        }
+    } catch { }
+    try {
+        $p = $Host.UI.RawUI.CursorPosition
+        return @{ X = [int]$p.X; Y = [int]$p.Y }
+    } catch { return @{ X = 0; Y = 0 } }
+}
+
 function Set-SysPilotConsoleCursor {
     <# Setzt die Konsolen-Cursorposition DIREKT ueber kernel32
        (SetConsoleCursorPosition) und verifiziert per
@@ -1785,7 +1812,7 @@ function Show-SysPilotArrowMenuConsole {
                 Write-Host "  $Title" -ForegroundColor Cyan
                 Write-Host ""
             }
-            $itemStartRow = $Host.UI.RawUI.CursorPosition.Y
+            $itemStartRow = (Get-SysPilotConsoleCursorPos).Y
             for ($i = $top; $i -lt ($top + $page); $i++) {
                 $it = $Items[$i]
                 $prefix = if ($i -eq $sel) { ' > ' } else { '   ' }
@@ -2405,7 +2432,7 @@ function Show-SysPilotMultiSelectMenuConsole {
                 if ($sel -ge $viewTop + $viewSize) { $viewTop = $sel - $viewSize + 1 }
                 $viewTop = [Math]::Max(0, [Math]::Min($viewTop, $Items.Count - $viewSize))
             } else { $viewTop = 0 }
-            $itemStartRow = $Host.UI.RawUI.CursorPosition.Y
+            $itemStartRow = (Get-SysPilotConsoleCursorPos).Y
             $viewEnd = if ($windowed) { [Math]::Min($Items.Count, $viewTop + $viewSize) } else { $Items.Count }
             for ($i = $viewTop; $i -lt $viewEnd; $i++) {
                 $it = $Items[$i]
@@ -2421,7 +2448,7 @@ function Show-SysPilotMultiSelectMenuConsole {
             if ($Actions.Count -gt 0) {
                 # Buttons in EINER Zeile mit Abstand; Spalten werden fuer
                 # Klick-Trefferatz gespeichert (actionCols: Start/End/Tag)
-                $actionStartRow = $Host.UI.RawUI.CursorPosition.Y
+                $actionStartRow = (Get-SysPilotConsoleCursorPos).Y
                 $actionCols = @()
                 $colPos = 2
                 Write-Host '  ' -NoNewline

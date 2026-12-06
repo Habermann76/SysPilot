@@ -1828,6 +1828,7 @@ function Show-SysPilotPackageManagerMenu {
             @{ Label='In ALLEN Managern suchen';                              Color='Green';   Tag='search' },
             @{ Label='Outdated-Scan (scoop/npm/pip/dotnet/PSGallery)';         Color='Yellow';  Tag='outdated' },
             @{ Label='WSL-Verwaltung (Distro, GUI-Apps, WSL Manager)';          Color='Cyan';    Tag='wsl' },
+            @{ Label='winget-Status & Reparatur (App Installer)';               Color='Yellow';  Tag='winget' },
             @{ Label='GUI & Erweiterungen (Chocolatey GUI, UniGetUI, Browser-Ext)'; Color='Green'; Tag='gui' },
             @{ Label='Fehlende Manager installieren';                          Color='Magenta'; Tag='install' },
             @{ Label='Zurueck';                                                Color='DarkGray'; Tag='back' }
@@ -1849,6 +1850,33 @@ function Show-SysPilotPackageManagerMenu {
                 Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
             }
             'wsl'      { Show-SysPilotWslMenu }
+            'winget'   {
+                if (-not (Get-Command Repair-SysPilotWinget -ErrorAction SilentlyContinue)) {
+                    try { Import-Module (Join-Path $script:SysPilotRoot 'modules\SoftwareUpdateCenter.psm1') -Force -ErrorAction Stop } catch {}
+                }
+                $wg = $null
+                if (Get-Command Get-SysPilotWingetExe -ErrorAction SilentlyContinue) { $wg = Get-SysPilotWingetExe }
+                $wh = $null
+                if (Get-Command Get-SysPilotWingetHealth -ErrorAction SilentlyContinue) { $wh = Get-SysPilotWingetHealth }
+                Write-Host "`n  winget.exe: $(if ($wg) { $wg } else { 'nicht gefunden' })" -ForegroundColor Cyan
+                if ($wh) {
+                    Write-Host ("  Fail-Streak: {0}  |  Reparaturen: {1}  |  Letzte: {2}" -f $wh.FailStreak, $wh.RepairCount, $(if ($wh.LastRepair) { $wh.LastRepair } else { '-' })) -ForegroundColor DarkGray
+                }
+                if (Confirm-SysPilot "winget (App Installer) jetzt reparieren/neu installieren?") {
+                    $rep = $false
+                    if (Get-Command Repair-SysPilotWinget -ErrorAction SilentlyContinue) {
+                        $rep = Repair-SysPilotWinget -Reason 'manuell (PM-Menue)'
+                    } else {
+                        Write-Host "  [!] SoftwareUpdateCenter-Modul nicht ladbar" -ForegroundColor Red
+                    }
+                    if ($rep -and (Get-Command Get-SysPilotWingetHealth -ErrorAction SilentlyContinue)) {
+                        $hh = Get-SysPilotWingetHealth
+                        $hh.LastRepair = (Get-Date).ToString('o'); $hh.RepairCount = [int]$hh.RepairCount + 1; $hh.FailStreak = 0
+                        try { $hh | ConvertTo-Json | Set-Content (Get-SysPilotWingetHealthPath) -Encoding UTF8 } catch {}
+                    }
+                }
+                Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            }
             'gui'      { Show-SysPilotPmCompanionsMenu }
             'install'  { Show-SysPilotPackageManagerInstallMenu }
         }

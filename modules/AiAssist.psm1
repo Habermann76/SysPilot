@@ -3160,6 +3160,18 @@ function Get-SysPilotKiActions {
         @{ Id='pm-install-missing'; Label='Fehlende Paketmanager installieren'; Risk='medium'; NeedsAdmin=$false
            Desc='Bietet alle nicht installierten Paketmanager an (Bun, Homebrew, WSL-Distros inkl. apt/dnf-PMs) - SysPilot richtet sie ein.'
            Run={ if (Get-Command Show-SysPilotPackageManagerInstallMenu -ErrorAction SilentlyContinue) { Show-SysPilotPackageManagerInstallMenu; 'PM-Install-Menue geoeffnet.' } else { 'PackageManagers-Modul nicht geladen.' } } }
+        @{ Id='winget-repair'; Label='winget reparieren (App Installer neu installieren)'; Risk='medium'; NeedsAdmin=$false
+           Desc='Installiert den Windows-App-Installer (winget) neu: Appx-Reparatur, Self-Update, msixbundle-Fallback von GitHub. Fuer wiederkehrende winget-Probleme (Downloads stalls, "winget nicht gefunden").'
+           Run={
+               if (-not (Get-Command Repair-SysPilotWinget -ErrorAction SilentlyContinue)) { return 'SoftwareUpdateCenter-Modul nicht geladen.' }
+               $ok = Repair-SysPilotWinget -Reason 'Herbert KiAction winget-repair'
+               if ($ok) {
+                   $v = ''
+                   try { $w = Get-SysPilotWingetExe; if ($w) { $v = "$(& $w --version 2>&1)".Trim() } } catch {}
+                   return "winget repariert$(if($v){" - Version $v"})."
+               }
+               return 'winget-Reparatur fehlgeschlagen - bitte manuell von winget.run installieren.'
+           } }
         @{ Id='browser-research'; Label='Web-Recherche mit eigenem Browser'; Risk='low'; NeedsAdmin=$false
            Desc='Nutzt einen konfigurierten Browser-MCP-Server (BrowserOS, Chrome, Firefox) zum Oeffnen/Lesen von Seiten, dann Zusammenfassung per KI.'
            Run={ Invoke-SysPilotBrowserPageTask -Task 'recherche'; 'Browser-Aufgabe gestartet.' } }

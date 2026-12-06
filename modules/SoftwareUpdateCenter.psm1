@@ -22,6 +22,133 @@ function Get-SysPilotWingetExe {
     return $null
 }
 
+# --- Winget-Selbstheilung -------------------------------------------------
+# Bei wiederholten winget-Problemen (Download-Stall, Timeout, Start-Fehler)
+# automatisch den App-Installer neu installieren. Zustand persistent in
+# winget-health.json, damit der Zaehler ueber Jobs/Restart hinweg gilt.
+
+function Get-SysPilotWingetHealthPath {
+    return (Join-Path $env:LOCALAPPDATA 'SysPilot\winget-health.json')
+}
+
+function Get-SysPilotWingetHealth {
+    $p = Get-SysPilotWingetHealthPath
+    try {
+        if (Test-Path $p) { return (Get-Content $p -Raw -Encoding UTF8 | ConvertFrom-Json) }
+    } catch {}
+    return [pscustomobject]@{ FailStreak = 0; LastFail = ''; LastRepair = ''; RepairCount = 0 }
+}
+
+function Register-SysPilotWingetResult {
+    <# Ok=$true setzt den Fehleri-Streak zurueck, $false erhoeht ihn.
+       Bei Streak >= 2 wird automatisch repariert (siehe Aufrufer). #>
+    param([bool]$Ok)
+    $h = Get-SysPilotWingetHealth
+    if ($Ok) {
+        if ($h.FailStreak -gt 0) {
+            $h.FailStreak = 0
+            try { $h | ConvertTo-Json | Set-Content (Get-SysPilotWingetHealthPath) -Encoding UTF8 } catch {}
+        }
+        return $h
+    }
+    $h.FailStreak = [int]$h.FailStreak + 1
+    $h.LastFail = (Get-Date).ToString('o')
+    try {
+        New-Item -ItemType Directory -Path (Split-Path (Get-SysPilotWingetHealthPath)) -Force | Out-Null
+        $h | ConvertTo-Json | Set-Content (Get-SysPilotWingetHealthPath) -Encoding UTF8
+    } catch {}
+    return $h
+}
+
+function Repair-SysPilotWinget {
+    <# Installiert den Windows-App-Installer (winget) neu. Drei Stufen:
+       1) Paket-Reparatur: Appx-Manifest neu registrieren (behebt
+          kaputte Store-Verknuepfungen/WindowsApps-Links)
+       2) Self-Update: winget upgrade Microsoft.DesktopAppInstaller
+          (funktioniert wenn winget noch startet)
+       3) Fallback: aktuelle msixbundle direkt von GitHub
+          (microsoft/winget-cli releases) per Add-AppxPackage - deckt
+          den Fall "winget startet gar nicht" ab.
+       Gibt $true zurueck wenn winget danach lauffaehig ist. #>
+    param([string]$Reason = '')
+    Write-SysPilotLog "Winget-Reparatur gestartet. Grund: $Reason"
+    Write-Host "`n  [Winget] Reparatur: App Installer wird neu installiert ..." -ForegroundColor Yellow
+    $okBefore = $null
+    # Stufe 1: Re-Register ( PACKAGE reparieren )
+    try {
+        $pkg = Get-AppxPackage -Name 'Microsoft.DesktopAppInstaller' -ErrorAction Stop |
+               Sort-Object Version -Descending | Select-Object -First 1
+        if ($pkg) {
+            $manifest = Join-Path $pkg.InstallLocation 'AppxManifest.xml'
+            if (Test-Path $manifest) {
+                Add-AppxPackage -DisableDevelopmentMode -Register $manifest -ErrorAction Stop
+                Write-SysPilotLog "Winget: Appx-Paket neu registriert ($($pkg.Version))"
+            }
+        }
+    } catch { Write-SysPilotLog "Winget-Reparatur Stufe1 fehlgeschlagen: $($_.Exception.Message)" }
+    # Stufe 2: Self-Update ueber winget (falls lauffaehig)
+    $w = Get-SysPilotWingetExe
+    if ($w) {
+        try {
+            & $w upgrade --id Microsoft.DesktopAppInstaller --exact `
+                --accept-package-agreements --accept-source-agreements `
+                --accept-catalog-agreements --disable-interactivity 2>&1 | Out-Null
+            Write-SysPilotLog "Winget: Self-Update-Kommando ausgefuehrt"
+        } catch {}
+    }
+    # Kurz warten, dann pruefen
+    Start-Sleep -Seconds 3
+    $w = Get-SysPilotWingetExe
+    if ($w) {
+        try {
+            $v = & $w --version 2>&1
+            if ($LASTEXITCODE -eq 0 -and "$v".Trim()) {
+                Write-SysPilotLog "Winget-Reparatur OK (v$v)"
+                Write-Host "  [Winget] Repariert - Version $v" -ForegroundColor Green
+                return $true
+            }
+        } catch {}
+    }
+    # Stufe 3: msixbundle von GitHub installieren
+    try {
+        $url = 'https://github.com/microsoft/winget-cli/releases/latest/download/Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle'
+        $tmp = Join-Path $env:TEMP 'Microsoft.DesktopAppInstaller.msixbundle'
+        Write-SysPilotLog "Winget-Reparatur Stufe3: lade $url"
+        Invoke-WebRequest -Uri $url -OutFile $tmp -UseBasicParsing -TimeoutSec 300
+        Add-AppxPackage -Path $tmp -ErrorAction Stop
+        Remove-Item $tmp -Force -ErrorAction SilentlyContinue
+        Start-Sleep -Seconds 2
+        $w = Get-SysPilotWingetExe
+        if ($w) {
+            $v = & $w --version 2>&1
+            if ($LASTEXITCODE -eq 0 -and "$v".Trim()) {
+                Write-SysPilotLog "Winget-Reparatur OK via msixbundle (v$v)"
+                Write-Host "  [Winget] Neu installiert - Version $v" -ForegroundColor Green
+                return $true
+            }
+        }
+    } catch {
+        Write-SysPilotLog "Winget-Reparatur Stufe3 fehlgeschlagen: $($_.Exception.Message)"
+    }
+    Write-SysPilotLog "Winget-Reparatur ERFOLGLOS"
+    Write-Host "  [Winget] Reparatur fehlgeschlagen - bitte manuell installieren (winget.run)" -ForegroundColor Red
+    return $false
+}
+
+function Test-SysPilotWingetBroken {
+    <# Schnelltest: startet winget.exe und liefert eine Version?
+       Wird von Repair-SysPilotWinget und Diagnose-Menues genutzt. #>
+    $w = Get-SysPilotWingetExe
+    if (-not $w) { return $false }
+    try {
+        $p = Start-Process -FilePath $w -ArgumentList '--version' -PassThru -WindowStyle Hidden `
+             -RedirectStandardOutput "$env:TEMP\wg-ver-out.txt" -RedirectStandardError "$env:TEMP\wg-ver-err.txt"
+        if (-not $p.WaitForExit(20000)) { try { $p.Kill() } catch {}; return $false }
+        $v = (Get-Content "$env:TEMP\wg-ver-out.txt" -Raw -ErrorAction SilentlyContinue)
+        return ($p.ExitCode -eq 0 -and "$v".Trim())
+    } catch { return $false }
+}
+
 function Get-SysPilotChocoExe {
     $c = Get-Command choco.exe -ErrorAction SilentlyContinue
     if ($c) { return $c.Source }
@@ -61,6 +188,31 @@ function Invoke-SysPilotWingetRaw {
     $err = if ($r.Ok) { '' } else { $(if ($r.Error) { $r.Error } else { $tail }) }
     if ($r.Timeout) { Write-SysPilotLog "winget Timeout nach ${TimeoutSec}s: $($argList -join ' ')" }
     if ($r.Aborted) { Write-SysPilotLog "winget abgebrochen: $($argList -join ' ')" }
+    # Winget-Gesundheit: Erfolg setzt Streak zurueck; Timeouts/Abbrueche/
+    # Start-Fehler bei mutierenden Kommandos erhoehen ihn. Ab Streak 2
+    # wird der App-Installer automatisch neu installiert (Self-Repair),
+    # gedrosselt auf max. 1 Reparatur pro 30 Minuten.
+    $verb0 = if ($argList.Count -gt 0) { "$($argList[0])" } else { '' }
+    if ($r.Ok) {
+        [void](Register-SysPilotWingetResult -Ok $true)
+    } elseif ($verb0 -in @('install','upgrade','download','import','repair') -and
+              ($r.Timeout -or $r.Aborted -or "$err" -match 'nicht gefunden|not found|0x80070002|no applicable')) {
+        $h = Register-SysPilotWingetResult -Ok $false
+        $streak = [int]$h.FailStreak
+        $lastRep = $null
+        try { if ($h.LastRepair) { $lastRep = [datetime]$h.LastRepair } } catch {}
+        $repOk = ($null -eq $lastRep) -or ((Get-Date) - $lastRep).TotalMinutes -gt 30
+        if ($streak -ge 2 -and $repOk) {
+            Write-SysPilotLog "winget Fail-Streak $streak - starte automatische Reparatur"
+            $rep = Repair-SysPilotWinget -Reason "Fail-Streak $streak ($verb0)"
+            $hh = Get-SysPilotWingetHealth
+            $hh.LastRepair = (Get-Date).ToString('o')
+            $hh.RepairCount = [int]$hh.RepairCount + 1
+            $hh.FailStreak = 0
+            try { $hh | ConvertTo-Json | Set-Content (Get-SysPilotWingetHealthPath) -Encoding UTF8 } catch {}
+            if ($rep) { Write-SysPilotLog "winget Reparatur erfolgreich - Vorgang kann wiederholt werden" }
+        }
+    }
     return @{ Ok = $r.Ok; Text = $out; Error = $err; ExitCode = $r.ExitCode; Timeout = $r.Timeout; Aborted = $r.Aborted }
 }
 
@@ -4059,6 +4211,17 @@ foreach($row in $sel){
                         if (($now - $lastGrow).TotalSeconds -gt 90) {
                             & $say "  winget download haengt seit 90s ohne Fortschritt - breche ab, lade direkt ..."
                             try { $proc.Kill() } catch {}
+                            # Stall zaehlt als winget-Fehler - bei
+                            # wiederholten Stops automatisch reparieren.
+                            $wh = Register-SysPilotWingetResult -Ok $false
+                            $lr = $null; try { if ($wh.LastRepair) { $lr = [datetime]$wh.LastRepair } } catch {}
+                            if ([int]$wh.FailStreak -ge 2 -and (($null -eq $lr) -or ((Get-Date) - $lr).TotalMinutes -gt 30)) {
+                                & $say "  winget Fail-Streak $($wh.FailStreak) - repariere App Installer ..."
+                                [void](Repair-SysPilotWinget -Reason "Download-Stall Streak $($wh.FailStreak)")
+                                $hh = Get-SysPilotWingetHealth
+                                $hh.LastRepair = (Get-Date).ToString('o'); $hh.RepairCount = [int]$hh.RepairCount + 1; $hh.FailStreak = 0
+                                try { $hh | ConvertTo-Json | Set-Content (Get-SysPilotWingetHealthPath) -Encoding UTF8 } catch {}
+                            }
                             break
                         }
                         # winget puffert Downloads im Cache - die Datei
@@ -4099,7 +4262,16 @@ foreach($row in $sel){
                     $tail = (@($dout -split "`r?`n" | Where-Object { $_.Trim() -ne '' }) | Select-Object -Last 3) -join ' | '
                     $err = "winget download fehlgeschlagen (Exit $code): $tail"
                 }
-            } else { $err='winget nicht gefunden' }
+            } else {
+                $err='winget nicht gefunden'
+                # winget fehlt komplett -> einmalig automatisch installieren
+                # (App-Installer msixbundle), dann $wexe neu aufloesen.
+                & $say "winget nicht gefunden - versuche automatische Installation ..."
+                if (Repair-SysPilotWinget -Reason 'winget nicht gefunden') {
+                    $wexe = Get-SysPilotWingetExe
+                    & $say "winget nach Reparatur verfuegbar: $wexe"
+                }
+            }
             # Fallback: KEIN Auto-Durchprobieren mehr - alle Fundstellen
             # (winget-Manifest-URL, Herbert-KI, Web-Kataloge) werden dem
             # Nutzer als Auswahl vorgelegt (pickdl -> Pfeilmenue ->
@@ -5279,7 +5451,8 @@ Export-ModuleMember -Function Show-SysPilotUpdateCenter, Show-SysPilotUpdateCent
     Get-SysPilotScoopInstalledNames, Get-SysPilotAltManagerCandidates,
     Get-SysPilotSearchTerms, Find-SysPilotChocoRemoteCandidates,
     Find-SysPilotScoopRemoteCandidates, Invoke-SysPilotChocoInstallPkg,
-    Get-SysPilotWingetExe,
+    Get-SysPilotWingetExe, Repair-SysPilotWinget, Register-SysPilotWingetResult,
+    Get-SysPilotWingetHealth, Test-SysPilotWingetBroken,
     Show-SysPilotAltManagerInstallMenu,
     Get-SysPilotWebSourceVersions, Show-SysPilotWebSourceVersionsMenu,
     Get-SysPilotAiPortalHint, Show-SysPilotWebCatalogSearch,
