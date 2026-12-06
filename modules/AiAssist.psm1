@@ -10275,7 +10275,18 @@ function Show-SysPilotPromptPickerWpf {
     param($Owner = $null)
     Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase -ErrorAction SilentlyContinue
     $items = @(Get-SysPilotPromptBibliothek)
-    if ($items.Count -eq 0) { return $null }
+    # Externe Web-Quellen als eigene Kategorie: 'Verwenden' oeffnet
+    # die Seite im Browser (Prompts bleiben extern, kein Import).
+    $ext = @(Get-SysPilotPromptQuellen | ForEach-Object {
+        $gl = @{ free='KOSTENLOS'; signup='gratis+Account'; paid='PAID' }[[string]$_.Group]
+        [pscustomobject]@{ Category='__extern'; Title="[$gl] $($_.Name)"; Text="EXTERNE QUELLE ($gl)`n$($_.Url)`n`nKeine lokale Kopie - 'Verwenden' oeffnet die Seite im Browser."; Url=[string]$_.Url }
+    })
+    # Live-Importe (prompts.chat u.a.) - 24h-Cache, erster Abruf kann
+    #some Sekunden dauern (12MB Markdown).
+    $imp = @()
+    try { $imp = @(Get-SysPilotImportedPrompts) } catch {}
+    $all = @($items) + @($imp) + @($ext)
+    if ($all.Count -eq 0) { return $null }
     $xaml = @"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -10289,11 +10300,12 @@ function Show-SysPilotPromptPickerWpf {
   </Window.Resources>
   <Grid Margin="12">
     <Grid.ColumnDefinitions><ColumnDefinition Width="200"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-    <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-    <ListBox x:Name="LstCat" Grid.Row="0" Background="#FF14141E" BorderBrush="#FF4A4A6A"/>
-    <ListBox x:Name="LstPrm" Grid.Row="0" Grid.Column="2" Background="#FF14141E" BorderBrush="#FF4A4A6A"/>
-    <TextBox x:Name="TxtPrev" Grid.Row="0" Grid.Column="4" Visibility="Collapsed"/>
-    <StackPanel Grid.Row="1" Grid.ColumnSpan="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <TextBox x:Name="TxtSearch" Grid.Row="0" Grid.Column="2" Grid.ColumnSpan="3" Margin="0,0,0,6" Height="24" Padding="6,2" ToolTip="Prompt-Titel filtern (z.B. 'code', 'sql')"/>
+    <ListBox x:Name="LstCat" Grid.Row="1" Background="#FF14141E" BorderBrush="#FF4A4A6A"/>
+    <ListBox x:Name="LstPrm" Grid.Row="1" Grid.Column="2" Background="#FF14141E" BorderBrush="#FF4A4A6A"/>
+    <TextBox x:Name="TxtPrev" Grid.Row="1" Grid.Column="4" Visibility="Collapsed"/>
+    <StackPanel Grid.Row="2" Grid.ColumnSpan="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
       <Button x:Name="BtnUse" Content="Verwenden" ToolTip="Prompt-Text zurueckgeben (z.B. ins Chat-Feld einfuegen)"/>
       <Button x:Name="BtnCopy" Content="Kopieren"/>
       <Button x:Name="BtnClose" Content="Schliessen"/>
@@ -10312,32 +10324,56 @@ function Show-SysPilotPromptPickerWpf {
     $pwin = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader ([xml]$xaml)))
     if ($Owner) { try { if ($Owner.Dispatcher.Thread -eq [System.Threading.Thread]::CurrentThread) { $pwin.Owner = $Owner } } catch {} }
     $pc = @{}
-    foreach ($n in 'LstCat','LstPrm','TxtPrev','BtnUse','BtnCopy','BtnClose') { $pc[$n] = $pwin.FindName($n) }
-    $cats = @($items | ForEach-Object { $_.Category } | Select-Object -Unique)
-    foreach ($c in $cats) { [void]$pc.LstCat.Items.Add($c) }
-    $pick = { param($cat)
+    foreach ($n in 'LstCat','LstPrm','TxtPrev','TxtSearch','BtnUse','BtnCopy','BtnClose') { $pc[$n] = $pwin.FindName($n) }
+    $cats = @($all | ForEach-Object { $_.Category } | Select-Object -Unique)
+    # Lesbare Kategorien-Reihenfolge: lokal, importiert, extern
+    $catLabels = @{ '__extern'='EXTERN (Web-Quellen)'; '__import'='IMPORTIERT (live geholt)' }
+    $ordered = @($cats | Where-Object { $_ -ne '__extern' -and $_ -ne '__import' }) +
+               @($cats | Where-Object { $_ -eq '__import' }) +
+               @($cats | Where-Object { $_ -eq '__extern' })
+    foreach ($c in $ordered) { [void]$pc.LstCat.Items.Add($(if ($catLabels.ContainsKey($c)) { $catLabels[$c] } else { $c })) }
+    $catToKey = @{}; foreach ($c in $ordered) { $catToKey[$(if ($catLabels.ContainsKey($c)) { $catLabels[$c] } else { $c })] = $c }
+    # $cur.Items = alle Prompts der gewaehlten Kategorie,
+    # $cur.Shown = die aktuell gefiltert angezeigten Objekte
+    # (parallel zu LstPrm.Items - Title-Duplikate bleiben eindeutig).
+    $cur = @{ Items=@(); Shown=@() }
+    $applyFilter = {
+        $f = "$($pc.TxtSearch.Text)".Trim()
         $pc.LstPrm.Items.Clear()
-        foreach ($p in @($items | Where-Object { $_.Category -eq $cat })) { [void]$pc.LstPrm.Items.Add($p.Title) }
+        $shown = New-Object System.Collections.ArrayList
+        foreach ($p in $cur.Items) {
+            if ($f -and ([string]$p.Title).IndexOf($f, [StringComparison]::OrdinalIgnoreCase) -lt 0) { continue }
+            [void]$shown.Add($p); [void]$pc.LstPrm.Items.Add($p.Title)
+        }
+        $cur.Shown = @($shown.ToArray())
         $pc.TxtPrev.Text = ''
         if ($pc.LstPrm.Items.Count -gt 0) { $pc.LstPrm.SelectedIndex = 0 }
     }
+    $pick = { param($catLabel)
+        $cat = $catToKey[$catLabel]
+        $cur.Items = @($all | Where-Object { $_.Category -eq $cat })
+        & $applyFilter
+    }
     $showPrev = {
         $i = $pc.LstPrm.SelectedIndex
-        if ($i -lt 0) { return }
-        $cat = "$($pc.LstCat.SelectedItem)"
-        $p = @($items | Where-Object { $_.Category -eq $cat -and $_.Title -eq "$($pc.LstPrm.SelectedItem)" } | Select-Object -First 1)
-        if ($p.Count) { $pc.TxtPrev.Text = $p[0].Text }
+        if ($i -lt 0 -or $i -ge $cur.Shown.Count) { return }
+        $pc.TxtPrev.Text = [string]$cur.Shown[$i].Text
     }
+    $pc.TxtSearch.Add_TextChanged({ & $applyFilter })
     $pc.LstCat.Add_SelectionChanged({ param($s,$e) if ($s.SelectedItem) { & $pick ([string]$s.SelectedItem) } })
     $pc.LstPrm.Add_SelectionChanged({ & $showPrev })
     $pc.BtnCopy.Add_Click({ if ($pc.TxtPrev.Text) { try { [Windows.Clipboard]::SetText($pc.TxtPrev.Text) } catch {} } })
     $result = $null
     $pc.BtnUse.Add_Click({
         $i = $pc.LstPrm.SelectedIndex
-        if ($i -lt 0) { return }
-        $cat = "$($pc.LstCat.SelectedItem)"
-        $p = @($items | Where-Object { $_.Category -eq $cat -and $_.Title -eq "$($pc.LstPrm.SelectedItem)" } | Select-Object -First 1)
-        if ($p.Count) { $script:_promptPickResult = [string]$p[0].Text; $pwin.DialogResult = $true }
+        if ($i -lt 0 -or $i -ge $cur.Shown.Count) { return }
+        $p = $cur.Shown[$i]
+        if ("$($p.Category)" -eq '__extern') {
+            # Externe Quelle: Seite im Browser oeffnen, Dialog bleibt offen
+            try { Open-SysPilotTarget ([string]$p.Url) } catch {}
+            return
+        }
+        $script:_promptPickResult = [string]$p.Text; $pwin.DialogResult = $true
     })
     $pc.BtnClose.Add_Click({ $pwin.DialogResult = $false })
     $script:_promptPickResult = $null
@@ -19371,6 +19407,51 @@ function Get-SysPilotPromptBibliothek {
     return @($items | Where-Object { $_.Text })
 }
 
+function Get-SysPilotImportedPrompts {
+    <# Importiert externe Prompt-Sammlungen, wo sie maschinell
+       abrufbar sind (Raw-Markdown/API). Derzeit: prompts.chat
+       (f/prompts.chat PROMPTS.md, ~12MB, >100 Prompts).
+       Ergebnis wird 24h in prompt-imports.json gecacht.
+       Gibt @(@{Category;Title;Text;Source}) zurueck. #>
+    param([switch]$Refresh)
+    $cache = Join-Path $env:LOCALAPPDATA 'SysPilot\prompt-imports.json'
+    if (-not $Refresh -and (Test-Path $cache)) {
+        try {
+            $cj = Get-Content $cache -Raw -Encoding UTF8 | ConvertFrom-Json
+            $age = ((Get-Date) - [datetime]$cj.fetchedUtc).TotalHours
+            if ($age -lt 24 -and @($cj.prompts).Count -gt 0) {
+                return @($cj.prompts | ForEach-Object { [pscustomobject]@{ Category=[string]$_.category; Title=[string]$_.title; Text=[string]$_.text; Source=[string]$_.source } })
+            }
+        } catch {}
+    }
+    $out = New-Object System.Collections.ArrayList
+    # --- prompts.chat: PROMPTS.md. Aufbau: <details><summary><strong>
+    #     Titel</strong></summary> ... ## Titel ... ```md <prompt> ```
+    #     Regex ueber Bloecke (Datei ist 12MB - Zeilenparse waere
+    #     zu langsam und die ##-Ueberschriften kommen auch in
+    #     TOC/Codeschnipseln vor). ---
+    try {
+        $u = 'https://raw.githubusercontent.com/f/prompts.chat/main/PROMPTS.md'
+        $md = (Invoke-WebRequest $u -TimeoutSec 90 -UseBasicParsing).Content
+        $rx = [regex]'<summary><strong>([^<]{2,140})</strong></summary>[\s\S]*?```md\s*\r?\n([\s\S]*?)```'
+        $seen = @{}
+        foreach ($m in $rx.Matches($md)) {
+            $title = $m.Groups[1].Value.Trim()
+            $t = $m.Groups[2].Value.Trim()
+            if (-not $title -or $t.Length -lt 30 -or $seen.ContainsKey($title)) { continue }
+            $seen[$title] = $true
+            if ($t.Length -gt 8000) { $t = $t.Substring(0,8000) + "`n...[gekuerzt]" }
+            [void]$out.Add([pscustomobject]@{ Category='__import'; Title=$title; Text=$t; Source='prompts.chat' })
+        }
+    } catch {}
+    $list = @($out.ToArray())
+    try {
+        @{ fetchedUtc=(Get-Date).ToUniversalTime().ToString('o'); prompts=@($list | ForEach-Object { @{ category=$_.Category; title=$_.Title; text=$_.Text; source=$_.Source } }) } |
+            ConvertTo-Json -Depth 5 | Set-Content $cache -Encoding UTF8
+    } catch {}
+    return $list
+}
+
 function Show-SysPilotPromptBibliothek {
     <# Prompt-Bibliothek (Anhang A aus "Die Claude AI Bibel"):
        Kategorie -> Prompt -> anzeigen, kopieren oder als
@@ -19426,6 +19507,33 @@ function Show-SysPilotPromptBibliothek {
     }
 }
 
+function Get-SysPilotPromptQuellen {
+    <# Externe Prompt-Datenbanken: kuratierte Web-Quellen,
+       sortiert nach kostenlos/Anmeldung/paid.
+       Gibt @(@{Group;Name;Url}) zurueck. #>
+    return @(
+        @{ Group='free';   Name='prompts.chat - Awesome ChatGPT Prompts (Open Source, riesig)'; Url='https://prompts.chat' }
+        @{ Group='free';   Name='Anthropic Prompt Library (offiziell, fuer Claude)'; Url='https://docs.anthropic.com/en/prompt-library' }
+        @{ Group='free';   Name='Claude Code Prompt Library (offiziell)'; Url='https://code.claude.com/docs/en/prompt-library' }
+        @{ Group='free';   Name='OpenAI Prompt Examples (offiziell)'; Url='https://platform.openai.com/docs/guides/prompt-engineering' }
+        @{ Group='free';   Name='GitHub: f/awesome-chatgpt-prompts'; Url='https://github.com/f/awesome-chatgpt-prompts' }
+        @{ Group='free';   Name='Anthropic Prompt-Engineering-Tutorial (interaktiv)'; Url='https://github.com/anthropics/prompt-eng-interactive-tutorial' }
+        @{ Group='free';   Name='Anthropic Cookbook (Code-Beispiele)'; Url='https://github.com/anthropics/anthropic-cookbook' }
+        @{ Group='free';   Name='dair-ai Prompt Engineering Guide'; Url='https://github.com/dair-ai/Prompt-Engineering-Guide' }
+        @{ Group='free';   Name='awesome-gpt-prompt-engineering (brexhq)'; Url='https://github.com/brexhq/prompt-engineering' }
+        @{ Group='signup'; Name='FlowGPT - Community-Prompts, Personas, Roleplay (gratis, Account)'; Url='https://flowgpt.com' }
+        @{ Group='signup'; Name='PromptHero - Bildprompts Midjourney/SD/DALL-E (gratis, Account fuer mehr)'; Url='https://prompthero.com' }
+        @{ Group='signup'; Name='TopFreePrompts - 30-50k Prompts gratis, Lucy+ $15/Mon. oder $109 lifetime'; Url='https://topfreeprompts.com' }
+        @{ Group='signup'; Name='AIPRM - Browser-Extension, Prompts in ChatGPT (gratis/paid)'; Url='https://www.aiprm.com' }
+        @{ Group='signup'; Name='ShareGPT - geteilte Konversationen/Prompts (gratis)'; Url='https://sharegpt.com' }
+        @{ Group='signup'; Name='Hugging Face: Prompt-Datensaetze'; Url='https://huggingface.co/datasets?search=prompt' }
+        @{ Group='paid';   Name='PromptBase - Prompt-Marktplatz (kaufen/verkaufen, text+bild+video)'; Url='https://promptbase.com' }
+        @{ Group='paid';   Name='PromptPerfect - Prompt-Verbesserer + Bibliothek (Abo)'; Url='https://promptperfect.jina.ai' }
+        @{ Group='paid';   Name='TopFreePrompts PRO - 1 Mio. Prompts ($15/Mon. oder $109 lifetime)'; Url='https://topfreeprompts.com' }
+        @{ Group='paid';   Name='Promptitude - kuratierte Business-Prompts (Abo)'; Url='https://promptitude.com' }
+    )
+}
+
 function Show-SysPilotPromptQuellen {
     <# Externe Prompt-Datenbanken: kuratierte Web-Quellen,
        sortiert nach kostenlos/Anmeldung/paid. #>
@@ -19439,34 +19547,9 @@ function Show-SysPilotPromptQuellen {
         $gm += @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
         $gs = Show-SysPilotArrowMenu -Items $gm -Title 'Prompt-Quellen' -Footer 'Enter = Gruppe, Esc = zurueck'
         if (-not $gs) { return }
-        $set = @{
-            'free' = @(
-                @('prompts.chat - Awesome ChatGPT Prompts (Open Source, riesig)','https://prompts.chat'),
-                @('Anthropic Prompt Library (offiziell, fuer Claude)','https://docs.anthropic.com/en/prompt-library'),
-                @('Claude Code Prompt Library (offiziell)','https://code.claude.com/docs/en/prompt-library'),
-                @('OpenAI Prompt Examples (offiziell)','https://platform.openai.com/docs/guides/prompt-engineering'),
-                @('GitHub: f/awesome-chatgpt-prompts','https://github.com/f/awesome-chatgpt-prompts'),
-                @('Anthropic Prompt-Engineering-Tutorial (interaktiv)','https://github.com/anthropics/prompt-eng-interactive-tutorial'),
-                @('Anthropic Cookbook (Code-Beispiele)','https://github.com/anthropics/anthropic-cookbook'),
-                @('dair-ai Prompt Engineering Guide','https://github.com/dair-ai/Prompt-Engineering-Guide'),
-                @('awesome-gpt-prompt-engineering (brexhq)','https://github.com/brexhq/prompt-engineering')
-            )
-            'signup' = @(
-                @('FlowGPT - Community-Prompts, Personas, Roleplay (gratis, Account)','https://flowgpt.com'),
-                @('PromptHero - Bildprompts Midjourney/SD/DALL-E (gratis, Account fuer mehr)','https://prompthero.com'),
-                @('TopFreePrompts - 30-50k Prompts gratis, Lucy+ $15/Mon. oder $109 lifetime','https://topfreeprompts.com'),
-                @('AIPRM - Browser-Extension, Prompts in ChatGPT (gratis/paid)','https://www.aiprm.com'),
-                @('ShareGPT - geteilte Konversationen/Prompts (gratis)','https://sharegpt.com'),
-                @('Hugging Face: Prompt-Datensaetze (z.B. fka/awesome-chatgpt-prompts)','https://huggingface.co/datasets?search=prompt')
-            )
-            'paid' = @(
-                @('PromptBase - Prompt-Marktplatz (kaufen/verkaufen, text+bild+video)','https://promptbase.com'),
-                @('PromptPerfect - Prompt-Verbesserer + Bibliothek (Abo)','https://promptperfect.jina.ai'),
-                @('TopFreePrompts PRO - 1 Mio. Prompts ($15/Mon. oder $109 lifetime)','https://topfreeprompts.com'),
-                @('Promptitude - kuratierte Business-Prompts (Abo)','https://promptitude.com')
-            )
-        }
-        $lm = foreach ($l in $set[$gs]) { @{ Label=$l[0]; Color='Cyan'; Tag=$l[1] } }
+        $set = @{}
+        foreach ($q in @(Get-SysPilotPromptQuellen)) { $set[$q.Group] += ,@($q.Name, $q.Url) }
+        $lm = foreach ($l in @($set[$gs])) { @{ Label=$l[0]; Color='Cyan'; Tag=$l[1] } }
         $lm += @{ Label='Zurueck zu Gruppen'; Color='DarkGray'; Tag=$null }
         $u = Show-SysPilotArrowMenu -Items $lm -Title $gs -Footer 'Enter = oeffnen, Esc = zurueck'
         if ($u) { Open-SysPilotTarget $u }
@@ -19679,7 +19762,7 @@ Export-ModuleMember -Function `
     Remove-SysPilotKnowledgeEntry, Find-SysPilotKnowledgeEntries, Get-SysPilotKnowledgePromptBlock, `
     Get-SysPilotKnowledgeConfig, Set-SysPilotKnowledgeConfig, Sync-SysPilotKnowledge, `
     Show-SysPilotKnowledgeMenu, Show-SysPilotKnowledgeJoinWizard, Show-SysPilotKnowledgeOwnerSetup, `
-    Get-SysPilotPromptBibliothek, Show-SysPilotPromptBibliothek, Show-SysPilotPromptQuellen, Show-SysPilotPromptPickerWpf, `
+    Get-SysPilotPromptBibliothek, Get-SysPilotImportedPrompts, Get-SysPilotPromptQuellen, Show-SysPilotPromptBibliothek, Show-SysPilotPromptQuellen, Show-SysPilotPromptPickerWpf, `
     Get-SysPilotMetasploitStatus, Show-SysPilotMetasploitMenu, `
     Get-SysPilotAndroidFlashTools, Show-SysPilotAndroidFlashMenu, `
     Show-SysPilotEnigma2Menu, `
