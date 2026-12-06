@@ -86,15 +86,21 @@ function Repair-SysPilotWinget {
             }
         }
     } catch { Write-SysPilotLog "Winget-Reparatur Stufe1 fehlgeschlagen: $($_.Exception.Message)" }
-    # Stufe 2: Self-Update ueber winget (falls lauffaehig)
+    # Stufe 2: Self-Update ueber winget (falls lauffaehig).
+    # WICHTIG: die winget-ID lautet Microsoft.AppInstaller
+    # (Microsoft.DesktopAppInstaller ist die PackageFamilyName, nicht
+    # die Katalog-ID - damit findet winget "kein installiertes Paket").
     $w = Get-SysPilotWingetExe
     if ($w) {
-        try {
-            & $w upgrade --id Microsoft.DesktopAppInstaller --exact `
-                --accept-package-agreements --accept-source-agreements `
-                --accept-catalog-agreements --disable-interactivity 2>&1 | Out-Null
-            Write-SysPilotLog "Winget: Self-Update-Kommando ausgefuehrt"
-        } catch {}
+        foreach ($wid in @('Microsoft.AppInstaller','Microsoft.DesktopAppInstaller')) {
+            try {
+                & $w upgrade --id $wid --exact `
+                    --accept-package-agreements --accept-source-agreements `
+                    --disable-interactivity 2>&1 | Out-Null
+                Write-SysPilotLog "Winget: Self-Update-Kommando ausgefuehrt ($wid)"
+                break
+            } catch {}
+        }
     }
     # Kurz warten, dann pruefen
     Start-Sleep -Seconds 3
@@ -109,12 +115,21 @@ function Repair-SysPilotWinget {
             }
         } catch {}
     }
-    # Stufe 3: msixbundle von GitHub installieren
+    # Stufe 3: msixbundle von GitHub installieren. Download ueber die
+    # SysPilot-Engine (aria2/Segmente - der Browser-beweisene Pfad),
+    # Invoke-WebRequest nur als Fallback.
     try {
         $url = 'https://github.com/microsoft/winget-cli/releases/latest/download/Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle'
         $tmp = Join-Path $env:TEMP 'Microsoft.DesktopAppInstaller.msixbundle'
         Write-SysPilotLog "Winget-Reparatur Stufe3: lade $url"
-        Invoke-WebRequest -Uri $url -OutFile $tmp -UseBasicParsing -TimeoutSec 300
+        $dlOk = $false
+        if (Get-Command Invoke-SysPilotFileDownload -ErrorAction SilentlyContinue) {
+            $dlOk = Invoke-SysPilotFileDownload -Url $url -OutFile $tmp -Label 'winget msixbundle' -TimeoutSec 600 -Title 'Winget-Reparatur'
+        }
+        if (-not $dlOk -or -not (Test-Path $tmp) -or (Get-Item $tmp).Length -lt 1MB) {
+            if (Test-Path $tmp) { Remove-Item $tmp -Force -ErrorAction SilentlyContinue }
+            Invoke-WebRequest -Uri $url -OutFile $tmp -UseBasicParsing -TimeoutSec 300
+        }
         Add-AppxPackage -Path $tmp -ErrorAction Stop
         Remove-Item $tmp -Force -ErrorAction SilentlyContinue
         Start-Sleep -Seconds 2
@@ -4191,6 +4206,16 @@ foreach($row in $sel){
                 # sichtbar -> Fortschritt im Protokoll.
                 $outF = Join-Path $dlDir '_out.txt'; $errF = Join-Path $dlDir '_err.txt'
                 $proc = $null
+                # WICHTIG: winget lädt NICHT direkt ins --download-directory,
+                # sondern per DeliveryOptimization in %TEMP%\WinGet\<id>\
+                # DO*.tmp und kopiert erst am Ende. Wer nur dlDir pollt,
+                # sieht 0 MB und killtfunctional downloads nach 90s
+                # (False-Positive!). Baseline merken, dann Differenz zaehlen.
+                $wgCacheDir = Join-Path $env:TEMP 'WinGet'
+                $wgBaseMB = 0.0
+                if (Test-Path $wgCacheDir) {
+                    try { $wgBaseMB = ((Get-ChildItem $wgCacheDir -Recurse -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum / 1MB) } catch {}
+                }
                 try {
                     $proc = Start-Process -FilePath $wexe -ArgumentList $dargs -PassThru -WindowStyle Hidden -RedirectStandardOutput $outF -RedirectStandardError $errF
                 } catch { $err = "winget download Start fehlgeschlagen: $($_.Exception.Message)" }
@@ -4203,13 +4228,27 @@ foreach($row in $sel){
                         Get-ChildItem $dlDir -Recurse -File -ErrorAction SilentlyContinue |
                             Where-Object { $_.Name -notin @('_out.txt','_err.txt') } |
                             ForEach-Object { $mb += ($_.Length / 1MB) }
+                        # DeliveryOptimization-Cache mitzaehlen (Wachstum
+                        # seit Download-Start = echter Fortschritt)
+                        if (Test-Path $wgCacheDir) {
+                            $wgNow = 0.0
+                            Get-ChildItem $wgCacheDir -Recurse -File -ErrorAction SilentlyContinue |
+                                ForEach-Object { $wgNow += ($_.Length / 1MB) }
+                            $mb += [Math]::Max(0.0, $wgNow - $wgBaseMB)
+                        }
                         if ([math]::Abs($mb - $lastMb) -ge 0.5) { $lastMb = $mb; $lastGrow = Get-Date; & $say ("  Download: {0:N1} MB" -f $mb) }
-                        # Stall-Erkennung: winget puffert Downloads im Cache
-                        # und kann trotzdem ewig bei 0 MB haengen (z.B.
-                        # mega.nz) - dann abbrechen und direkt laden.
+                        # Stall-Erkennung: zwei Kriterien -
+                        #  a) 90s ohne >=0.5MB Wachstum (echter Haenger)
+                        #  b) laenger als 120s UND Durchschnitts-Speed
+                        #     unter ~50KB/s (z.B. mega.nz-Drossel ~20KB/s)
                         $now = Get-Date
-                        if (($now - $lastGrow).TotalSeconds -gt 90) {
-                            & $say "  winget download haengt seit 90s ohne Fortschritt - breche ab, lade direkt ..."
+                        $elapsed = ($now - $t0).TotalSeconds
+                        $avgKbs = if ($elapsed -gt 0) { ($mb * 1024) / $elapsed } else { 9999 }
+                        $stalled = (($now - $lastGrow).TotalSeconds -gt 90) -or
+                                   ($elapsed -gt 120 -and $mb -ge 5 -and $avgKbs -lt 50)
+                        if ($stalled) {
+                            $why = $(if (($now - $lastGrow).TotalSeconds -gt 90) { 'keine Fortschritt seit 90s' } else { "nur $([math]::Round($avgKbs)) KB/s" })
+                            & $say "  winget download zu langsam ($why) - breche ab, lade direkt ..."
                             try { $proc.Kill() } catch {}
                             # Stall zaehlt als winget-Fehler - bei
                             # wiederholten Stops automatisch reparieren.
