@@ -1031,6 +1031,11 @@ function Update-SysPilotKiProviderList {
         }
     } catch {}
     $script:kiProvList = $list
+    $planKeep = ''
+    if ($ctrl.CmbKiPlanProvider) {
+        $planKeep = "$($ctrl.CmbKiPlanProvider.SelectedItem.Name)"
+        $ctrl.CmbKiPlanProvider.ItemsSource = @($list)
+    }
     $ctrl.CmbKiProvider.ItemsSource = $list
     $ctrl.CmbKiProvider.DisplayMemberPath = 'Label'
     if ($ctrl.CmbKiProvider.SelectedIndex -lt 0 -or $ctrl.CmbKiProvider.SelectedItem -eq $null) {
@@ -1045,18 +1050,29 @@ function Update-SysPilotKiProviderList {
             if ($last.Model) { $script:kiPendingModel = $last.Model }
         }
     } catch {}
+    # Plan-Auswahl ebenfalls erhalten (ItemsSource-Reset wuerde sie sonst
+    # auf 'Auto' zuruecksetzen und Save-SysPilotKiPlanSelection leeren)
+    if ($planKeep -and $ctrl.CmbKiPlanProvider) {
+        try {
+            $hitP = @($ctrl.CmbKiPlanProvider.Items | Where-Object { $_.Name -eq $planKeep } | Select-Object -First 1)
+            if ($hitP.Count -gt 0) { $ctrl.CmbKiPlanProvider.SelectedItem = $hitP[0] }
+        } catch {}
+    }
     Update-SysPilotKiRouteLabel
 }
 $script:kiMdlTimer.Add_Tick({
     if (-not $script:kiMdlJob -or $script:kiMdlJob.State -eq 'Running') { return }
     $script:kiMdlTimer.Stop()
     try {
-        $ids = @(Receive-Job $script:kiMdlJob -ErrorAction Stop)
+        $rawIds = @(Receive-Job $script:kiMdlJob -ErrorAction Stop)
+        $mdlErr = @($rawIds | Where-Object { "$_" -like '__ERR__:*' } | ForEach-Object { "$_" -replace '^__ERR__:','' } | Select-Object -First 1)
+        $ids = @($rawIds | Where-Object { "$_" -notlike '__ERR__:*' })
         $ctrl.CmbKiModel.ItemsSource = $ids
         if ($ids.Count -gt 0) {
             $pref = @($ids | Where-Object { $_ -match '(?i)free|mini|flash|small|8b|7b|instruct' } | Select-Object -First 1)
             $ctrl.CmbKiModel.Text = $(if ($pref) { $pref } else { $ids[0] })
         }
+        if ($mdlErr.Count -gt 0) { $ctrl.TxtKiRoute.Text = "Route: Modelle nicht ladbar - $($mdlErr[0])"; $ctrl.TxtKiRoute.Foreground = '#FFFF8A80' }
         if ($script:kiPendingModel) { $ctrl.CmbKiModel.Text = $script:kiPendingModel; $script:kiPendingModel = $null }
     } catch {}
     Remove-Job $script:kiMdlJob -Force -ErrorAction SilentlyContinue
@@ -1076,10 +1092,21 @@ $ctrl.CmbKiProvider.Add_SelectionChanged({
         Import-Module (Join-Path $modDir 'Common.psm1') -Force -WarningAction SilentlyContinue
         $pr = [pscustomobject]@{ Name=$p.Name; BaseUrl=$p.BaseUrl; Model=$p.Model; ApiKey=$p.ApiKey; Kind=$p.Kind }
         $r = Get-SysPilotAiProviderModels -Provider $pr -TimeoutSec 12
+        if (@($r.Models).Count -eq 0) { Write-Output ("__ERR__:" + $(if ($r.Error) { [string]$r.Error } else { 'keine Modelle in /models' })) }
         foreach ($m in @($r.Models)) { Write-Output $m.Id }
         if ($r.Models.Count -eq 0 -and $pr.Model) { Write-Output $pr.Model }
     } -ArgumentList $script:Root,$provObj
     $script:kiMdlTimer.Start()
+})
+# Dropdown-Oeffnen: Providerliste frisch laden - Provider, die waehrend
+# das Panel offen ist konfiguriert wurden, erscheinen sofort.
+$ctrl.CmbKiProvider.Add_DropDownOpened({
+    try {
+        $cur = "$($ctrl.CmbKiProvider.SelectedItem.Name)"
+        Update-SysPilotKiProviderList
+        $hit = @($ctrl.CmbKiProvider.Items | Where-Object { $_.Name -eq $cur } | Select-Object -First 1)
+        if ($hit.Count -gt 0) { $ctrl.CmbKiProvider.SelectedItem = $hit[0] }
+    } catch {}
 })
 Update-SysPilotKiProviderList
 
@@ -1094,12 +1121,15 @@ $script:kiPlanMdlTimer.Add_Tick({
     if (-not $script:kiPlanMdlJob -or $script:kiPlanMdlJob.State -eq 'Running') { return }
     $script:kiPlanMdlTimer.Stop()
     try {
-        $ids = @(Receive-Job $script:kiPlanMdlJob -ErrorAction Stop)
+        $rawIds = @(Receive-Job $script:kiPlanMdlJob -ErrorAction Stop)
+        $mdlErr = @($rawIds | Where-Object { "$_" -like '__ERR__:*' } | ForEach-Object { "$_" -replace '^__ERR__:','' } | Select-Object -First 1)
+        $ids = @($rawIds | Where-Object { "$_" -notlike '__ERR__:*' })
         $ctrl.CmbKiPlanModel.ItemsSource = $ids
         if ($ids.Count -gt 0) {
             $pref = @($ids | Where-Object { $_ -match '(?i)free|mini|flash|small|8b|7b|instruct' } | Select-Object -First 1)
             $ctrl.CmbKiPlanModel.Text = $(if ($pref) { $pref } else { $ids[0] })
         }
+        if ($mdlErr.Count -gt 0) { $ctrl.TxtKiRoute.Text = "Route: Plan-Modelle nicht ladbar - $($mdlErr[0])"; $ctrl.TxtKiRoute.Foreground = '#FFFF8A80' }
         if ($script:kiPlanPendingModel) { $ctrl.CmbKiPlanModel.Text = $script:kiPlanPendingModel; $script:kiPlanPendingModel = $null }
         Save-SysPilotKiPlanSelection
     } catch {}
@@ -1130,6 +1160,7 @@ function Update-SysPilotKiPlanModelList {
         Import-Module (Join-Path $modDir 'Common.psm1') -Force -WarningAction SilentlyContinue
         $pr = [pscustomobject]@{ Name=$p.Name; BaseUrl=$p.BaseUrl; Model=$p.Model; ApiKey=$p.ApiKey; Kind=$p.Kind }
         $r = Get-SysPilotAiProviderModels -Provider $pr -TimeoutSec 12
+        if (@($r.Models).Count -eq 0) { Write-Output ("__ERR__:" + $(if ($r.Error) { [string]$r.Error } else { 'keine Modelle in /models' })) }
         foreach ($m in @($r.Models)) { Write-Output $m.Id }
         if ($r.Models.Count -eq 0 -and $pr.Model) { Write-Output $pr.Model }
     } -ArgumentList $script:Root,$provObj
@@ -1153,6 +1184,14 @@ $ctrl.CmbKiPlanProvider.Add_SelectionChanged({
     Save-SysPilotKiPlanSelection
 })
 $ctrl.CmbKiPlanModel.Add_LostFocus({ Save-SysPilotKiPlanSelection })
+$ctrl.CmbKiPlanProvider.Add_DropDownOpened({
+    try {
+        $cur = "$($ctrl.CmbKiPlanProvider.SelectedItem.Name)"
+        Update-SysPilotKiProviderList
+        $hit = @($ctrl.CmbKiPlanProvider.Items | Where-Object { $_.Name -eq $cur } | Select-Object -First 1)
+        if ($hit.Count -gt 0) { $ctrl.CmbKiPlanProvider.SelectedItem = $hit[0] }
+    } catch {}
+})
 # Gespeicherte Plan-Auswahl beim Start wiederherstellen
 try {
     $plan0 = Get-SysPilotAiPlanSelection

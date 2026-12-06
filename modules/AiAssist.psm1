@@ -8335,9 +8335,16 @@ function Show-SysPilotAiModelPicker {
         if (-not $script:pkMdlJob -or $script:pkMdlJob.State -ne 'Completed') { return }
         $mdlTimer.Stop()
         try {
-            $script:pkAllModels = @(Receive-Job $script:pkMdlJob -ErrorAction Stop)
-            & $applyModelFilter
-            & $setStatus "$($script:pkAllModels.Count) Modelle geladen (gefiltert: $($mc.CmbFilter.SelectedItem.L))" '#FF7FBF7F'
+            $rawMdl = @(Receive-Job $script:pkMdlJob -ErrorAction Stop)
+            $pkErr = @($rawMdl | Where-Object { "$_" -like '__ERR__:*' } | ForEach-Object { "$_" -replace '^__ERR__:','' } | Select-Object -First 1)
+            $script:pkAllModels = @($rawMdl | Where-Object { "$_" -isnot [string] -or "$_" -notlike '__ERR__:*' })
+            if ($pkErr.Count -gt 0) {
+                & $applyModelFilter
+                & $setStatus "Modelle nicht ladbar: $($pkErr[0])" '#FFFF8A80'
+            } else {
+                & $applyModelFilter
+                & $setStatus "$($script:pkAllModels.Count) Modelle geladen (gefiltert: $($mc.CmbFilter.SelectedItem.L))" '#FF7FBF7F'
+            }
         } catch { & $setStatus "Modelle nicht ladbar: $($_.Exception.Message)" '#FFFF8A80' }
         Remove-Job $script:pkMdlJob -Force -ErrorAction SilentlyContinue
         $script:pkMdlJob = $null
@@ -8356,7 +8363,12 @@ function Show-SysPilotAiModelPicker {
                 $mp = Join-Path $dir $m
                 if (Test-Path $mp) { try { Import-Module $mp -Force -WarningAction SilentlyContinue } catch {} }
             }
-            @(Get-SysPilotAiRankedModels -Provider $provObj -Top 200 -TimeoutSec 15)
+            $rk = @(Get-SysPilotAiRankedModels -Provider $provObj -Top 200 -TimeoutSec 15)
+            if ($rk.Count -eq 0) {
+                $ml = Get-SysPilotAiProviderModels -Provider $provObj -TimeoutSec 15
+                Write-Output ("__ERR__:" + $(if ($ml.Error) { [string]$ml.Error } else { 'keine Modelle in /models' }))
+            }
+            $rk
         } -ArgumentList $modDir, $prov
         $mdlTimer.Start()
     }
@@ -9770,20 +9782,27 @@ function Show-SysPilotHerbertAssistant {
     # Alle aktiven Provider + lokale Presets auch dann anzeigen, wenn
     # der Port gerade zu ist (marker '(Port zu?)' - Fallback-Kette
     # fingert den Ausfall ab, direkter Aufruf zeigt klare Fehlermeldung).
-    $provList = @()
-    try {
-        $seenNames = @{}
-        foreach ($p in @(Get-SysPilotAiProviders | Where-Object { $_.Enabled })) {
-            $provList += [pscustomobject]@{ Name=$p.Name; Label=$p.Name; Prov=$p }
-            $seenNames[$p.Name.ToLower()] = $true
-        }
-        foreach ($d in @(Get-SysPilotAiProviderDefaults)) {
-            if (-not $seenNames.ContainsKey($d.Name.ToLower())) {
-                $provList += [pscustomobject]@{ Name=$d.Name; Label="$($d.Name) (Port zu?)"; Prov=$null }
+    # Providerliste baubar (DropDown-Oeffnen refresht - neu konfigurierte
+    # Provider erscheinen sofort, Auswahl bleibt erhalten).
+    $buildProvList = {
+        $l = @()
+        try {
+            $seenNames = @{}
+            foreach ($p in @(Get-SysPilotAiProviders | Where-Object { $_.Enabled })) {
+                $l += [pscustomobject]@{ Name=$p.Name; Label=$p.Name; Prov=$p }
+                $seenNames[$p.Name.ToLower()] = $true
             }
-        }
-    } catch { $provList = @() }
-    $provList = @([pscustomobject]@{ Name=''; Label='Auto (Fallback-Kette)'; Prov=$null }) + @($provList)
+            foreach ($d in @(Get-SysPilotAiProviderDefaults)) {
+                if (-not $seenNames.ContainsKey($d.Name.ToLower())) {
+                    $l += [pscustomobject]@{ Name=$d.Name; Label="$($d.Name) (Port zu?)"; Prov=$null }
+                }
+            }
+        } catch { $l = @() }
+        $all = @([pscustomobject]@{ Name=''; Label='Auto (Fallback-Kette)'; Prov=$null }) + @($l)
+        return $all
+    }
+    $provList = @(& $buildProvList)
+    $script:_herbProvList = $provList
     $fc.CmbProvider.DisplayMemberPath = 'Label'
     $fc.CmbProvider.ItemsSource = $provList
     $fc.CmbProvider.SelectedIndex = 0
@@ -9796,6 +9815,25 @@ function Show-SysPilotHerbertAssistant {
             if ($last.Model) { $script:_herbPendingModel = $last.Model }
         }
     } catch {}
+    # DropDown-Oeffnen: Providerliste frisch laden (Auswahl bleibt)
+    $refreshHerbProvLists = {
+        param([string]$keepName, $combo)
+        try {
+            $keepMain = "$($fc.CmbProvider.SelectedItem.Name)"
+            $script:_herbProvList = @(& $buildProvList)
+            $fc.CmbProvider.ItemsSource = $script:_herbProvList
+            if ($fc.CmbPlanProvider) { $fc.CmbPlanProvider.ItemsSource = @($script:_herbProvList | Where-Object { $_.Name }) }
+            $hitM = @($fc.CmbProvider.Items | Where-Object { $_.Name -eq $keepMain } | Select-Object -First 1)
+            if ($hitM.Count -gt 0) { $fc.CmbProvider.SelectedItem = $hitM[0] }
+            if ($keepName) {
+                $hit = @($combo.Items | Where-Object { $_.Name -eq $keepName } | Select-Object -First 1)
+                if ($hit.Count -gt 0) { $combo.SelectedItem = $hit[0] }
+            }
+        } catch {}
+    }
+    $fc.CmbProvider.Add_DropDownOpened({
+        & $refreshHerbProvLists -keepName "$($fc.CmbProvider.SelectedItem.Name)" -combo $fc.CmbProvider
+    })
 
     # Agent-Profil (PocketAI/Layla-Style): Persona + Erinnerungen + Modell-Rolle
     try {
@@ -9819,6 +9857,7 @@ function Show-SysPilotHerbertAssistant {
             Import-Module (Join-Path $modDir 'AiAssist.psm1') -Force -WarningAction SilentlyContinue
             $pr = [pscustomobject]@{ Name=$p.Name; BaseUrl=$p.BaseUrl; Model=$p.Model; ApiKey=$p.ApiKey; Kind=$p.Kind }
             $r = Get-SysPilotAiProviderModels -Provider $pr -TimeoutSec 12
+            if (@($r.Models).Count -eq 0) { Write-Output ("__ERR__:" + $(if ($r.Error) { [string]$r.Error } else { 'keine Modelle in /models' })) }
             foreach ($m in @($r.Models)) { Write-Output $m.Id }
             if ($r.Models.Count -eq 0 -and $pr.Model) { Write-Output $pr.Model }
         } -ArgumentList $modDir, $provObj.Prov
@@ -9828,12 +9867,15 @@ function Show-SysPilotHerbertAssistant {
             if ($script:_herbMdlJob.State -eq 'Running') { return }
             $script:_herbMdlTimer.Stop()
             try {
-                $ids = @(Receive-Job $script:_herbMdlJob -ErrorAction Stop)
+                $rawIds = @(Receive-Job $script:_herbMdlJob -ErrorAction Stop)
+                $mdlErr = @($rawIds | Where-Object { "$_" -like '__ERR__:*' } | ForEach-Object { "$_" -replace '^__ERR__:','' } | Select-Object -First 1)
+                $ids = @($rawIds | Where-Object { "$_" -notlike '__ERR__:*' })
                 $fc.CmbModel.ItemsSource = $ids
                 if ($ids.Count -gt 0) {
                     $pref = @($ids | Where-Object { $_ -match '(?i)free|mini|flash|small|8b|7b|instruct' } | Select-Object -First 1)
                     $fc.CmbModel.Text = $(if ($pref) { $pref } else { $ids[0] })
                 }
+                if ($mdlErr.Count -gt 0) { try { & $setStatus "Modelle nicht ladbar: $($mdlErr[0])" '#FFFF8A80' } catch {} }
                 if ($script:_herbPendingModel) { $fc.CmbModel.Text = $script:_herbPendingModel; $script:_herbPendingModel = $null }
             } catch {}
             Remove-Job $script:_herbMdlJob -Force -ErrorAction SilentlyContinue
@@ -9895,12 +9937,15 @@ function Show-SysPilotHerbertAssistant {
         if (-not $script:_herbPlanMdlJob -or $script:_herbPlanMdlJob.State -eq 'Running') { return }
         $script:_herbPlanMdlTimer.Stop()
         try {
-            $ids = @(Receive-Job $script:_herbPlanMdlJob -ErrorAction Stop)
+            $rawIds = @(Receive-Job $script:_herbPlanMdlJob -ErrorAction Stop)
+            $mdlErr = @($rawIds | Where-Object { "$_" -like '__ERR__:*' } | ForEach-Object { "$_" -replace '^__ERR__:','' } | Select-Object -First 1)
+            $ids = @($rawIds | Where-Object { "$_" -notlike '__ERR__:*' })
             $fc.CmbPlanModel.ItemsSource = $ids
             if ($ids.Count -gt 0) {
                 $pref = @($ids | Where-Object { $_ -match '(?i)free|mini|flash|small|8b|7b|instruct' } | Select-Object -First 1)
                 $fc.CmbPlanModel.Text = $(if ($pref) { $pref } else { $ids[0] })
             }
+            if ($mdlErr.Count -gt 0) { try { & $setStatus "Plan-Modelle nicht ladbar: $($mdlErr[0])" '#FFFF8A80' } catch {} }
             if ($script:_herbPlanPendingModel) { $fc.CmbPlanModel.Text = $script:_herbPlanPendingModel; $script:_herbPlanPendingModel = $null }
             & $savePlanSel
         } catch {}
@@ -9929,6 +9974,7 @@ function Show-SysPilotHerbertAssistant {
             Import-Module (Join-Path $modDir 'Common.psm1') -Force -WarningAction SilentlyContinue
             $pr = [pscustomobject]@{ Name=$p.Name; BaseUrl=$p.BaseUrl; Model=$p.Model; ApiKey=$p.ApiKey; Kind=$p.Kind }
             $r = Get-SysPilotAiProviderModels -Provider $pr -TimeoutSec 12
+            if (@($r.Models).Count -eq 0) { Write-Output ("__ERR__:" + $(if ($r.Error) { [string]$r.Error } else { 'keine Modelle in /models' })) }
             foreach ($m in @($r.Models)) { Write-Output $m.Id }
             if ($r.Models.Count -eq 0 -and $pr.Model) { Write-Output $pr.Model }
         } -ArgumentList $modDir, $provObj.Prov
@@ -9946,13 +9992,16 @@ function Show-SysPilotHerbertAssistant {
     })
     # Plan-Provider-Liste: alle Provider außer 'Auto' (Plan braucht
     # eine konkrete Route)
-    $planProvList = @($provList | Where-Object { $_.Name })
+    $planProvList = @($script:_herbProvList | Where-Object { $_.Name })
     $fc.CmbPlanProvider.ItemsSource = $planProvList
     $fc.CmbPlanProvider.DisplayMemberPath = 'Label'
     $fc.CmbPlanProvider.Add_SelectionChanged({
         $sel = $fc.CmbPlanProvider.SelectedItem
         & $loadPlanModels $(if ($sel) { $sel.Prov } else { $null })
         & $savePlanSel
+    })
+    $fc.CmbPlanProvider.Add_DropDownOpened({
+        & $refreshHerbProvLists -keepName "$($fc.CmbPlanProvider.SelectedItem.Name)" -combo $fc.CmbPlanProvider
     })
     $fc.CmbPlanModel.Add_LostFocus({ & $savePlanSel })
     # Gespeicherte Plan-Auswahl beim Start wiederherstellen
