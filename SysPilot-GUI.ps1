@@ -1069,6 +1069,7 @@ foreach ($e in @(
     @{ L='Security-Lab (Kali Linux in WSL + unzensierte Modelle)'; K='seclab' },
     @{ L='RSS-Center (Miniflux Self-Host, Feeds, Client-Setup)'; K='rsscenter' },
     @{ L='Herbert-API + MCP (Provider fuer VS Code/Cline)'; K='herbertapimenu' },
+    @{ L='TEAM-WISSEN + Discord-Bot (lokal/Team-Sync, Bot-Setup)'; K='wissen' },
     @{ L='Selbsttest (SysPilot + Herbert)'; K='selftest' },
     @{ L='Debug-Report an GitHub melden'; K='debugreport' },
     @{ L='Vollmenue (Konsolen-Variante)'; K='kiassist' },

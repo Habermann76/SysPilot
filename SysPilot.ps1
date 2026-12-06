@@ -360,6 +360,7 @@ function Show-SysPilotMenu {
         @{ Label = 'KI-ASSISTENZ (Chat, Provider, kostenlose Cloud-KIs)'; Color = 'Green'; Tag = 'kiassist' }
         @{ Label = 'MCP-SERVER (desktop-commander, powershell, github, browseros)'; Color = 'Cyan'; Tag = 'mcp' }
         @{ Label = 'HERBERT-API + MCP (Provider + MCP fuer VS Code/Cline)'; Color = 'Green'; Tag = 'herbertapimenu' }
+        @{ Label = 'HERBERT-WISSEN + TEAM (lokal/Team-Sync, Discord-Bot-Setup)'; Color = 'Magenta'; Tag = 'wissen' }
         @{ Label = 'TASK-MANAGER (Prozesse: Liste, beenden, starten, analysieren)'; Color = 'Yellow'; Tag = 'procs' }
         @{ Label = 'SPEICHER-ANALYSE (pagefile, hiberfil, Temp, WinSxS)'; Color = 'Cyan'; Tag = 'storage' }
         @{ Label = 'PC-ANALYSE (CPU, RAM, GPU, Mainboard, Laufwerke)'; Color = 'Cyan'; Tag = 'hardware' }
@@ -838,6 +839,7 @@ function Invoke-SysPilotTool {
         }
         'herbertmcp'   { Invoke-SysPilotHerbertMcpStdio; return }
         'herbertapimenu'{ Show-SysPilotHerbertApiMenu; return }
+        'wissen'       { Show-SysPilotKnowledgeMenu; return }
         'yscout'       { Show-SysPilotYoutubeKeyScout; return }
         'selftest'     { Test-SysPilotHealth; Read-SysPilotChoice 'Weiter mit Enter' | Out-Null; return }
         'debugreport'  { Send-SysPilotDebugReport; return }
