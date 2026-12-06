@@ -9277,22 +9277,49 @@ function Get-SysPilotHerbertAgents {
         @{ Id='schreiben'; Name='Schreiben';      Desc='Stil-assistent fuer Texte, E-Mails,Stories'; Provider=''; Model=''; Role='act'; Fusion=$false; SystemAdd='Du bist ein stilstarker Autor: klare, lebendige Sprache, zum Kontext und Ziel passende Form - nie kuenstlich aufgeblasen.'; Keywords=@('schreib','text','email','brief','story','aufsatz','formulierung') }
         @{ Id='syspilot';  Name='SysPilot-Experte';Desc='Spezialisiert auf SysPilot, Windows-Tuning, Netzwerk, KI-Provider'; Provider=''; Model=''; Role='act'; Fusion=$false; SystemAdd='Du bist der SysPilot-Fachmann: kennt sich mit Windows-Wartung, PowerShell, Netzwerk, Treibern, VPN, Paketmanagern und der SysPilot-Architektur aus. Antworte mit konkreten Pfaden, Befehlen und Menue-Wegen.'; Keywords=@('syspilot','windows','treiber','netzwerk','vpn','registry','dienst','update') }
     )
-    $out = @($builtin | ForEach-Object { [pscustomobject]$_ })
+    $out = @()
+    # Eigene Agenten als Ueberschriften-Layer: ein Custom-Eintrag mit
+    # Builtin-Id ueberschreibt das Preset (editierbar im Agenten-Fenster),
+    # Loeschen des Overrides stellt den Standard wieder her.
+    $custom = @{}
     $f = Get-SysPilotHerbertAgentFile
     if (Test-Path $f) {
         try {
             $j = Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json
-            foreach ($a in @($j.agents)) {
-                if ($builtin.Id -contains [string]$a.id) { continue }
-                $out += [pscustomobject]@{
-                    Id=[string]$a.id; Name=[string]$a.name; Desc=[string]$a.desc
-                    Provider=[string]$a.provider; Model=[string]$a.model
-                    Role=($(if($a.role){[string]$a.role}else{'act'}))
-                    Fusion=[bool]$a.fusion; SystemAdd=[string]$a.system
-                    Keywords=@($a.keywords | ForEach-Object { [string]$_ })
-                }
-            }
+            foreach ($a in @($j.agents)) { $custom[[string]$a.id] = $a }
         } catch {}
+    }
+    $builtinIds = @($builtin | ForEach-Object { [string]$_.Id })
+    foreach ($b in $builtin) {
+        $o = [pscustomobject]@{
+            Id=[string]$b.Id; Name=[string]$b.Name; Desc=[string]$b.Desc
+            Provider=[string]$b.Provider; Model=[string]$b.Model
+            Role=[string]$b.Role; Fusion=[bool]$b.Fusion
+            SystemAdd=[string]$b.SystemAdd; Keywords=@($b.Keywords)
+            Builtin=$true; Overridden=$false
+        }
+        $c = $custom[[string]$b.Id]
+        if ($c) {
+            $o.Name = [string]$c.name; $o.Desc = [string]$c.desc
+            $o.Provider = [string]$c.provider; $o.Model = [string]$c.model
+            $o.Role = $(if ($c.role) { [string]$c.role } else { 'act' })
+            $o.Fusion = [bool]$c.fusion; $o.SystemAdd = [string]$c.system
+            $o.Keywords = @($c.keywords | ForEach-Object { [string]$_ })
+            $o.Overridden = $true
+        }
+        $out += $o
+        $custom.Remove([string]$b.Id) | Out-Null
+    }
+    foreach ($k in $custom.Keys) {
+        $a = $custom[$k]
+        $out += [pscustomobject]@{
+            Id=[string]$a.id; Name=[string]$a.name; Desc=[string]$a.desc
+            Provider=[string]$a.provider; Model=[string]$a.model
+            Role=($(if($a.role){[string]$a.role}else{'act'}))
+            Fusion=[bool]$a.fusion; SystemAdd=[string]$a.system
+            Keywords=@($a.keywords | ForEach-Object { [string]$_ })
+            Builtin=$false; Overridden=$false
+        }
     }
     return $out
 }
@@ -9303,16 +9330,15 @@ function Get-SysPilotHerbertAgent {
 }
 
 function Save-SysPilotHerbertAgent {
-    <# Legt/aktualisiert einen eigenen Agenten (builtin-Ids sind reserviert). #>
+    <# Legt/aktualisiert einen Agenten. Builtin-Ids sind erlaubt -
+       der Custom-Eintrag ueberschreibt dann das Preset (Override),
+       Loeschen stellt den Standard wieder her. #>
     param([Parameter(Mandatory)][string]$Name, [string]$Desc = '',
           [string]$Provider = '', [string]$Model = '',
           [ValidateSet('act','plan')][string]$Role = 'act',
           [bool]$Fusion = $false, [string]$SystemAdd = '',
           [string[]]$Keywords = @(), [string]$Id = '')
     if (-not $Id) { $Id = ($Name -replace '[^a-zA-Z0-9_-]','').ToLower(); if (-not $Id) { $Id = 'agent' } }
-    if (@('herbert','auto','schnell','tief','fusion','recherche','code','schreiben','syspilot') -contains $Id) {
-        return @{ Ok=$false; Error="Id '$Id' ist ein eingebauter Agent." }
-    }
     $f = Get-SysPilotHerbertAgentFile
     $j = [pscustomobject]@{ agents=@() }
     if (Test-Path $f) { try { $j = Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json } catch {} }
@@ -10069,12 +10095,12 @@ function Show-SysPilotHerbertAgentsWindow {
         $lst.Items.Clear()
         foreach ($a in @(Get-SysPilotHerbertAgents)) {
             $li = New-Object Windows.Controls.ListBoxItem
-            $tag = if ($builtinIds -contains $a.Id) { ' eingebaut' } else { ' eigen' }
+            $tag = if (-not $a.Builtin) { ' eigen' } elseif ($a.Overridden) { ' angepasst' } else { ' eingebaut' }
             $li.Content = "$($a.Name)$tag`n$($a.Desc)"
             $li.Tag = $a.Id
             $lst.Items.Add($li)
         }
-        $txtHint.Text = "$(@(Get-SysPilotHerbertAgents).Count) Agenten - eingebaut schreibgeschuetzt; 'Neu' klont den gewaehlten"
+        $txtHint.Text = "$(@(Get-SysPilotHerbertAgents).Count) Agenten - alle editierbar; 'angepasst' = Ueberschreibung, Loeschen = Standard"
     }
     # Provider-Liste + Modell-Vorschlaege (editierbar, /models-Job).
     # WICHTIG: Job-Status in $script:-Variablen - der DispatcherTimer-
@@ -10147,12 +10173,11 @@ function Show-SysPilotHerbertAgentsWindow {
         $chkF.IsChecked = [bool]$a.Fusion
         $ri = 0; if ([string]$a.Role -eq 'plan') { $ri = 1 }
         try { $cmbR.SelectedIndex = $ri } catch {}
-        $isBuilt = $builtinIds -contains $a.Id
-        $btnSave.IsEnabled = (-not $isBuilt)
-        $btnDel.IsEnabled = (-not $isBuilt)
-        $tbN.IsEnabled = (-not $isBuilt); $tbD.IsEnabled = (-not $isBuilt); $tbS.IsEnabled = (-not $isBuilt)
-        $cmbP.IsEnabled = (-not $isBuilt); $cmbM.IsEnabled = (-not $isBuilt); $cmbR.IsEnabled = (-not $isBuilt)
-        $chkF.IsEnabled = (-not $isBuilt); $tbK.IsEnabled = (-not $isBuilt)
+        # Alle Agenten sind editierbar: eingebaute werden per Speichern
+        # als Override gesichert, Loeschen stellt den Standard her.
+        foreach ($c in @($tbN,$tbD,$tbS,$cmbP,$cmbM,$tbK,$cmbR,$chkF)) { try { $c.IsEnabled = $true } catch {} }
+        $btnSave.IsEnabled = $true
+        $btnDel.IsEnabled = ((-not $a.Builtin) -or $a.Overridden)
         $mem = @(Get-SysPilotHerbertAgentMemories -Id $a.Id)
         $tbMem.Text = if ($mem.Count) { "Gedaechtnis ($($mem.Count)):`n" + (($mem | Select-Object -Last 8) -join "`n") } else { 'Kein Gedaechtnis - im Chat: !/remember <text>' }
         } catch { & $wlog "loadAgent Fehler '$id': $($_.Exception.Message) | $($_.ScriptStackTrace)" }
