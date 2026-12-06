@@ -9906,6 +9906,16 @@ function Show-SysPilotHerbertAssistant {
                 ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
                 ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
                 Margin="8,0,24,0" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+              <!-- Editierbare Combos (IsEditable=True) brauchen
+                   PART_EditableTextBox - ohne sie bleibt die Textanzeige
+                   leer und getippte/modelgewaehlte Werte gehen verloren. -->
+              <TextBox x:Name="PART_EditableTextBox" Margin="8,0,28,0" Padding="0"
+                       Background="Transparent" BorderThickness="0"
+                       Foreground="{TemplateBinding Foreground}" CaretBrush="{TemplateBinding Foreground}"
+                       FontSize="{TemplateBinding FontSize}" VerticalAlignment="Center"
+                       HorizontalContentAlignment="Left"
+                       Text="{Binding Path=Text, RelativeSource={RelativeSource TemplatedParent}, UpdateSourceTrigger=PropertyChanged}"
+                       Visibility="Collapsed"/>
               <Path Data="M 0 0 L 4 4 L 8 0 Z" Fill="#FF9E9E9E" Width="8" Height="4"
                     HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"/>
               <Popup x:Name="Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}"
@@ -9920,6 +9930,10 @@ function Show-SysPilotHerbertAssistant {
             </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.55"/></Trigger>
+              <Trigger Property="IsEditable" Value="True">
+                <Setter TargetName="ContentSite" Property="Visibility" Value="Collapsed"/>
+                <Setter TargetName="PART_EditableTextBox" Property="Visibility" Value="Visible"/>
+              </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
