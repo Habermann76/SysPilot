@@ -9860,11 +9860,11 @@ function Show-SysPilotHerbertAgentsWindow {
         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
         <StackPanel Grid.Column="0">
           <TextBlock Text="Provider-Pin (leer = Auto)" FontSize="11" Foreground="#FF9E9E9E"/>
-          <TextBox x:Name="TxtProvider" Margin="0,2,0,8"/>
+          <ComboBox x:Name="CmbAgProvider" IsEditable="True" Margin="0,2,0,8" ToolTip="Provider fuer diesen Agenten - leer = Auto-Kette. Dropdown=listet alle Provider, Tippen=auch manuell"/>
         </StackPanel>
         <StackPanel Grid.Column="2">
           <TextBlock Text="Modell-Pin (leer = auto)" FontSize="11" Foreground="#FF9E9E9E"/>
-          <TextBox x:Name="TxtModel" Margin="0,2,0,8"/>
+          <ComboBox x:Name="CmbAgModel" IsEditable="True" Margin="0,2,0,8" ToolTip="Modell des Providers - Dropdown=listet /models, Tippen=auch manuell"/>
         </StackPanel>
         <StackPanel Grid.Column="4">
           <TextBlock Text="Rolle" FontSize="11" Foreground="#FF9E9E9E"/>
@@ -9891,7 +9891,7 @@ function Show-SysPilotHerbertAgentsWindow {
     try { Set-SysPilotWindowForeground -Win $win } catch {}
     $lst = $win.FindName('Lst'); $txtHint = $win.FindName('TxtHint')
     $tbN = $win.FindName('TxtName'); $tbD = $win.FindName('TxtDesc'); $tbS = $win.FindName('TxtSystem')
-    $tbP = $win.FindName('TxtProvider'); $tbM = $win.FindName('TxtModel'); $cmbR = $win.FindName('CmbRole')
+    $cmbP = $win.FindName('CmbAgProvider'); $cmbM = $win.FindName('CmbAgModel'); $cmbR = $win.FindName('CmbRole')
     $chkF = $win.FindName('ChkFusion'); $tbK = $win.FindName('TxtKeywords'); $tbMem = $win.FindName('TxtMem')
     $btnNew = $win.FindName('BtnNew'); $btnDel = $win.FindName('BtnDel')
     $btnSave = $win.FindName('BtnSave'); $btnClose = $win.FindName('BtnClose')
@@ -9907,10 +9907,56 @@ function Show-SysPilotHerbertAgentsWindow {
             $li.Tag = $a.Id
             $lst.Items.Add($li)
         }
-        $txtHint.Text = "$(@(Get-SysPilotHerbertAgents).Count) Agenten - eingebaut schreibgeschuetzt"
+        $txtHint.Text = "$(@(Get-SysPilotHerbertAgents).Count) Agenten - eingebaut schreibgeschuetzt; 'Neu' klont den gewaehlten"
+    }
+    # Provider-Liste + Modell-Vorschlaege (editierbar, /models-Job)
+    $provNames = @()
+    try { $provNames = @(Get-SysPilotAiProviders | Where-Object { $_.Enabled } | ForEach-Object { [string]$_.Name } | Sort-Object) } catch {}
+    $cmbP.ItemsSource = @('') + $provNames
+    $modTimer = $null; $modJob = $null; $modProvName = ''
+    $loadModelsForProvider = {
+        param($pName)
+        if ($modTimer) { try { $modTimer.Stop() } catch {} }
+        if ($modJob) { try { Stop-Job $modJob -ErrorAction SilentlyContinue; Remove-Job $modJob -Force -ErrorAction SilentlyContinue } catch {} }
+        $modJob = $null; $modProvName = ''
+        $pName = "$pName".Trim()
+        if (-not $pName) { try { $cmbM.ItemsSource = @() } catch {}; return }
+        $provObj = $null
+        try { $provObj = @(Get-SysPilotAiProviders | Where-Object { [string]$_.Name -eq $pName } | Select-Object -First 1)[0] } catch {}
+        if (-not $provObj) { return }
+        $modDir = $PSScriptRoot
+        $modProvName = $pName
+        $modJob = Start-Job -ScriptBlock {
+            param($md, $pn)
+            try {
+                Import-Module (Join-Path $md 'AiAssist.psm1') -Force -ErrorAction Stop
+                $p = @(Get-SysPilotAiProviders | Where-Object { [string]$_.Name -eq $pn } | Select-Object -First 1)[0]
+                if (-not $p) { return }
+                $r = Get-SysPilotAiProviderModels -Provider $p
+                if (-not $r.Ok) { "__ERR__ $($r.Error)"; return }
+                foreach ($m in @($r.Models)) { $mid = if ($m -is [string]) { $m } else { [string]$m.Id }; if ($mid.Trim()) { $mid.Trim() } }
+            } catch { "__ERR__ $($_.Exception.Message)" }
+        } -ArgumentList $modDir, $pName
+        $modTimer = New-Object Windows.Threading.DispatcherTimer
+        $modTimer.Interval = [TimeSpan]::FromMilliseconds(400)
+        $modTimer.Add_Tick({
+            if (-not $modJob) { try { $modTimer.Stop() } catch {}; return }
+            if ($modJob.State -eq 'Running' -or $modJob.State -eq 'NotStarted') { return }
+            try { $modTimer.Stop() } catch {}
+            $lines = @()
+            try { $lines = @($modJob | Receive-Job) } catch {}
+            try { Remove-Job $modJob -Force -ErrorAction SilentlyContinue } catch {}
+            $err = @($lines | Where-Object { "$_" -like '__ERR__*' })
+            if ($err.Count) { $cmbM.ItemsSource = @("__ERR__ $($err[0] -replace '__ERR__\s*','')"); return }
+            $ids = @($lines | Where-Object { "$_" -and "$_" -notlike '__ERR__*' } | Select-Object -Unique)
+            $cmbM.ItemsSource = $ids
+            # Text behalten wenn das Modell noch in der Liste ist, sonst Text stehen lassen
+        })
+        $modTimer.Start()
     }
     $clearForm = {
-        $tbN.Text=''; $tbD.Text=''; $tbS.Text=''; $tbP.Text=''; $tbM.Text=''
+        $tbN.Text=''; $tbD.Text=''; $tbS.Text=''; $cmbP.Text=''; $cmbM.Text=''
+        try { $cmbM.ItemsSource = @() } catch {}
         $cmbR.SelectedIndex=0; $chkF.IsChecked=$false; $tbK.Text=''; $tbMem.Text=''
     }
     $loadAgent = {
@@ -9920,7 +9966,8 @@ function Show-SysPilotHerbertAgentsWindow {
         & $clearForm
         if (-not $a) { return }
         $tbN.Text = [string]$a.Name; $tbD.Text = [string]$a.Desc; $tbS.Text = [string]$a.SystemAdd
-        $tbP.Text = [string]$a.Provider; $tbM.Text = [string]$a.Model
+        $cmbP.Text = [string]$a.Provider; $cmbM.Text = [string]$a.Model
+        if ([string]$a.Provider) { & $loadModelsForProvider ([string]$a.Provider) }
         $tbK.Text = (@($a.Keywords) -join ', ')
         $chkF.IsChecked = [bool]$a.Fusion
         $ri = 0; if ([string]$a.Role -eq 'plan') { $ri = 1 }
@@ -9929,7 +9976,7 @@ function Show-SysPilotHerbertAgentsWindow {
         $btnSave.IsEnabled = (-not $isBuilt)
         $btnDel.IsEnabled = (-not $isBuilt)
         $tbN.IsEnabled = (-not $isBuilt); $tbD.IsEnabled = (-not $isBuilt); $tbS.IsEnabled = (-not $isBuilt)
-        $tbP.IsEnabled = (-not $isBuilt); $tbM.IsEnabled = (-not $isBuilt); $cmbR.IsEnabled = (-not $isBuilt)
+        $cmbP.IsEnabled = (-not $isBuilt); $cmbM.IsEnabled = (-not $isBuilt); $cmbR.IsEnabled = (-not $isBuilt)
         $chkF.IsEnabled = (-not $isBuilt); $tbK.IsEnabled = (-not $isBuilt)
         $mem = @(Get-SysPilotHerbertAgentMemories -Id $a.Id)
         $tbMem.Text = if ($mem.Count) { "Gedaechtnis ($($mem.Count)):`n" + (($mem | Select-Object -Last 8) -join "`n") } else { 'Kein Gedaechtnis - im Chat: !/remember <text>' }
@@ -9939,13 +9986,34 @@ function Show-SysPilotHerbertAgentsWindow {
         if ($sel -and $sel.Tag) { & $loadAgent ([string]$sel.Tag) }
     })
     $btnNew.Add_Click({
+        # Klont den aktuell ausgewaehlten Agenten als Vorlage - so lassen
+        # sich auch eingebaute Agents mit eigenen Pins/Fusion abwandeln.
+        $src = $null
+        if ($curId) { $src = Get-SysPilotHerbertAgent -Id $curId }
         & $clearForm
         $curId = ''
-        $tbN.Text = 'Mein Agent'; $tbD.Text = ''; $tbS.Text = ''
-        $tbP.Text=''; $tbM.Text=''; $cmbR.SelectedIndex=0; $chkF.IsChecked=$false; $tbK.Text=''
-        foreach ($c in @($tbN,$tbD,$tbS,$tbP,$tbM,$tbK,$cmbR,$chkF)) { try { $c.IsEnabled = $true } catch {} }
+        if ($src) {
+            $tbN.Text = "$($src.Name) (Kopie)"; $tbD.Text = [string]$src.Desc; $tbS.Text = [string]$src.SystemAdd
+            $cmbP.Text = [string]$src.Provider; $cmbM.Text = [string]$src.Model
+            $tbK.Text = (@($src.Keywords) -join ', ')
+            $chkF.IsChecked = [bool]$src.Fusion
+            $ri = 0; if ([string]$src.Role -eq 'plan') { $ri = 1 }
+            try { $cmbR.SelectedIndex = $ri } catch {}
+            if ($cmbP.Text) { & $loadModelsForProvider $cmbP.Text }
+            $tbMem.Text = "Kopie von '$($src.Name)' - nach dem Speichern als eigener Agent editierbar."
+        } else {
+            $tbN.Text = 'Mein Agent'
+            $tbMem.Text = 'Neuer Agent - nach dem Speichern erscheint er in der Chat-Agenten-Liste.'
+        }
+        foreach ($c in @($tbN,$tbD,$tbS,$cmbP,$cmbM,$tbK,$cmbR,$chkF)) { try { $c.IsEnabled = $true } catch {} }
         $btnSave.IsEnabled = $true; $btnDel.IsEnabled = $false
-        $tbMem.Text = 'Neuer Agent - nach dem Speichern erscheint er in der Chat-Agenten-Liste.'
+    })
+    # Provider-Auswahl -> Modelle des Providers laden (Dropdown-Hilfe)
+    $cmbP.Add_SelectionChanged({
+        try { $v = "$($cmbP.SelectedItem)".Trim(); if ($v) { & $loadModelsForProvider $v } } catch {}
+    })
+    $cmbP.Add_LostFocus({
+        try { $v = "$($cmbP.Text)".Trim(); if ($v) { & $loadModelsForProvider $v } } catch {}
     })
     $btnSave.Add_Click({
         $nm = "$($tbN.Text)".Trim()
@@ -9954,7 +10022,7 @@ function Show-SysPilotHerbertAgentsWindow {
         $role = 'act'; try { $role = [string]$cmbR.SelectedItem.Tag } catch {}
         $kw = @("$($tbK.Text)" -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
         $r = Save-SysPilotHerbertAgent -Id $id -Name $nm -Desc "$($tbD.Text)" -SystemAdd "$($tbS.Text)" `
-             -Provider "$($tbP.Text)".Trim() -Model "$($tbM.Text)".Trim() -Role $role `
+             -Provider "$($cmbP.Text)".Trim() -Model "$($cmbM.Text)".Trim() -Role $role `
              -Fusion ([bool]$chkF.IsChecked) -Keywords $kw
         if ($r.Ok) {
             $curId = $r.Id
