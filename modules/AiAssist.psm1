@@ -10068,7 +10068,8 @@ function Show-SysPilotHerbertAgentsWindow {
       <TextBlock x:Name="TxtMem" FontSize="11" Foreground="#FFB0B0C0" TextWrapping="Wrap" Margin="0,0,0,8"/>
     </StackPanel>
     <StackPanel Grid.Row="2" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
-      <Button x:Name="BtnSave" Content="Speichern" ToolTip="Eigenen Agenten speichern (herbert-agents.json)"/>
+      <TextBlock x:Name="TxtSaveInfo" FontSize="11" Foreground="#FF7FBF7F" VerticalAlignment="Center" Margin="0,0,10,0"/>
+      <Button x:Name="BtnSave" Content="Speichern" ToolTip="Agenten speichern (herbert-agents.json)"/>
       <Button x:Name="BtnClose" Content="Schliessen"/>
     </StackPanel>
   </Grid>
@@ -10084,6 +10085,7 @@ function Show-SysPilotHerbertAgentsWindow {
     $chkF = $win.FindName('ChkFusion'); $tbK = $win.FindName('TxtKeywords'); $tbMem = $win.FindName('TxtMem')
     $btnNew = $win.FindName('BtnNew'); $btnDel = $win.FindName('BtnDel')
     $btnSave = $win.FindName('BtnSave'); $btnClose = $win.FindName('BtnClose')
+    $txtSaveInfo = $win.FindName('TxtSaveInfo')
     $curId = ''
     # Diagnose-Log: %LOCALAPPDATA%\SysPilot\herbert-agents.log
     $agLog = Join-Path $env:LOCALAPPDATA 'SysPilot\herbert-agents.log'
@@ -10156,6 +10158,7 @@ function Show-SysPilotHerbertAgentsWindow {
     $clearForm = {
         $tbN.Text=''; $tbD.Text=''; $tbS.Text=''; $cmbP.Text=''; $cmbM.Text=''
         try { $cmbM.ItemsSource = @() } catch {}
+        try { $txtSaveInfo.Text = '' } catch {}
         $cmbR.SelectedIndex=0; $chkF.IsChecked=$false; $tbK.Text=''; $tbMem.Text=''
     }
     $loadAgent = {
@@ -10240,11 +10243,13 @@ function Show-SysPilotHerbertAgentsWindow {
         if ($r.Ok) {
             $curId = $r.Id
             & $wlog "Gespeichert: $($r.Id)"
+            try { $txtSaveInfo.Text = "Gespeichert: $($r.Id) $(Get-Date -Format 'HH:mm:ss')"; $txtSaveInfo.Foreground = [Windows.Media.BrushConverter]::new().ConvertFrom('#FF7FBF7F') } catch {}
             & $refresh
             $hit = @($lst.Items | Where-Object { $_.Tag -eq $r.Id } | Select-Object -First 1)
             if ($hit.Count) { $lst.SelectedItem = $hit[0] }
         } else {
             & $wlog "Speichern fehlgeschlagen: $($r.Error)"
+            try { $txtSaveInfo.Text = "Fehler: $($r.Error)"; $txtSaveInfo.Foreground = [Windows.Media.BrushConverter]::new().ConvertFrom('#FFFF8A80') } catch {}
             [Windows.MessageBox]::Show("Speichern fehlgeschlagen: $($r.Error)",'Pilot Herbert','OK','Warning') | Out-Null
         }
         } catch { & $wlog "BtnSave Fehler: $($_.Exception.Message) | $($_.ScriptStackTrace)" }
