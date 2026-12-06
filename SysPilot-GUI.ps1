@@ -695,17 +695,26 @@ function Send-SysPilotKiMessage {
             if (-not (Get-Module AiAssist))   { Import-Module $ma -Force -Global -WarningAction SilentlyContinue }
             if ($mm -and -not (Get-Module McpClient)) { Import-Module $mm -Force -Global -WarningAction SilentlyContinue }
             # Agent-Profil (wie im Vollbild-Herbert): Persona +
-            # Agenten-Gedaechtnis kommen in den System-Prompt.
+            # Agenten-Gedaechtnis + Rolle/Fusion/Provider-/Modell-Pin.
+            $agProv = ''; $agModel = ''; $agRole = 'act'; $agFusion = $false
             try {
                 $ag = Get-SysPilotHerbertAgent -Id $agentId
                 if (-not $ag) { $ag = Get-SysPilotHerbertAgent -Id 'herbert' }
-                if ($ag -and $ag.SystemAdd) { $sys = "$sys`n`nAGENT-PROFIL '$($ag.Name)': $($ag.SystemAdd)" }
-                $amem = @(Get-SysPilotHerbertAgentMemories -Id $ag.Id)
-                if ($amem.Count -gt 0) {
-                    $ml = (@($amem | Select-Object -Last 15) | ForEach-Object { "- $_" }) -join "`n"
-                    $sys = "$sys`n`nAGENTEN-GEDAEMCHTNIS (was du dir fuer '$($ag.Name)' gemerkt hast - beruecksichtigen, nicht erwaehnen):`n$ml"
+                if ($ag) {
+                    if ($ag.SystemAdd) { $sys = "$sys`n`nAGENT-PROFIL '$($ag.Name)': $($ag.SystemAdd)" }
+                    $amem = @(Get-SysPilotHerbertAgentMemories -Id $ag.Id)
+                    if ($amem.Count -gt 0) {
+                        $ml = (@($amem | Select-Object -Last 15) | ForEach-Object { "- $_" }) -join "`n"
+                        $sys = "$sys`n`nAGENTEN-GEDAEMCHTNIS (was du dir fuer '$($ag.Name)' gemerkt hast - beruecksichtigen, nicht erwaehnen):`n$ml"
+                    }
+                    $agProv = [string]$ag.Provider; $agModel = [string]$ag.Model
+                    $agRole = [string]$ag.Role; if (-not $agRole) { $agRole = 'act' }
+                    $agFusion = [bool]$ag.Fusion
                 }
             } catch {}
+            # Agent-Pin hat Vorrang vor der UI-Auswahl (wie im Vollbild).
+            if ($agProv) { $provName = $agProv; $modelSel = $agModel }
+            elseif ($agModel) { $modelSel = $agModel }
             $defs = @()
             if ($useMcp -and (Get-Command Get-SysPilotMcpChatToolDefs -ErrorAction SilentlyContinue)) {
                 try { $defs = @(Get-SysPilotMcpChatToolDefs) } catch { $defs = @() }
@@ -740,7 +749,20 @@ function Send-SysPilotKiMessage {
                 }
             } catch {}
             if ($planPhase) { $sys = "$sys`n`nAKTIONSPLAN (vom Plan-Modell vorab erstellt - als Arbeitsgrundlage nutzen, nicht als Antwort zitieren):`n$planPhase" }
-            Invoke-SysPilotAiChat -Prompt $prompt -System $sys -History $hist -McpToolDefs $defs -TimeoutSec 240 -ProviderName $provName -Model $modelSel -Images $imgs -OnTry $onTry -OnStatus $onStatus
+            if ($agFusion) {
+                # Fusion (wie im Vollbild): guenstiger Entwurf (Plan-Route)
+                # + staerkere Pruefung/Fertigstellung durch das Hauptmodell.
+                $draft = Invoke-SysPilotAiChat -Prompt $prompt -System ($sys + "`n`n[Rolle: du bist der schnelle Vor-Entwurf in einem Zwei-Stufen-System - Antworte knapp als Rohentwurf, ohne Protokoll-Marker.]") -History $hist -Role 'plan' -TimeoutSec 120 -MaxTokens 900 -OnStatus $onStatus
+                $draftTxt = if ($draft -and $draft.Ok -and $draft.Text) { [string]$draft.Text } else { '' }
+                if ($draftTxt) {
+                    $sysF = $sys + "`n`nFUSION-MODUS: Ein schnelles/guenstigeres Modell hat diesen Vor-Entwurf geliefert:`n-----`n$draftTxt`n-----`nPruefe ihn kritisch (Fakten, Logik, Vollstaendigkeit, keine Halluzinationen), korrigiere und antworte final im normalen Stil."
+                    Invoke-SysPilotAiChat -Prompt $prompt -System $sysF -History $hist -McpToolDefs $defs -TimeoutSec 240 -ProviderName $provName -Model $modelSel -Role $agRole -Images $imgs -OnTry $onTry -OnStatus $onStatus
+                } else {
+                    Invoke-SysPilotAiChat -Prompt $prompt -System $sys -History $hist -McpToolDefs $defs -TimeoutSec 240 -ProviderName $provName -Model $modelSel -Role $agRole -Images $imgs -OnTry $onTry -OnStatus $onStatus
+                }
+            } else {
+                Invoke-SysPilotAiChat -Prompt $prompt -System $sys -History $hist -McpToolDefs $defs -TimeoutSec 240 -ProviderName $provName -Model $modelSel -Role $agRole -Images $imgs -OnTry $onTry -OnStatus $onStatus
+            }
         }).AddArgument($modCommon).AddArgument($modAi).AddArgument($modMcp).AddArgument($q).AddArgument($sys).AddArgument($hist).AddArgument($useMcp).AddArgument($provName).AddArgument($modelSel).AddArgument($imgsToSend).AddArgument($script:kiTryQ).AddArgument($script:kiAgentId)
         $script:kiAsync = $script:kiPs.BeginInvoke()
         $kiPoll.Start()

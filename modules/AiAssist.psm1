@@ -9896,6 +9896,10 @@ function Show-SysPilotHerbertAgentsWindow {
     $btnNew = $win.FindName('BtnNew'); $btnDel = $win.FindName('BtnDel')
     $btnSave = $win.FindName('BtnSave'); $btnClose = $win.FindName('BtnClose')
     $curId = ''
+    # Diagnose-Log: %LOCALAPPDATA%\SysPilot\herbert-agents.log
+    $agLog = Join-Path $env:LOCALAPPDATA 'SysPilot\herbert-agents.log'
+    $wlog = { param($m) try { Add-Content -Path $agLog -Value ("{0}  {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $m) -Encoding UTF8 } catch {} }
+    & $wlog "Fenster geoeffnet (PID $PID)"
 
     $names = @{ act='act (normal)'; plan='plan (guenstig)' }
     $refresh = {
@@ -9909,50 +9913,56 @@ function Show-SysPilotHerbertAgentsWindow {
         }
         $txtHint.Text = "$(@(Get-SysPilotHerbertAgents).Count) Agenten - eingebaut schreibgeschuetzt; 'Neu' klont den gewaehlten"
     }
-    # Provider-Liste + Modell-Vorschlaege (editierbar, /models-Job)
+    # Provider-Liste + Modell-Vorschlaege (editierbar, /models-Job).
+    # WICHTIG: Job-Status in $script:-Variablen - der DispatcherTimer-
+    # Tick feuert nach dem Ende des aufrufenden Scriptblocks und sieht
+    # dessen lokale Variablen sonst nicht mehr.
     $provNames = @()
-    try { $provNames = @(Get-SysPilotAiProviders | Where-Object { $_.Enabled } | ForEach-Object { [string]$_.Name } | Sort-Object) } catch {}
+    try { $provNames = @(Get-SysPilotAiProviders | Where-Object { $_.Enabled } | ForEach-Object { [string]$_.Name } | Sort-Object) } catch { & $wlog "Provider-Liste fehlgeschlagen: $($_.Exception.Message)" }
     $cmbP.ItemsSource = @('') + $provNames
-    $modTimer = $null; $modJob = $null; $modProvName = ''
+    $script:AgMdlJob = $null; $script:AgMdlTimer = $null
     $loadModelsForProvider = {
         param($pName)
-        if ($modTimer) { try { $modTimer.Stop() } catch {} }
-        if ($modJob) { try { Stop-Job $modJob -ErrorAction SilentlyContinue; Remove-Job $modJob -Force -ErrorAction SilentlyContinue } catch {} }
-        $modJob = $null; $modProvName = ''
-        $pName = "$pName".Trim()
-        if (-not $pName) { try { $cmbM.ItemsSource = @() } catch {}; return }
-        $provObj = $null
-        try { $provObj = @(Get-SysPilotAiProviders | Where-Object { [string]$_.Name -eq $pName } | Select-Object -First 1)[0] } catch {}
-        if (-not $provObj) { return }
-        $modDir = $PSScriptRoot
-        $modProvName = $pName
-        $modJob = Start-Job -ScriptBlock {
-            param($md, $pn)
-            try {
-                Import-Module (Join-Path $md 'AiAssist.psm1') -Force -ErrorAction Stop
-                $p = @(Get-SysPilotAiProviders | Where-Object { [string]$_.Name -eq $pn } | Select-Object -First 1)[0]
-                if (-not $p) { return }
-                $r = Get-SysPilotAiProviderModels -Provider $p
-                if (-not $r.Ok) { "__ERR__ $($r.Error)"; return }
-                foreach ($m in @($r.Models)) { $mid = if ($m -is [string]) { $m } else { [string]$m.Id }; if ($mid.Trim()) { $mid.Trim() } }
-            } catch { "__ERR__ $($_.Exception.Message)" }
-        } -ArgumentList $modDir, $pName
-        $modTimer = New-Object Windows.Threading.DispatcherTimer
-        $modTimer.Interval = [TimeSpan]::FromMilliseconds(400)
-        $modTimer.Add_Tick({
-            if (-not $modJob) { try { $modTimer.Stop() } catch {}; return }
-            if ($modJob.State -eq 'Running' -or $modJob.State -eq 'NotStarted') { return }
-            try { $modTimer.Stop() } catch {}
-            $lines = @()
-            try { $lines = @($modJob | Receive-Job) } catch {}
-            try { Remove-Job $modJob -Force -ErrorAction SilentlyContinue } catch {}
-            $err = @($lines | Where-Object { "$_" -like '__ERR__*' })
-            if ($err.Count) { $cmbM.ItemsSource = @("__ERR__ $($err[0] -replace '__ERR__\s*','')"); return }
-            $ids = @($lines | Where-Object { "$_" -and "$_" -notlike '__ERR__*' } | Select-Object -Unique)
-            $cmbM.ItemsSource = $ids
-            # Text behalten wenn das Modell noch in der Liste ist, sonst Text stehen lassen
-        })
-        $modTimer.Start()
+        try {
+            if ($script:AgMdlTimer) { try { $script:AgMdlTimer.Stop() } catch {} }
+            if ($script:AgMdlJob) { try { Stop-Job $script:AgMdlJob -ErrorAction SilentlyContinue; Remove-Job $script:AgMdlJob -Force -ErrorAction SilentlyContinue } catch {} }
+            $script:AgMdlJob = $null
+            $pName = "$pName".Trim()
+            if (-not $pName) { try { $cmbM.ItemsSource = @() } catch {}; return }
+            $modDir = $PSScriptRoot
+            $script:AgMdlJob = Start-Job -ScriptBlock {
+                param($md, $pn)
+                try {
+                    Import-Module (Join-Path $md 'AiAssist.psm1') -Force -ErrorAction Stop
+                    $p = @(Get-SysPilotAiProviders | Where-Object { [string]$_.Name -eq $pn } | Select-Object -First 1)[0]
+                    if (-not $p) { "__ERR__ Provider nicht gefunden: $pn"; return }
+                    $r = Get-SysPilotAiProviderModels -Provider $p
+                    if (-not $r.Ok) { "__ERR__ $($r.Error)"; return }
+                    foreach ($m in @($r.Models)) { $mid = if ($m -is [string]) { $m } else { [string]$m.Id }; if ($mid.Trim()) { $mid.Trim() } }
+                } catch { "__ERR__ $($_.Exception.Message)" }
+            } -ArgumentList $modDir, $pName
+            & $wlog "Modell-Job gestartet fuer '$pName'"
+            $script:AgMdlTimer = New-Object System.Windows.Threading.DispatcherTimer
+            $script:AgMdlTimer.Interval = [TimeSpan]::FromMilliseconds(400)
+            $script:AgMdlTimer.Add_Tick({
+                $j = $script:AgMdlJob
+                if (-not $j) { try { $script:AgMdlTimer.Stop() } catch {}; return }
+                if ($j.State -eq 'Running' -or $j.State -eq 'NotStarted') { return }
+                try { $script:AgMdlTimer.Stop() } catch {}
+                $lines = @()
+                try { $lines = @($j | Receive-Job) } catch {}
+                try { Remove-Job $j -Force -ErrorAction SilentlyContinue } catch {}
+                $script:AgMdlJob = $null
+                $err = @($lines | Where-Object { "$_" -like '__ERR__*' })
+                if ($err.Count) { try { $cmbM.ItemsSource = @($err[0]) } catch {}; & $wlog "Modell-Job Fehler: $($err[0])"; return }
+                $ids = @($lines | Where-Object { "$_" -and "$_" -notlike '__ERR__*' } | Select-Object -Unique)
+                try { $cmbM.ItemsSource = $ids } catch {}
+                & $wlog "Modelle geladen fuer Provider: $($ids.Count) Eintraege"
+            })
+            $script:AgMdlTimer.Start()
+        } catch {
+            & $wlog "loadModelsForProvider Fehler '$pName': $($_.Exception.Message)"
+        }
     }
     $clearForm = {
         $tbN.Text=''; $tbD.Text=''; $tbS.Text=''; $cmbP.Text=''; $cmbM.Text=''
@@ -9961,10 +9971,12 @@ function Show-SysPilotHerbertAgentsWindow {
     }
     $loadAgent = {
         param($id)
+        try {
         $curId = [string]$id
         $a = Get-SysPilotHerbertAgent -Id $curId
+        & $wlog "Agent geladen: $curId"
         & $clearForm
-        if (-not $a) { return }
+        if (-not $a) { & $wlog "Agent nicht gefunden: $curId"; return }
         $tbN.Text = [string]$a.Name; $tbD.Text = [string]$a.Desc; $tbS.Text = [string]$a.SystemAdd
         $cmbP.Text = [string]$a.Provider; $cmbM.Text = [string]$a.Model
         if ([string]$a.Provider) { & $loadModelsForProvider ([string]$a.Provider) }
@@ -9980,14 +9992,19 @@ function Show-SysPilotHerbertAgentsWindow {
         $chkF.IsEnabled = (-not $isBuilt); $tbK.IsEnabled = (-not $isBuilt)
         $mem = @(Get-SysPilotHerbertAgentMemories -Id $a.Id)
         $tbMem.Text = if ($mem.Count) { "Gedaechtnis ($($mem.Count)):`n" + (($mem | Select-Object -Last 8) -join "`n") } else { 'Kein Gedaechtnis - im Chat: !/remember <text>' }
+        } catch { & $wlog "loadAgent Fehler '$id': $($_.Exception.Message) | $($_.ScriptStackTrace)" }
     }
     $lst.Add_SelectionChanged({
-        $sel = $lst.SelectedItem
-        if ($sel -and $sel.Tag) { & $loadAgent ([string]$sel.Tag) }
+        try {
+            $sel = $lst.SelectedItem
+            if ($sel -and $sel.Tag) { & $loadAgent ([string]$sel.Tag) }
+        } catch { & $wlog "SelectionChanged Fehler: $($_.Exception.Message)" }
     })
     $btnNew.Add_Click({
+        try {
         # Klont den aktuell ausgewaehlten Agenten als Vorlage - so lassen
         # sich auch eingebaute Agents mit eigenen Pins/Fusion abwandeln.
+        & $wlog "BtnNew geklickt (curId='$curId')"
         $src = $null
         if ($curId) { $src = Get-SysPilotHerbertAgent -Id $curId }
         & $clearForm
@@ -10005,33 +10022,44 @@ function Show-SysPilotHerbertAgentsWindow {
             $tbN.Text = 'Mein Agent'
             $tbMem.Text = 'Neuer Agent - nach dem Speichern erscheint er in der Chat-Agenten-Liste.'
         }
-        foreach ($c in @($tbN,$tbD,$tbS,$cmbP,$cmbM,$tbK,$cmbR,$chkF)) { try { $c.IsEnabled = $true } catch {} }
-        $btnSave.IsEnabled = $true; $btnDel.IsEnabled = $false
+        } catch { & $wlog "BtnNew Fehler: $($_.Exception.Message) | $($_.ScriptStackTrace)" }
+        finally {
+            # Felder IMMER wieder editierbar machen - auch wenn die
+            # Modell-Vorschau zwischendurch scheitert.
+            foreach ($c in @($tbN,$tbD,$tbS,$cmbP,$cmbM,$tbK,$cmbR,$chkF)) { try { $c.IsEnabled = $true } catch {} }
+            $btnSave.IsEnabled = $true; $btnDel.IsEnabled = $false
+        }
+        & $wlog "BtnNew fertig"
     })
     # Provider-Auswahl -> Modelle des Providers laden (Dropdown-Hilfe)
     $cmbP.Add_SelectionChanged({
-        try { $v = "$($cmbP.SelectedItem)".Trim(); if ($v) { & $loadModelsForProvider $v } } catch {}
+        try { $v = "$($cmbP.SelectedItem)".Trim(); if ($v) { & $loadModelsForProvider $v } } catch { & $wlog "CmbProvider SelectionChanged: $($_.Exception.Message)" }
     })
     $cmbP.Add_LostFocus({
         try { $v = "$($cmbP.Text)".Trim(); if ($v) { & $loadModelsForProvider $v } } catch {}
     })
     $btnSave.Add_Click({
+        try {
         $nm = "$($tbN.Text)".Trim()
         if (-not $nm) { [Windows.MessageBox]::Show('Name fehlt.','Pilot Herbert','OK','Warning') | Out-Null; return }
         $id = $(if ($curId) { $curId } else { ($nm -replace '[^a-zA-Z0-9_-]','').ToLower() })
         $role = 'act'; try { $role = [string]$cmbR.SelectedItem.Tag } catch {}
         $kw = @("$($tbK.Text)" -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+        & $wlog "Speichern: id='$id' name='$nm' prov='$($cmbP.Text)' model='$($cmbM.Text)' role=$role fusion=$($chkF.IsChecked)"
         $r = Save-SysPilotHerbertAgent -Id $id -Name $nm -Desc "$($tbD.Text)" -SystemAdd "$($tbS.Text)" `
              -Provider "$($cmbP.Text)".Trim() -Model "$($cmbM.Text)".Trim() -Role $role `
              -Fusion ([bool]$chkF.IsChecked) -Keywords $kw
         if ($r.Ok) {
             $curId = $r.Id
+            & $wlog "Gespeichert: $($r.Id)"
             & $refresh
             $hit = @($lst.Items | Where-Object { $_.Tag -eq $r.Id } | Select-Object -First 1)
             if ($hit.Count) { $lst.SelectedItem = $hit[0] }
         } else {
+            & $wlog "Speichern fehlgeschlagen: $($r.Error)"
             [Windows.MessageBox]::Show("Speichern fehlgeschlagen: $($r.Error)",'Pilot Herbert','OK','Warning') | Out-Null
         }
+        } catch { & $wlog "BtnSave Fehler: $($_.Exception.Message) | $($_.ScriptStackTrace)" }
     })
     $btnDel.Add_Click({
         if (-not $curId) { return }
@@ -11197,6 +11225,12 @@ function Show-SysPilotHerbertAssistant {
             if ($selProv -and $selProv.Name) { $st.provName = $selProv.Name }
             $st.modelSel = ''
             if ($st.provName) { $st.modelSel = "$($fc.CmbModel.Text)".Trim(); if ($st.modelSel -like '(auto*') { $st.modelSel = '' } }
+            # Agent-Pin hat Vorrang vor der UI-Auswahl: Provider-Pin
+            # legt die Route fest, Modell-Pin das Modell (leer = auto).
+            $agProv = if ($agent) { [string]$agent.Provider } else { '' }
+            $agModel = if ($agent) { [string]$agent.Model } else { '' }
+            if ($agProv) { $st.provName = $agProv; $st.modelSel = $agModel }
+            elseif ($agModel) { $st.modelSel = $agModel }
             try { Set-SysPilotAiLastSelection -Provider $st.provName -Model $st.modelSel -Agent $st.agentId } catch {}
             $st.rs.SessionStateProxy.SetVariable('provName',$st.provName)
             $st.rs.SessionStateProxy.SetVariable('modelSel',$st.modelSel)
