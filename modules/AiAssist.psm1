@@ -9867,7 +9867,7 @@ function Show-SysPilotHerbertAssistant {
     $xaml = @"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="$Title" Width="$(if($fsMode){'1280'}else{'400'})" Height="$(if($fsMode){'800'}else{'620'})" WindowStartupLocation="Manual"
+        Title="$Title" Width="$(if($fsMode){'1280'}else{'560'})" Height="$(if($fsMode){'800'}else{'620'})" WindowStartupLocation="Manual"
         Background="#FF1E1E2E" Foreground="#FFEAEAF2" FontFamily="Segoe UI"
         Topmost="True" ShowInTaskbar="False" ResizeMode="CanResizeWithGrip">
   <Window.Resources>
@@ -9957,7 +9957,7 @@ function Show-SysPilotHerbertAssistant {
                 ToolTip="Provider/Modell konfigurieren: Auto / Nur lokal / Exakt, Smart Budget, Suche + Content-Filter, lokale Einrichtung"/>
       </WrapPanel>
       <TextBlock x:Name="TxtRoute" FontSize="10" Foreground="#FF7A7A8C" Margin="0,4,0,0" Text="Route: Auto (Fallback-Kette, Smart Budget)"/>
-      <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+      <WrapPanel Margin="0,4,0,0">
         <CheckBox x:Name="ChkPlanSep" Content="Plan separat" FontSize="10" Foreground="#FF9E9E9E" VerticalAlignment="Center"
                   ToolTip="Interne Routine-Aufgaben (News-Summaries, Kuration, Debug-Analysen) auf eigenes guenstiges Modell legen - schont das Monats-Budget. Aus = Plan nutzt dieselbe Route wie der Chat"/>
         <TextBlock Text="Plan-Provider:" FontSize="10" Foreground="#FF9E9E9E" VerticalAlignment="Center" Margin="10,0,4,0"/>
@@ -9966,7 +9966,7 @@ function Show-SysPilotHerbertAssistant {
         <TextBlock Text="Plan-Modell:" FontSize="10" Foreground="#FF9E9E9E" VerticalAlignment="Center" Margin="10,0,4,0"/>
         <ComboBox x:Name="CmbPlanModel" Width="170" VerticalAlignment="Center" IsEditable="True" IsEnabled="False"
                   ToolTip="Modell fuer Plan-Aufgaben (leer = automatisch gewaehltes Bestes)"/>
-      </StackPanel>
+      </WrapPanel>
     </StackPanel>
     <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
       <TextBox x:Name="TxtInput" MinLines="1" MaxHeight="110" VerticalScrollBarVisibility="Auto"
@@ -10154,42 +10154,56 @@ function Show-SysPilotHerbertAssistant {
     } catch {}
 
     $script:_herbMdlJob = $null; $script:_herbMdlTimer = $null
+    $setStatusFc = { param($t,$col) try { $fc.TxtStatus.Text = $t; if ($col) { $fc.TxtStatus.Foreground = [Windows.Media.BrushConverter]::new().ConvertFrom($col) } } catch {} }
     $loadModelsForProvider = {
         param($provObj)
         $fc.CmbModel.ItemsSource = @()
         if (-not $provObj) { $fc.CmbModel.Text = '(auto - Fallback-Kette waehlt)'; return }
-        $script:_herbMdlJob = Start-Job -ScriptBlock {
-            param($modDir, $p)
-            Import-Module (Join-Path $modDir 'Common.psm1') -Force -WarningAction SilentlyContinue
-            Import-Module (Join-Path $modDir 'AiAssist.psm1') -Force -WarningAction SilentlyContinue
-            $pr = [pscustomobject]@{ Name=$p.Name; BaseUrl=$p.BaseUrl; Model=$p.Model; ApiKey=$p.ApiKey; Kind=$p.Kind }
-            $r = Get-SysPilotAiProviderModels -Provider $pr -TimeoutSec 12
-            if (@($r.Models).Count -eq 0) { Write-Output ("__ERR__:" + $(if ($r.Error) { [string]$r.Error } else { 'keine Modelle in /models' })) }
-            foreach ($m in @($r.Models)) { Write-Output $m.Id }
-            if ($r.Models.Count -eq 0 -and $pr.Model) { Write-Output $pr.Model }
-        } -ArgumentList $modDir, $provObj.Prov
+        try {
+            $script:_herbMdlJob = Start-Job -ScriptBlock {
+                param($modDir, $p)
+                Import-Module (Join-Path $modDir 'Common.psm1') -Force -WarningAction SilentlyContinue
+                Import-Module (Join-Path $modDir 'AiAssist.psm1') -Force -WarningAction SilentlyContinue
+                $pr = [pscustomobject]@{ Name=$p.Name; BaseUrl=$p.BaseUrl; Model=$p.Model; ApiKey=$p.ApiKey; Kind=$p.Kind }
+                $r = Get-SysPilotAiProviderModels -Provider $pr -TimeoutSec 12
+                if (@($r.Models).Count -eq 0) { Write-Output ("__ERR__:" + $(if ($r.Error) { [string]$r.Error } else { 'keine Modelle in /models' })) }
+                foreach ($m in @($r.Models)) { Write-Output $m.Id }
+                if ($r.Models.Count -eq 0 -and $pr.Model) { Write-Output $pr.Model }
+            } -ArgumentList $modDir, $provObj.Prov
+        } catch {
+            try { & $setStatusFc "Modell-Job fehlgeschlagen: $($_.Exception.Message)" '#FFFF8A80' } catch {}
+            return
+        }
         # Alten Timer stoppen - sonst tickt ein verwaister Timer mit und
         # bearbeitet/beendet den NEUEN Job vorzeitig (Race).
         if ($script:_herbMdlTimer) { try { $script:_herbMdlTimer.Stop() } catch {} }
         $script:_herbMdlTimer = New-Object Windows.Threading.DispatcherTimer
         $script:_herbMdlTimer.Interval = [TimeSpan]::FromMilliseconds(700)
         $script:_herbMdlTimer.Add_Tick({
-            if ($script:_herbMdlJob.State -eq 'Running') { return }
+            $j = $script:_herbMdlJob
+            if (-not $j) { $script:_herbMdlTimer.Stop(); return }
+            if ($j.State -eq 'Running' -or $j.State -eq 'NotStarted') { return }
             $script:_herbMdlTimer.Stop()
+            $jobErr = ''
             try {
-                $rawIds = @(Receive-Job $script:_herbMdlJob -ErrorAction Stop)
-                $mdlErr = @($rawIds | Where-Object { "$_" -like '__ERR__:*' } | ForEach-Object { "$_" -replace '^__ERR__:','' } | Select-Object -First 1)
-                $ids = @($rawIds | Where-Object { "$_" -notlike '__ERR__:*' })
-                $fc.CmbModel.ItemsSource = $ids
-                if ($ids.Count -gt 0) {
-                    $pref = @($ids | Where-Object { $_ -match '(?i)free|mini|flash|small|8b|7b|instruct' } | Select-Object -First 1)
-                    $fc.CmbModel.Text = $(if ($pref) { $pref } else { $ids[0] })
+                if ($j.State -eq 'Failed') {
+                    $jobErr = "$($j.ChildJobs[0].JobStateInfo.Reason)"
+                } else {
+                    $rawIds = @(Receive-Job $j -ErrorAction Stop)
+                    $mdlErr = @($rawIds | Where-Object { "$_" -like '__ERR__:*' } | ForEach-Object { "$_" -replace '^__ERR__:','' } | Select-Object -First 1)
+                    $ids = @($rawIds | Where-Object { "$_" -notlike '__ERR__:*' })
+                    $fc.CmbModel.ItemsSource = $ids
+                    if ($ids.Count -gt 0) {
+                        $pref = @($ids | Where-Object { $_ -match '(?i)free|mini|flash|small|8b|7b|instruct' } | Select-Object -First 1)
+                        $fc.CmbModel.Text = $(if ($pref) { $pref } else { $ids[0] })
+                    }
+                    if ($mdlErr.Count -gt 0) { $jobErr = [string]$mdlErr[0] }
+                    if ($script:_herbPendingModel) { $fc.CmbModel.Text = $script:_herbPendingModel; $script:_herbPendingModel = $null }
+                    try { Set-SysPilotAiLastSelection -Model "$($fc.CmbModel.Text)".Trim() } catch {}
                 }
-                if ($mdlErr.Count -gt 0) { try { & $setStatus "Modelle nicht ladbar: $($mdlErr[0])" '#FFFF8A80' } catch {} }
-                if ($script:_herbPendingModel) { $fc.CmbModel.Text = $script:_herbPendingModel; $script:_herbPendingModel = $null }
-                try { Set-SysPilotAiLastSelection -Model "$($fc.CmbModel.Text)".Trim() } catch {}
-            } catch {}
-            Remove-Job $script:_herbMdlJob -Force -ErrorAction SilentlyContinue
+            } catch { $jobErr = "$($_.Exception.Message)" }
+            if ($jobErr) { try { & $setStatusFc "Modelle nicht ladbar: $jobErr" '#FFFF8A80' } catch {} }
+            Remove-Job $j -Force -ErrorAction SilentlyContinue
         })
         $script:_herbMdlTimer.Start()
     }
@@ -10292,7 +10306,7 @@ function Show-SysPilotHerbertAssistant {
                 $pref = @($ids | Where-Object { $_ -match '(?i)free|mini|flash|small|8b|7b|instruct' } | Select-Object -First 1)
                 $fc.CmbPlanModel.Text = $(if ($pref) { $pref } else { $ids[0] })
             }
-            if ($mdlErr.Count -gt 0) { try { & $setStatus "Plan-Modelle nicht ladbar: $($mdlErr[0])" '#FFFF8A80' } catch {} }
+            if ($mdlErr.Count -gt 0) { try { & $setStatusFc "Plan-Modelle nicht ladbar: $($mdlErr[0])" '#FFFF8A80' } catch {} }
             if ($script:_herbPlanPendingModel) { $fc.CmbPlanModel.Text = $script:_herbPlanPendingModel; $script:_herbPlanPendingModel = $null }
             & $savePlanSel
         } catch {}
