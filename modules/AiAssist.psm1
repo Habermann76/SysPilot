@@ -10972,6 +10972,22 @@ function Show-SysPilotHerbertAssistant {
                         }
                     } catch {}
                 }
+                # Auto Plan->Act: Plan-Rolle konfiguriert (auto oder Pin)
+                # + substanzielle Nachricht -> Plan-Modell erstellt zuerst
+                # einen Aktionsplan, das Act-Modell fuehrt ihn aus.
+                # Plan-Rolle aus = ein Modell fuer beides (normaler Call).
+                $planPhase = ''
+                try {
+                    if ($prompt.Length -ge 30) {
+                        $psel = Get-SysPilotAiPlanSelection
+                        if ($psel.Provider) {
+                            try { $tryQ.Enqueue('Plan-Phase: Aktionsplan wird erstellt ...') } catch {}
+                            $planR = Invoke-SysPilotAiChat -Prompt $prompt -System 'Du bist der Planungs-Schritt in einem Plan->Act-System. Erstelle einen knappen, konkreten Aktionsplan (3-7 Schritte, Deutsch, keine Einleitung, keine Erklaerungen). Antworte NUR mit den Schritten.' -History @() -Role 'plan' -TimeoutSec 120 -MaxTokens 700 -OnStatus $onStatus
+                            if ($planR -and $planR.Ok -and $planR.Text) { $planPhase = [string]$planR.Text }
+                        }
+                    }
+                } catch {}
+                if ($planPhase) { $sysPrompt = "$sysPrompt`n`nAKTIONSPLAN (vom Plan-Modell vorab erstellt - als Arbeitsgrundlage nutzen, nicht als Antwort zitieren):`n$planPhase" }
                 if ($agentFusion) {
                     # Fusion (Devin-Style): guenstigeres Modell liefert einen
                     # Vor-Entwurf (Plan-Route), das Hauptmodell prueft und

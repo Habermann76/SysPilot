@@ -723,6 +723,22 @@ function Send-SysPilotKiMessage {
                     }
                 } catch {}
             }
+            # Auto Plan->Act: Plan-Rolle konfiguriert (auto oder Pin)
+            # + substanzielle Nachricht -> Plan-Modell erstellt zuerst
+            # einen Aktionsplan, das Act-Modell fuehrt ihn aus.
+            # Plan-Rolle aus = ein Modell fuer beides (normaler Call).
+            $planPhase = ''
+            try {
+                if ($prompt.Length -ge 30) {
+                    $psel = Get-SysPilotAiPlanSelection
+                    if ($psel.Provider) {
+                        try { $progQ.Enqueue('Plan-Phase: Aktionsplan wird erstellt ...') } catch {}
+                        $planR = Invoke-SysPilotAiChat -Prompt $prompt -System 'Du bist der Planungs-Schritt in einem Plan->Act-System. Erstelle einen knappen, konkreten Aktionsplan (3-7 Schritte, Deutsch, keine Einleitung, keine Erklaerungen). Antworte NUR mit den Schritten.' -History @() -Role 'plan' -TimeoutSec 120 -MaxTokens 700 -OnStatus $onStatus
+                        if ($planR -and $planR.Ok -and $planR.Text) { $planPhase = [string]$planR.Text }
+                    }
+                }
+            } catch {}
+            if ($planPhase) { $sys = "$sys`n`nAKTIONSPLAN (vom Plan-Modell vorab erstellt - als Arbeitsgrundlage nutzen, nicht als Antwort zitieren):`n$planPhase" }
             Invoke-SysPilotAiChat -Prompt $prompt -System $sys -History $hist -McpToolDefs $defs -TimeoutSec 240 -ProviderName $provName -Model $modelSel -Images $imgs -OnTry $onTry -OnStatus $onStatus
         }).AddArgument($modCommon).AddArgument($modAi).AddArgument($modMcp).AddArgument($q).AddArgument($sys).AddArgument($hist).AddArgument($useMcp).AddArgument($provName).AddArgument($modelSel).AddArgument($imgsToSend).AddArgument($script:kiTryQ).AddArgument($script:kiAgentId)
         $script:kiAsync = $script:kiPs.BeginInvoke()
