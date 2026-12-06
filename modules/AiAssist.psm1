@@ -8571,7 +8571,69 @@ function Show-SysPilotAiModelPicker {
     <Style TargetType="ListBoxItem"><Setter Property="Padding" Value="6,3"/><Setter Property="Foreground" Value="#FFEAEAF2"/><Setter Property="FontSize" Value="12"/><Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#FF34344E"/></Trigger><Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#CCE4EAF2"/><Setter Property="Foreground" Value="#FF1E1E2E"/></Trigger></Style.Triggers></Style>
     <Style TargetType="TextBlock"><Setter Property="Foreground" Value="#FFE0E0E0"/></Style>
     <Style TargetType="TextBox"><Setter Property="Background" Value="#FF252538"/><Setter Property="Foreground" Value="#FFE0E0E0"/><Setter Property="BorderBrush" Value="#FF4A4A6A"/><Setter Property="Padding" Value="6,4"/></Style>
-    <Style TargetType="ComboBox"><Setter Property="Background" Value="#FF252538"/><Setter Property="Foreground" Value="#FFE0E0E0"/><Setter Property="Padding" Value="6,4"/></Style>
+    <!-- Dunkles ComboBox-Template: ohne es erbt das Dropdown die
+         helle System-Vorlage - helle Schrift auf weissem Popup =
+         unlesbar (Smart Budget, Filter, Provider-Listen). -->
+    <ControlTemplate x:Key="ComboDarkToggle" TargetType="ToggleButton">
+      <Border x:Name="Bg" Background="#FF252538" BorderBrush="#FF4A4A6A" BorderThickness="1" CornerRadius="2"/>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="BorderBrush" Value="#FF4FC3F7"/></Trigger>
+        <Trigger Property="IsChecked" Value="True"><Setter Property="BorderBrush" Value="#FF4FC3F7"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate>
+    <Style TargetType="ComboBox">
+      <Setter Property="Background" Value="#FF252538"/><Setter Property="Foreground" Value="#FFEAEAF2"/>
+      <Setter Property="BorderBrush" Value="#FF4A4A6A"/><Setter Property="Padding" Value="6,4"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ComboBox">
+            <Grid>
+              <ToggleButton x:Name="ToggleButton" Focusable="False" ClickMode="Press"
+                Template="{StaticResource ComboDarkToggle}"
+                IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"/>
+              <ContentPresenter x:Name="ContentSite" IsHitTestVisible="False"
+                Content="{TemplateBinding SelectionBoxItem}"
+                ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
+                Margin="8,0,24,0" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+              <TextBox x:Name="PART_EditableTextBox" Margin="8,0,28,0" Padding="0"
+                       Background="Transparent" BorderThickness="0"
+                       Foreground="{TemplateBinding Foreground}" CaretBrush="{TemplateBinding Foreground}"
+                       FontSize="{TemplateBinding FontSize}" VerticalAlignment="Center"
+                       HorizontalContentAlignment="Left"
+                       Text="{Binding Path=Text, RelativeSource={RelativeSource TemplatedParent}, UpdateSourceTrigger=PropertyChanged}"
+                       Visibility="Collapsed"/>
+              <Path Data="M 0 0 L 4 4 L 8 0 Z" Fill="#FF9E9E9E" Width="8" Height="4"
+                    HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"/>
+              <Popup x:Name="Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}"
+                     AllowsTransparency="True" Focusable="False" PopupAnimation="Slide">
+                <Border Background="#FF1E1E2E" BorderBrush="#FF4A4A6A" BorderThickness="1"
+                        MinWidth="{TemplateBinding ActualWidth}" MaxHeight="320">
+                  <ScrollViewer>
+                    <ItemsPresenter/>
+                  </ScrollViewer>
+                </Border>
+              </Popup>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.55"/></Trigger>
+              <Trigger Property="IsEditable" Value="True">
+                <Setter TargetName="ContentSite" Property="Visibility" Value="Collapsed"/>
+                <Setter TargetName="PART_EditableTextBox" Property="Visibility" Value="Visible"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="ComboBoxItem">
+      <Setter Property="Foreground" Value="#FFEAEAF2"/><Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Padding" Value="8,4"/>
+      <Style.Triggers>
+        <Trigger Property="IsHighlighted" Value="True"><Setter Property="Background" Value="#FF34344E"/><Setter Property="Foreground" Value="#FFEAEAF2"/></Trigger>
+        <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#CCE4EAF2"/><Setter Property="Foreground" Value="#FF1E1E2E"/></Trigger>
+      </Style.Triggers>
+    </Style>
   </Window.Resources>
   <DockPanel Margin="14">
     <TextBlock DockPanel.Dock="Top" Text="Herbert: Provider &amp; Modell" FontSize="18" FontWeight="Bold" Foreground="#FF4FC3F7" Margin="0,0,0,10"/>
@@ -8601,7 +8663,7 @@ function Show-SysPilotAiModelPicker {
         </Border>
 
         <!-- 3 EXAKT -->
-        <Border x:Name="PnlExact" Background="#FF252538" CornerRadius="6" Padding="12" Margin="0,0,0,10" IsEnabled="False" Opacity="0.55">
+        <Border x:Name="PnlExact" Background="#FF252538" CornerRadius="6" Padding="12" Margin="0,0,0,10" IsEnabled="False" Opacity="0.7">
           <StackPanel>
             <TextBlock Text="3 · EXAKT - Provider &amp; Modell festlegen" FontSize="13" FontWeight="Bold" Foreground="#FF81C784" Margin="0,0,0,4"/>
             <TextBlock Text="Provider:" FontSize="11" Foreground="#FF9E9E9E"/>
@@ -8675,7 +8737,7 @@ function Show-SysPilotAiModelPicker {
             elseif ($mode -eq 'fest') { Set-SysPilotAiProviderMode -Mode 'auto' }  # Pin entscheidet
             else { Set-SysPilotAiProviderMode -Mode 'auto' }
             $mc.PnlExact.IsEnabled = ($mode -eq 'fest')
-            $mc.PnlExact.Opacity = $(if ($mode -eq 'fest') { 1.0 } else { 0.55 })
+            $mc.PnlExact.Opacity = $(if ($mode -eq 'fest') { 1.0 } else { 0.7 })
             & $refreshStatus
         } catch { & $setStatus "Route-Fehler: $($_.Exception.Message)" '#FFFF8A80' }
     }
@@ -9692,9 +9754,54 @@ function Show-SysPilotHerbertChatsWindow {
       <Setter Property="Padding" Value="12,6"/><Setter Property="Margin" Value="4,0,0,0"/>
       <Setter Property="Cursor" Value="Hand"/><Setter Property="FontSize" Value="12"/>
     </Style>
+    <ControlTemplate x:Key="ComboDarkToggle" TargetType="ToggleButton">
+      <Border x:Name="Bg" Background="#FF252538" BorderBrush="#FF4A4A6A" BorderThickness="1" CornerRadius="2"/>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="BorderBrush" Value="#FF4FC3F7"/></Trigger>
+        <Trigger Property="IsChecked" Value="True"><Setter Property="BorderBrush" Value="#FF4FC3F7"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate>
     <Style TargetType="ComboBox">
       <Setter Property="Background" Value="#FF252538"/><Setter Property="Foreground" Value="#FFEAEAF2"/>
       <Setter Property="BorderBrush" Value="#FF4A4A6A"/><Setter Property="Padding" Value="6,3"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ComboBox">
+            <Grid>
+              <ToggleButton x:Name="ToggleButton" Focusable="False" ClickMode="Press"
+                Template="{StaticResource ComboDarkToggle}"
+                IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"/>
+              <ContentPresenter x:Name="ContentSite" IsHitTestVisible="False"
+                Content="{TemplateBinding SelectionBoxItem}"
+                ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
+                Margin="8,0,24,0" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+              <Path Data="M 0 0 L 4 4 L 8 0 Z" Fill="#FF9E9E9E" Width="8" Height="4"
+                    HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"/>
+              <Popup x:Name="Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}"
+                     AllowsTransparency="True" Focusable="False" PopupAnimation="Slide">
+                <Border Background="#FF1E1E2E" BorderBrush="#FF4A4A6A" BorderThickness="1"
+                        MinWidth="{TemplateBinding ActualWidth}" MaxHeight="320">
+                  <ScrollViewer>
+                    <ItemsPresenter/>
+                  </ScrollViewer>
+                </Border>
+              </Popup>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.55"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="ComboBoxItem">
+      <Setter Property="Foreground" Value="#FFEAEAF2"/><Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Padding" Value="8,4"/>
+      <Style.Triggers>
+        <Trigger Property="IsHighlighted" Value="True"><Setter Property="Background" Value="#FF34344E"/><Setter Property="Foreground" Value="#FFEAEAF2"/></Trigger>
+        <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#CCE4EAF2"/><Setter Property="Foreground" Value="#FF1E1E2E"/></Trigger>
+      </Style.Triggers>
     </Style>
     <Style TargetType="ListBoxItem">
       <Setter Property="Padding" Value="8,5"/><Setter Property="Foreground" Value="#FFEAEAF2"/>
@@ -9823,9 +9930,65 @@ function Show-SysPilotHerbertAgentsWindow {
       <Setter Property="Background" Value="#FF252538"/><Setter Property="Foreground" Value="#FFEAEAF2"/>
       <Setter Property="BorderBrush" Value="#FF4A4A6A"/><Setter Property="Padding" Value="6,4"/>
     </Style>
+    <ControlTemplate x:Key="ComboDarkToggle" TargetType="ToggleButton">
+      <Border x:Name="Bg" Background="#FF252538" BorderBrush="#FF4A4A6A" BorderThickness="1" CornerRadius="2"/>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="BorderBrush" Value="#FF4FC3F7"/></Trigger>
+        <Trigger Property="IsChecked" Value="True"><Setter Property="BorderBrush" Value="#FF4FC3F7"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate>
     <Style TargetType="ComboBox">
       <Setter Property="Background" Value="#FF252538"/><Setter Property="Foreground" Value="#FFEAEAF2"/>
       <Setter Property="BorderBrush" Value="#FF4A4A6A"/><Setter Property="Padding" Value="6,3"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ComboBox">
+            <Grid>
+              <ToggleButton x:Name="ToggleButton" Focusable="False" ClickMode="Press"
+                Template="{StaticResource ComboDarkToggle}"
+                IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"/>
+              <ContentPresenter x:Name="ContentSite" IsHitTestVisible="False"
+                Content="{TemplateBinding SelectionBoxItem}"
+                ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
+                Margin="8,0,24,0" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+              <TextBox x:Name="PART_EditableTextBox" Margin="8,0,28,0" Padding="0"
+                       Background="Transparent" BorderThickness="0"
+                       Foreground="{TemplateBinding Foreground}" CaretBrush="{TemplateBinding Foreground}"
+                       FontSize="{TemplateBinding FontSize}" VerticalAlignment="Center"
+                       HorizontalContentAlignment="Left"
+                       Text="{Binding Path=Text, RelativeSource={RelativeSource TemplatedParent}, UpdateSourceTrigger=PropertyChanged}"
+                       Visibility="Collapsed"/>
+              <Path Data="M 0 0 L 4 4 L 8 0 Z" Fill="#FF9E9E9E" Width="8" Height="4"
+                    HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"/>
+              <Popup x:Name="Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}"
+                     AllowsTransparency="True" Focusable="False" PopupAnimation="Slide">
+                <Border Background="#FF1E1E2E" BorderBrush="#FF4A4A6A" BorderThickness="1"
+                        MinWidth="{TemplateBinding ActualWidth}" MaxHeight="320">
+                  <ScrollViewer>
+                    <ItemsPresenter/>
+                  </ScrollViewer>
+                </Border>
+              </Popup>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.55"/></Trigger>
+              <Trigger Property="IsEditable" Value="True">
+                <Setter TargetName="ContentSite" Property="Visibility" Value="Collapsed"/>
+                <Setter TargetName="PART_EditableTextBox" Property="Visibility" Value="Visible"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="ComboBoxItem">
+      <Setter Property="Foreground" Value="#FFEAEAF2"/><Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Padding" Value="8,4"/>
+      <Style.Triggers>
+        <Trigger Property="IsHighlighted" Value="True"><Setter Property="Background" Value="#FF34344E"/><Setter Property="Foreground" Value="#FFEAEAF2"/></Trigger>
+        <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#CCE4EAF2"/><Setter Property="Foreground" Value="#FF1E1E2E"/></Trigger>
+      </Style.Triggers>
     </Style>
     <Style TargetType="CheckBox"><Setter Property="Foreground" Value="#FFEAEAF2"/><Setter Property="FontSize" Value="12"/></Style>
     <Style TargetType="TextBlock"><Setter Property="Foreground" Value="#FFEAEAF2"/></Style>
