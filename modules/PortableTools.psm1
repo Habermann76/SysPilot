@@ -366,6 +366,11 @@ function Save-SysPilotMajorGeeksFile {
         Invoke-WebRequest -Uri 'https://www.majorgeeks.com/index.php?ct=files&action=download' -WebSession $s -OutFile $OutFile -UseBasicParsing -TimeoutSec $TimeoutSec -MaximumRedirection 5 -ErrorAction Stop | Out-Null
         $len = if (Test-Path $OutFile) { (Get-Item $OutFile).Length } else { 0 }
         if ($len -gt 0) {
+            # MajorGeeks ohne echten Mirror liefert die Detailsseite
+            # als "Download" - HTML muss verworfen werden.
+            if (Get-Command Assert-SysPilotDownloadNotWebPage -ErrorAction SilentlyContinue) {
+                if (-not (Assert-SysPilotDownloadNotWebPage -Path $OutFile -Label $Label)) { return $false }
+            }
             Write-Host ("  {0}: {1:N1} MB heruntergeladen" -f $Label, ($len/1MB)) -ForegroundColor Green
             return $true
         }

@@ -857,6 +857,7 @@ function Get-SysPilotUpdateCatalog {
         @{ Cat='System & Tools'; Name='TeraCopy';           WingetId='CodeSector.TeraCopy';        Page='https://codesector.com/teracopy' },
         @{ Cat='System & Tools'; Name='FastCopy';           WingetId='FastCopy.FastCopy';          Page='https://fastcopy.jp/' },
         @{ Cat='System & Tools'; Name='PeaZip';             WingetId='PeaZip.Peazip';              Page='https://peazip.github.io/' },
+        @{ Cat='System & Tools'; Name='MEGAsync';           WingetId='Mega.MEGASync';               Page='https://mega.nz'; Note='Installer liegt auf mega.nz - Direkt-HTTP funktioniert (octet-stream), winget-Download kann stalllen' },
 
         # ---- Sicherheit ----
         @{ Cat='Sicherheit'; Name='Malwarebytes';           WingetId='Malwarebytes.Malwarebytes';   Page='https://www.malwarebytes.com/' },

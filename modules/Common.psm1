@@ -3791,6 +3791,39 @@ function Test-SysPilotSpecialDownloadUrl {
     return ''
 }
 
+function Test-SysPilotDownloadedFileIsWebPage {
+    <# Erkennt, ob die "heruntergeladene" Datei tatsaechlich eine
+       HTML/XML-Webseite ist (Server hat statt der Datei eine
+       Landingpage/Fehlerseite geliefert - z.B. MajorGeeks ohne
+       echten Mirror, oder eine Login-/Bot-Schutz-Seite).
+       Prueft die ersten Bytes auf Markup-Signaturen. #>
+    param([Parameter(Mandatory)][string]$Path)
+    try {
+        if (-not (Test-Path $Path)) { return $false }
+        $fi = Get-Item $Path
+        if ($fi.Length -lt 16) { return $false }
+        $fs = [IO.File]::OpenRead($Path)
+        try {
+            $buf = New-Object byte[] ([Math]::Min(1024, $fi.Length))
+            [void]$fs.Read($buf, 0, $buf.Length)
+        } finally { $fs.Close() }
+        $head = ([Text.Encoding]::ASCII.GetString($buf)).TrimStart("`0", " ", "`t", "`r", "`n")
+        return [bool]($head -match '^(<!doctype|<html|<head|<body|<\?xml|<\?php|<title)')
+    } catch { return $false }
+}
+
+function Assert-SysPilotDownloadNotWebPage {
+    <# Loescht die Datei und gibt $false zurueck, wenn sie eine
+       Webseite statt des erwarteten Downloads ist. #>
+    param([Parameter(Mandatory)][string]$Path, [string]$Label = 'Download')
+    if (Test-SysPilotDownloadedFileIsWebPage -Path $Path) {
+        Write-Host "  [!] $Label : Server hat eine Webseite statt der Datei geliefert - verworfen." -ForegroundColor Red
+        try { Remove-Item $Path -Force -ErrorAction SilentlyContinue } catch {}
+        return $false
+    }
+    return $true
+}
+
 function Invoke-SysPilotSmartFileDownload {
     <# Zentrale Download-Engine (FDM-inspiriert):
          torrent/magnet -> aria2 BT (Auto-Install)
@@ -3823,20 +3856,22 @@ function Invoke-SysPilotSmartFileDownload {
     }
     if ($Engine -ne 'single') {
         $ariaRes = Invoke-SysPilotAria2Download -Uri $Uri -OutFile $OutFile -Label $Label -TimeoutSec $TimeoutSec -ProgressQueue $ProgressQueue
-        if ($null -ne $ariaRes -and $ariaRes.Ok) { return $true }
+        if ($null -ne $ariaRes -and $ariaRes.Ok -and (Assert-SysPilotDownloadNotWebPage -Path $OutFile -Label $Label)) { return $true }
         # aria2 fehlt oder ist fehlgeschlagen -> segmentierter nativer Download
         if ($Engine -eq 'auto' -or $Engine -eq 'segments' -or $null -eq $ariaRes) {
-            if (Invoke-SysPilotSegmentedDownload -Uri $Uri -OutFile $OutFile -TimeoutSec $TimeoutSec -Label $Label -ProgressQueue $ProgressQueue) { return $true }
+            if ((Invoke-SysPilotSegmentedDownload -Uri $Uri -OutFile $OutFile -TimeoutSec $TimeoutSec -Label $Label -ProgressQueue $ProgressQueue) -and
+                (Assert-SysPilotDownloadNotWebPage -Path $OutFile -Label $Label)) { return $true }
         }
     }
-    if (Save-SysPilotUrlToFile -Uri $Uri -OutFile $OutFile -TimeoutSec $TimeoutSec -Label $Label -ProgressQueue $ProgressQueue) { return $true }
+    if ((Save-SysPilotUrlToFile -Uri $Uri -OutFile $OutFile -TimeoutSec $TimeoutSec -Label $Label -ProgressQueue $ProgressQueue) -and
+        (Assert-SysPilotDownloadNotWebPage -Path $OutFile -Label $Label)) { return $true }
     # Letzte Instanz: Cloudflare-Challenge? -> Browser-Impersion (curl_cffi)
     if (Get-Command Invoke-SysPilotCfDownload -ErrorAction SilentlyContinue) {
         $probe = Test-SysPilotCfChallenge -Uri $Uri
         if ($probe -and $probe.IsChallenge) {
             Write-Host "  Cloudflare-Challenge erkannt - Browser-Impersion-Download ..." -ForegroundColor Yellow
             $cf = Invoke-SysPilotCfDownload -Uri $Uri -OutFile $OutFile -Label $Label -TimeoutSec $TimeoutSec -ProgressQueue $ProgressQueue
-            if ($cf -and $cf.Ok) { return $true }
+            if ($cf -and $cf.Ok -and (Assert-SysPilotDownloadNotWebPage -Path $OutFile -Label $Label)) { return $true }
         }
     }
     return $false
@@ -4652,6 +4687,7 @@ Export-ModuleMember -Function ConvertTo-SysPilotArgString, Test-SysPilotAdmin, A
     Invoke-SysPilotSegmentedDownload, Invoke-SysPilotAria2Download,
     Invoke-SysPilotTorrentDownload, Invoke-SysPilotVideoDownload,
     Test-SysPilotSpecialDownloadUrl, Invoke-SysPilotSmartFileDownload,
+    Test-SysPilotDownloadedFileIsWebPage, Assert-SysPilotDownloadNotWebPage,
     Resolve-SysPilotExePath, Get-SysPilotWingetExeLocal,
     Test-SysPilotInternet, Wait-SysPilotInternet, Invoke-SysPilotHttpRequest,
     Install-SysPilotYtDlp, Get-SysPilotFfmpegPath, Install-SysPilotFfmpeg,
