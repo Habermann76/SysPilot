@@ -3699,6 +3699,28 @@ ALLGEMEIN (ADHS-gerechte Erklaerart):
     return $txt
 }
 
+function Repair-SysPilotUtf8 {
+    <# Repariert Mojibake in KI-Antworten: UTF-8-Bytes, die faelschlich
+       als ISO-8859-1/Windows-1252 decodiert wurden ('MÃ¶chtest' statt
+       'Möchtest', 'fÃ¼r' statt 'für'). Typische Marker: Ã., â€., Â.
+       Nur angewendet wenn Marker vorhanden UND die Reparatur lesbaren
+       Nicht-ASCII-Text liefert - sonst Original zurueck. #>
+    param([string]$Text)
+    if (-not $Text) { return $Text }
+    if ($Text -notmatch 'Ã.|â€|Â.') { return $Text }
+    # Rueckwaerts-Codepage unsicher: Windows dekodiert oft als 1252,
+    # manche Pfade als Latin-1 (28591). Beide versuchen, die Variante
+    # nehmen, die gueltiges UTF-8 ohne Ersetzungszeichen liefert.
+    foreach ($cp in 1252, 28591) {
+        try {
+            $bytes = [Text.Encoding]::GetEncoding($cp).GetBytes($Text)
+            $fixed = [Text.Encoding]::UTF8.GetString($bytes)
+            if ($fixed -notmatch 'Ã.|â€|Â.' -and $fixed -notmatch [char]0xFFFD -and $fixed -match '[^\x00-\x7F]') { return $fixed }
+        } catch {}
+    }
+    return $Text
+}
+
 function Invoke-SysPilotAiChat {
     <# Sendet einen Chat-Request an die.enabled Provider in Reihenfolge
        (Fallback-Kette). OpenAI-kompatibles /chat/completions.
@@ -3999,6 +4021,7 @@ function Invoke-SysPilotAiChat {
                 foreach ($tf in 'reasoning_content','reasoning','thinking') {
                     if ($msg.PSObject.Properties[$tf] -and $msg.$tf) { $thinkTxt = ([string]$msg.$tf).Trim(); break }
                 }
+                $thinkTxt = Repair-SysPilotUtf8 $thinkTxt
                 if ($msg.tool_calls -and @($msg.tool_calls).Count -gt 0) {
                     $calls = @()
                     foreach ($tc in @($msg.tool_calls)) {
@@ -4025,7 +4048,7 @@ function Invoke-SysPilotAiChat {
                     try { Clear-SysPilotAiProviderCooldown -Provider $p } catch {}
                     try { Clear-SysPilotAiProviderFailure -Provider $p } catch {}
                     try { Clear-SysPilotAiPaidProvider -Provider $p } catch {}
-                    return @{ Ok=$true; Text=($txt -join "`n").Trim(); Provider=$p.Name; Model=$model; Kind=[string]$p.Kind; Thinking=$thinkTxt; Error=''; ToolCalls=@(); ElapsedMs=$swTotal.ElapsedMilliseconds }
+                    return @{ Ok=$true; Text=(Repair-SysPilotUtf8 ($txt -join "`n").Trim()); Provider=$p.Name; Model=$model; Kind=[string]$p.Kind; Thinking=$thinkTxt; Error=''; ToolCalls=@(); ElapsedMs=$swTotal.ElapsedMilliseconds }
                 }
                 $providerErr = 'leere Antwort'
                 break
@@ -10214,8 +10237,25 @@ function Show-SysPilotHerbertAssistant {
 
     # Buttons in BlockUIContainern (Uebernehmen/Aktionen, Vorschlag-
     # Chips, Frage-Antworten) sind in einer read-only RichTextBox
-    # nicht klickbar - Mausklicks per Hit-Test selbst an den Button
-    # routen und sein Click-Event ausloesen.
+    # nicht klickbar - Mausklicks per OriginalSource-Walk selbst an
+    # den Button routen und sein Click-Event ausloesen. PreviewMouseDown
+    # + OriginalSource ist robuster als HitTest (funktioniert auch,
+    # wenn Dokument-Skalierung/Scroll den Hit-Test verruecken).
+    $fc.ChatBox.Add_PreviewMouseDown({
+        param($s,$e)
+        try {
+            if ($e.ChangedButton -ne [Windows.Input.MouseButton]::Left) { return }
+            $d = $e.OriginalSource
+            while ($null -ne $d -and -not ($d -is [Windows.Controls.Button])) {
+                $d = [Windows.Media.VisualTreeHelper]::GetParent($d)
+            }
+            if ($d -is [Windows.Controls.Button] -and $d.IsEnabled) {
+                $e.Handled = $true
+                $d.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent)))
+            }
+        } catch {}
+    })
+    # zusaetzlich der urspruengliche HitTest-Pfad als Fallback
     $fc.ChatBox.Add_PreviewMouseLeftButtonDown({
         param($s,$e)
         try {
