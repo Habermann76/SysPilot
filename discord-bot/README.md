@@ -27,6 +27,24 @@ Wissenseintraege als Embeds in den Setup-Channel.
 5. Im Discord-Channel: `/setup repo:Habermann76/herbert-wiki`
    (fuer private Repos zusaetzlich `token:<PAT mit Contents:read>`).
 
+## Selbst-Hosting auf GitHub Codespaces (empfohlen, 0 EUR)
+
+SysPilot kann das Setup fast komplett uebernehmen
+(Herbert-API-Menue > Wissen > `[B] Discord-Bot` oder KiAction
+`discord-bot`): Es legt ein privates Repo an, laedt `bot.py` +
+`devcontainer.json` hoch und oeffnet Codespaces + Discord-Portal.
+
+Danach nur noch:
+
+1. Codespace erstellen (`Code`-Button) - pip-Install laeuft automatisch.
+2. Im Codespace eine Datei `.env` anlegen mit `DISCORD_TOKEN=<token>`
+   (oder Codespace-Secret `DISCORD_TOKEN` setzen). Der Bot startet
+   danach bei jedem Codespace-Start automatisch (`postStartCommand`).
+3. Im Discord-Channel `/setup repo:<owner>/<wiki-repo>` ausfuehren.
+
+Hinweis: Codespaces schlaeft bei Inaktivitaet ein - fuer 24/7-Betrieb
+besser Oracle Always Free (s.u.) oder einen guenstigen VPS.
+
 ## Self-Hosting (z.B. Oracle Always Free)
 
 ```bash

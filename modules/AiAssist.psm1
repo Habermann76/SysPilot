@@ -3172,6 +3172,9 @@ function Get-SysPilotKiActions {
                }
                return 'winget-Reparatur fehlgeschlagen - bitte manuell von winget.run installieren.'
            } }
+        @{ Id='discord-bot'; Label='Discord-Bot einrichten (Team-Chat-Bruecke)'; Risk='medium'; NeedsAdmin=$false
+           Desc='Legt das Bot-Repo an, laedt discord-bot/ + devcontainer per GitHub-API hoch und oeffnet Codespaces + Discord-Portal. Danach nur noch Token einfuegen und /setup im Discord-Channel.'
+           Run={ Show-SysPilotDiscordBotSetup; 'Discord-Bot-Setup beendet.' } }
         @{ Id='browser-research'; Label='Web-Recherche mit eigenem Browser'; Risk='low'; NeedsAdmin=$false
            Desc='Nutzt einen konfigurierten Browser-MCP-Server (BrowserOS, Chrome, Firefox) zum Oeffnen/Lesen von Seiten, dann Zusammenfassung per KI.'
            Run={ Invoke-SysPilotBrowserPageTask -Task 'recherche'; 'Browser-Aufgabe gestartet.' } }
@@ -19426,6 +19429,120 @@ function Show-SysPilotKnowledgeOwnerSetup {
     Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
 }
 
+function Show-SysPilotDiscordBotSetup {
+    <# Gefuehrtes Setup des Herbert-Wiki Discord-Bots (discord-bot/ im Repo).
+       Automatisch: GitHub-Repo anlegen + Bot-Dateien + devcontainer
+       per API hochladen -> User oeffnet nur noch Codespaces + Discord-Portal.
+       Manuell noetig (Discord-Login): Application + Token + Invite. #>
+    Write-Host "`n  === Discord-Bot: Team-Chat-Bruecke einrichten ===" -ForegroundColor Cyan
+    Write-Host "  Der Bot postet neue Herbert-Wissen-Eintraege als Embeds" -ForegroundColor DarkGray
+    Write-Host "  in einen Discord-Channel und bietet /wissen-Suche." -ForegroundColor DarkGray
+    $kcfg = Get-SysPilotKnowledgeConfig
+    if (-not $kcfg.Pat) {
+        Write-Host '  Zuerst GitHub-Token noetig (repo-Scope).' -ForegroundColor Yellow
+        Write-Host '  Oeffne: https://github.com/settings/tokens/new?scopes=repo&description=SysPilot-Wissen' -ForegroundColor Yellow
+        try { Open-SysPilotTarget 'https://github.com/settings/tokens/new?scopes=repo&description=SysPilot-Wissen' } catch {}
+        $pat = Read-SysPilotInput 'GitHub-Token (repo-Scope) einfuegen, leer = abbrechen' '' 'GitHub-Token'
+        if (-not $pat) { return }
+        Set-SysPilotKnowledgeConfig -Pat $pat.Trim()
+        $kcfg = Get-SysPilotKnowledgeConfig
+    }
+    $me = $null
+    try { $me = Invoke-SysPilotGithubApi '/user'; $login = [string]$me.login } catch {
+        Write-Host "  [!] Token ungueltig: $($_.Exception.Message)" -ForegroundColor Red
+        Read-SysPilotChoice 'Weiter mit Enter' | Out-Null; return
+    }
+    $repoName = Read-SysPilotInput "Repo-Name fuer den Bot (Enter = herbert-discord-bot)" 'herbert-discord-bot' 'Repo'
+    if (-not $repoName) { $repoName = 'herbert-discord-bot' }
+    $repoName = ($repoName -replace '[^A-Za-z0-9._-]','').ToLower()
+    $repo = "$login/$repoName"
+    $srcDir = Join-Path (Split-Path $PSScriptRoot) 'discord-bot'
+    if (-not (Test-Path (Join-Path $srcDir 'bot.py'))) {
+        Write-Host "  [!] discord-bot/ nicht gefunden: $srcDir" -ForegroundColor Red
+        Read-SysPilotChoice 'Weiter mit Enter' | Out-Null; return
+    }
+    # Repo anlegen (privat - Codespaces-Free-Tier reicht)
+    try {
+        $null = Invoke-SysPilotGithubApi "/repos/$repo"
+        Write-Host "  Repo existiert bereits: https://github.com/$repo" -ForegroundColor Green
+        $branch = 'main'
+        try { $ri = Invoke-SysPilotGithubApi "/repos/$repo"; $branch = [string]$ri.default_branch; if (-not $branch) { $branch = 'main' } } catch {}
+    } catch {
+        try {
+            $null = Invoke-SysPilotGithubApi '/user/repos' -Method Post -Body @{ name=$repoName; private=$true; description='Herbert Wiki Discord Bot (SysPilot) - Wiki-Embeds + /wissen Suche'; auto_init=$true }
+            Write-Host "  Repo angelegt (privat): https://github.com/$repo" -ForegroundColor Green
+            $branch = 'main'
+        } catch {
+            Write-Host "  [!] Repo-Anlage fehlgeschlagen: $($_.Exception.Message)" -ForegroundColor Red
+            Read-SysPilotChoice 'Weiter mit Enter' | Out-Null; return
+        }
+    }
+    # Dateien hochladen (Contents-API, sha bei Update noetig)
+    $devcontainer = @'
+{
+  "name": "herbert-discord-bot",
+  "image": "mcr.microsoft.com/devcontainers/python:1-3.12-bookworm",
+  "postCreateCommand": "pip install -r requirements.txt",
+  "postStartCommand": "mkdir -p data && if [ -f .env ]; then (nohup python bot.py > bot.log 2>&1 &); else echo 'DISCORD_TOKEN in .env eintragen, dann: python bot.py'; fi",
+  "customizations": { "vscode": { "extensions": ["ms-python.python"] } }
+}
+'@
+    $gitignore = "data/`n.env`nvenv/`n__pycache__/`n*.log`n"
+    $uploads = @(
+        @{ path='bot.py';           local=(Join-Path $srcDir 'bot.py') },
+        @{ path='requirements.txt'; local=(Join-Path $srcDir 'requirements.txt') },
+        @{ path='run.sh';           local=(Join-Path $srcDir 'run.sh') },
+        @{ path='.env.example';     local=(Join-Path $srcDir '.env.example') },
+        @{ path='README.md';        local=(Join-Path $srcDir 'README.md'); note='bot readme' },
+        @{ path='.devcontainer/devcontainer.json'; content=$devcontainer },
+        @{ path='.gitignore';       content=$gitignore }
+    )
+    $okN = 0; $failN = 0
+    foreach ($u in $uploads) {
+        $p = [string]$u.path
+        try {
+            $content = if ($u.local) {
+                if (-not (Test-Path $u.local)) { throw "lokale Datei fehlt: $($u.local)" }
+                [Convert]::ToBase64String([IO.File]::ReadAllBytes($u.local))
+            } else { [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([string]$u.content)) }
+            $sha = $null
+            try { $ex = Invoke-SysPilotGithubApi "/repos/$repo/contents/$p"; $sha = [string]$ex.sha } catch {}
+            $body = @{ message = "upload $p"; content = $content; branch = $branch }
+            if ($sha) { $body['sha'] = $sha }
+            Invoke-SysPilotGithubApi "/repos/$repo/contents/$p" -Method Put -Body $body | Out-Null
+            $okN++
+            Write-Host "    [ok] $p" -ForegroundColor DarkGreen
+        } catch {
+            $failN++
+            Write-Host "    [fail] $p : $($_.Exception.Message)" -ForegroundColor DarkYellow
+        }
+    }
+    # Lokalen Status merken (fuer Spaeter/Statusanzeige)
+    try {
+        $stDir = Join-Path $env:LOCALAPPDATA 'SysPilot'
+        New-Item -ItemType Directory -Force -Path $stDir | Out-Null
+        @{ repo=$repo; owner=$login; name=$repoName; updated=(Get-Date -Format 'o') } | ConvertTo-Json | Set-Content (Join-Path $stDir 'discord-bot.json') -Encoding UTF8
+    } catch {}
+    Write-Host "`n  Bot-Repo bereit: https://github.com/$repo  ($okN Dateien, $failN Fehler)" -ForegroundColor Green
+    Write-Host "`n  NUR NOCH 3 HANDGRIFFE noetig:" -ForegroundColor Cyan
+    Write-Host "  1) Codespace oeffnen (devcontainer installiert deps automatisch):" -ForegroundColor White
+    Write-Host "     https://github.com/$repo/codespaces" -ForegroundColor DarkCyan
+    Write-Host "  2) Discord-BotToken holen (2 Min):" -ForegroundColor White
+    Write-Host "     a) https://discord.com/developers/applications -> New Application" -ForegroundColor DarkGray
+    Write-Host "     b) Bot -> Reset Token -> kopieren" -ForegroundColor DarkGray
+    Write-Host "     c) OAuth2 -> URL Generator -> Scope 'bot' + Permissions" -ForegroundColor DarkGray
+    Write-Host "        'Send Messages' + 'Embed Links' -> URL oeffnen -> Server waehlen" -ForegroundColor DarkGray
+    Write-Host "  3) Im Codespace: Datei '.env' anlegen mit DISCORD_TOKEN=<token>" -ForegroundColor White
+    Write-Host "     (Codespace startet den Bot danach automatisch; sonst 'python bot.py')" -ForegroundColor DarkGray
+    Write-Host "`n  Danach im Discord-Channel:" -ForegroundColor Cyan
+    Write-Host "     /setup repo:<dein-wiki-repo>   z.B. $($kcfg.Repo)" -ForegroundColor White
+    Write-Host "     (privates Wiki -> /setup repo:... token:<PAT Contents:read>)" -ForegroundColor DarkGray
+    Write-Host "     /sync fuer Sofort-Abgleich, /wissen <frage> fuer Suche." -ForegroundColor DarkGray
+    try { Open-SysPilotTarget "https://github.com/$repo/codespaces" } catch {}
+    try { Open-SysPilotTarget 'https://discord.com/developers/applications' } catch {}
+    Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+}
+
 function Get-SysPilotPromptBibliothek {
     <# Liest PROMPT-BIBLIOTHEK.md (Repo-Wurzel, liegt neben modules/)
        und zerlegt sie in Kategorien -> Prompt-Titel -> Text.
@@ -19622,6 +19739,7 @@ function Show-SysPilotKnowledgeMenu {
             @{ Label='[G] Team-Sync (pull + push)'; Color='Green'; Tag='sync' }
             @{ Label='[J] Team beitreten (Assistent)'; Color='Green'; Tag='join' }
             @{ Label='[O] Team-Wiki anlegen (Owner: Repo + Einladungen)'; Color='Cyan'; Tag='owner' }
+            @{ Label='[B] Discord-Bot (Team-Chat) einrichten'; Color='Magenta'; Tag='bot' }
             @{ Label='[D] Team-Wissen entfernen (lokale Kopie)'; Color='Yellow'; Tag='leave' }
             @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
         )
@@ -19670,6 +19788,7 @@ function Show-SysPilotKnowledgeMenu {
             }
             'join' { Show-SysPilotKnowledgeJoinWizard }
             'owner' { Show-SysPilotKnowledgeOwnerSetup }
+            'bot' { Show-SysPilotDiscordBotSetup }
             'leave' {
                 if (Confirm-SysPilot 'Alle lokalen + Team-Wissenseintraege endgueltig loeschen?') {
                     $kd = Get-SysPilotKnowledgeDir
@@ -19804,6 +19923,7 @@ Export-ModuleMember -Function `
     Test-SysPilotGgufFile, Test-SysPilotGgufSecurity, Get-SysPilotModelFiles, Show-SysPilotModelCleanup, Show-SysPilotModelSecurityScan, `
     Register-SysPilotOllamaModel, Test-SysPilotOllamaModel, `
     Get-SysPilotKiActions, Get-SysPilotKiActionProtocol, Invoke-SysPilotKiAction, Get-SysPilotHerbertKnowledge, `
+    Show-SysPilotDiscordBotSetup, `
     Get-SysPilotKnowledgeDir, Get-SysPilotKnowledgeEntries, Add-SysPilotKnowledgeEntry, `
     Remove-SysPilotKnowledgeEntry, Find-SysPilotKnowledgeEntries, Get-SysPilotKnowledgePromptBlock, `
     Get-SysPilotKnowledgeConfig, Set-SysPilotKnowledgeConfig, Sync-SysPilotKnowledge, `
