@@ -1567,8 +1567,24 @@ function Invoke-SysPilotAiProviderHealthSweep {
         try { $t = Test-SysPilotAiProvider -Provider $p -TimeoutSec $TimeoutSec } catch { $t = @{ Ok=$false; Error="$($_.Exception.Message)" } }
         $sw.Stop()
         $isOk = ($t -and $t.Ok)
+        $healthP = $p
+        # Auto-Healung: sichere Konfig-Fixes versuchen und retesten -
+        # der Sweep heilt damit selbst, kein manueller Eingriff noetig.
+        if (-not $isOk) {
+            try {
+                $rp = Repair-SysPilotAiProvider -Provider $p -TestResult $t
+                if ($rp) {
+                    $t2 = $null
+                    try { $t2 = Test-SysPilotAiProvider -Provider $rp -TimeoutSec $TimeoutSec } catch {}
+                    if ($t2 -and $t2.Ok) {
+                        $isOk = $true; $healthP = $rp
+                        try { Write-SysPilotLog "KI-Health: $($p.Name) FAIL -> Auto-Repariert ($($script:_aiRepairedNote))" } catch {}
+                    }
+                }
+            } catch {}
+        }
         if ($isOk) { $ok++ } else { $fail++ }
-        try { Add-SysPilotAiProviderHealth -Provider $p -Ok ([bool]$isOk) -ElapsedMs $sw.ElapsedMilliseconds } catch {}
+        try { Add-SysPilotAiProviderHealth -Provider $healthP -Ok ([bool]$isOk) -ElapsedMs $sw.ElapsedMilliseconds } catch {}
         try { Write-SysPilotLog "KI-Health: $($p.Name) $(if($isOk){'OK'}else{'FAIL'}) ($([int]$sw.ElapsedMilliseconds)ms)" } catch {}
     }
     return @{ Tested=$i; Ok=$ok; Failed=$fail; Offline=$false }
@@ -1589,6 +1605,93 @@ function Start-SysPilotAiHealthSweep {
         } -ArgumentList $mod
         return $true
     } catch { return $false }
+}
+
+function Repair-SysPilotAiProvider {
+    <# Auto-Healung fuer EINEN Provider - KEIN KI noetig, nur sichere,
+       eindeutige Konfig-Korrekturen. Gibt das ggf. korrigierte
+       Provider-Objekt zurueck oder $null, wenn nichts half.
+       Faelle: OmniRoute ohne Client-Key (401), BaseUrl ohne /v1
+       (404). #>
+    param([Parameter(Mandatory)]$Provider, $TestResult = $null)
+    $p = $Provider
+    $err = ''
+    if ($TestResult -and $TestResult.Error) { $err = [string]$TestResult.Error }
+    $script:_aiRepairedNote = ''
+
+    # 1) OmniRoute ohne Key -> Client-Key bereitstellen (Admin-Token
+    #    -> Client-Key, einmalig, in ai-assist.json persistiert)
+    if ($p.Name -match 'OmniRoute' -and -not $p.ApiKey) {
+        try {
+            $k = Get-SysPilotOmniRouteClientKey
+            if (-not $k) {
+                $cfg0 = Read-SysPilotAiAssistConfig
+                if ([string]$cfg0.OmniRouteToken -or $env:OMNIROUTE_TOKEN) {
+                    $base = ([string]$p.BaseUrl) -replace '/v1$',''
+                    $nr = New-SysPilotOmniRouteClientKey -BaseUrl $base
+                    if ($nr.Ok -and $nr.Key) { $k = [string]$nr.Key }
+                }
+            }
+            if ($k) {
+                $p.ApiKey = $k
+                $script:_aiRepairedNote = 'OmniRoute-Client-Key bereitgestellt'
+                return $p
+            }
+        } catch {}
+    }
+
+    # 2) 404 -> /v1-Endpunkt nachruesten. Bei konfigurierten Providern
+    #    wird die Config persistent korrigiert.
+    if ($err -match '404|Nicht gefunden') {
+        $b = ([string]$p.BaseUrl).TrimEnd('/')
+        if ($b -notmatch '/v1$') {
+            $alt = [pscustomobject]@{ Name=$p.Name; BaseUrl="$b/v1"; Model=$p.Model; ApiKey=$p.ApiKey; Kind=$p.Kind }
+            try {
+                $t2 = Test-SysPilotAiProvider -Provider $alt -TimeoutSec 10
+                if ($t2.Ok) {
+                    try {
+                        $cfg = Read-SysPilotAiAssistConfig
+                        foreach ($cp in @($cfg.Providers)) {
+                            if ($cp.Name -eq $p.Name -and ([string]$cp.BaseUrl).TrimEnd('/') -eq $b) {
+                                $cp | Add-Member -NotePropertyName BaseUrl -NotePropertyValue "$b/v1" -Force
+                            }
+                        }
+                        Write-SysPilotAiAssistConfig $cfg
+                    } catch {}
+                    $script:_aiRepairedNote = "BaseUrl auf /v1-Endpunkt korrigiert"
+                    $p.BaseUrl = "$b/v1"
+                    return $p
+                }
+            } catch {}
+        }
+    }
+    return $null
+}
+
+function Repair-SysPilotAiProviders {
+    <# Bulk-Auto-Healung: testet alle aktiven Provider, repariert
+       erkennbare Konfig-Fehler und testet erneut. Gibt eine
+       Ergebnis-Liste zurueck (eine Zeile pro Auffaelligkeit). #>
+    param([int]$TimeoutSec = 10)
+    $rep = @()
+    foreach ($p in @(Get-SysPilotAiProviders | Where-Object { $_.Enabled })) {
+        $t = $null
+        try { $t = Test-SysPilotAiProvider -Provider $p -TimeoutSec $TimeoutSec } catch { $t = @{ Ok=$false; Error="$($_.Exception.Message)" } }
+        if ($t -and $t.Ok) { continue }
+        $errTxt = if ($t) { [string]$t.Error } else { 'unbekannt' }
+        $rp = $null
+        try { $rp = Repair-SysPilotAiProvider -Provider $p -TestResult $t } catch {}
+        if ($rp) {
+            $note = [string]$script:_aiRepairedNote
+            $t2 = $null
+            try { $t2 = Test-SysPilotAiProvider -Provider $rp -TimeoutSec $TimeoutSec } catch {}
+            if ($t2 -and $t2.Ok) { $rep += "OK   $($p.Name): $note"; continue }
+            $rep += "FAIL $($p.Name): Repair ($note) half nicht - $(if($t2){[string]$t2.Error}else{'?'})"
+            continue
+        }
+        $rep += "FAIL $($p.Name): $errTxt"
+    }
+    return $rep
 }
 
 function Invoke-SysPilotAiProviderPingSweep {
@@ -2257,6 +2360,7 @@ function Show-SysPilotAiUsableProvidersReport {
         @{ Label='[E] Tote konfigurierte Provider entfernen (Enabled=false)'; Color='Yellow'; Tag='remove' },
         @{ Label='[S] Sync-Artefakt neu schreiben (usable-providers.json)'; Color='Cyan'; Tag='export' },
         @{ Label='[H] Health-Sweep starten (misst Erreichbarkeit aller)'; Color='Green'; Tag='health' },
+        @{ Label='[R] Auto-Reparatur ( heilt Konfig-Fehler selbst)'; Color='Cyan'; Tag='repair' },
         @{ Label='Zurueck'; Color='DarkGray'; Tag='back' }
     )
     $a = Show-SysPilotArrowMenu -Items $items -Title 'Brauchbare Provider' -Footer 'Enter = Aktion, Esc = zurueck'
@@ -2274,6 +2378,13 @@ function Show-SysPilotAiUsableProvidersReport {
             Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
         }
         'health' { [void](Start-SysPilotAiHealthSweep); [void](Start-SysPilotAiPingSweep); Write-Host '  Sweeps gestartet (Hintergrund).' -ForegroundColor Cyan; Read-SysPilotChoice 'Weiter mit Enter' | Out-Null }
+        'repair' {
+            Write-Host '  Auto-Reparatur: teste alle Provider, heile Konfig-Fehler ...' -ForegroundColor Cyan
+            $rr = @(Repair-SysPilotAiProviders -TimeoutSec 10)
+            if ($rr.Count -eq 0) { Write-Host '  Alles OK - kein Provider musste repariert werden.' -ForegroundColor Green }
+            else { foreach ($l in $rr) { $c = if ($l -match '^OK') {'Green'} else {'Red'}; Write-Host "  $l" -ForegroundColor $c } }
+            Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+        }
     }
     Show-SysPilotAiUsableProvidersReport
 }
@@ -3032,6 +3143,9 @@ function Get-SysPilotKiActions {
         @{ Id='ki-doctor'; Label='KI-Doctor (Clients, Endpunkte, Fixes)'; Risk='low'; NeedsAdmin=$false
            Desc='Prueft KI-Clients, Provider-Endpunkte, CLI-Tools und Claude-Code-Config; bietet Fixes an.'
            Run={ Show-SysPilotKiDoctor; 'KI-Doctor beendet.' } }
+        @{ Id='ai-provider-repair'; Label='KI-Provider Auto-Reparatur'; Risk='low'; NeedsAdmin=$false
+           Desc='Testet alle aktiven Provider und behebt automatisch Konfig-Fehlers (OmniRoute-Key, /v1-Endpunkt, BaseUrl). Deterministisch, kein KI noetig.'
+           Run={ $r = @(Repair-SysPilotAiProviders -TimeoutSec 10); if ($r.Count -eq 0) { 'Alle Provider OK - nichts zu reparieren.' } else { $r -join "`n" } } }
         @{ Id='wsl-guide'; Label='WSL Ersteinrichtung Schritt-fuer-Schritt'; Risk='low'; NeedsAdmin=$false
            Desc='ADHS-Guide zu WSL: Feature-Enable, Ubuntu-Install, User-Anlage, Updates - mit YouTube-Videos pro Schritt.'
            Run={ Show-SysPilotWslFirstRunGuide; 'WSL-Guide beendet.' } }
@@ -18648,6 +18762,7 @@ Export-ModuleMember -Function `
     Get-SysPilotAiVideoTips, Show-SysPilotAiVideoTips, `
     Get-SysPilotAiProviderHealth, Add-SysPilotAiProviderHealth, `
     Invoke-SysPilotAiProviderHealthSweep, Start-SysPilotAiHealthSweep, `
+    Repair-SysPilotAiProvider, Repair-SysPilotAiProviders, `
     Invoke-SysPilotAiProviderPingSweep, Start-SysPilotAiPingSweep, `
     Test-SysPilotInternetConnectivity, Remove-SysPilotAiDeadProviders, `
     Show-SysPilotAiUsableProvidersReport, `
