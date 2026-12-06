@@ -19524,23 +19524,54 @@ function Show-SysPilotDiscordBotSetup {
         @{ repo=$repo; owner=$login; name=$repoName; updated=(Get-Date -Format 'o') } | ConvertTo-Json | Set-Content (Join-Path $stDir 'discord-bot.json') -Encoding UTF8
     } catch {}
     Write-Host "`n  Bot-Repo bereit: https://github.com/$repo  ($okN Dateien, $failN Fehler)" -ForegroundColor Green
-    Write-Host "`n  NUR NOCH 3 HANDGRIFFE noetig:" -ForegroundColor Cyan
-    Write-Host "  1) Codespace oeffnen (devcontainer installiert deps automatisch):" -ForegroundColor White
-    Write-Host "     https://github.com/$repo/codespaces" -ForegroundColor DarkCyan
-    Write-Host "  2) Discord-BotToken holen (2 Min):" -ForegroundColor White
-    Write-Host "     a) https://discord.com/developers/applications -> New Application" -ForegroundColor DarkGray
-    Write-Host "     b) Bot -> Reset Token -> kopieren" -ForegroundColor DarkGray
-    Write-Host "     c) OAuth2 -> URL Generator -> Scope 'bot' + Permissions" -ForegroundColor DarkGray
-    Write-Host "        'Send Messages' + 'Embed Links' -> URL oeffnen -> Server waehlen" -ForegroundColor DarkGray
-    Write-Host "  3) Im Codespace: Datei '.env' anlegen mit DISCORD_TOKEN=<token>" -ForegroundColor White
-    Write-Host "     (Codespace startet den Bot danach automatisch; sonst 'python bot.py')" -ForegroundColor DarkGray
-    Write-Host "`n  Danach im Discord-Channel:" -ForegroundColor Cyan
-    Write-Host "     /setup repo:<dein-wiki-repo>   z.B. $($kcfg.Repo)" -ForegroundColor White
-    Write-Host "     (privates Wiki -> /setup repo:... token:<PAT Contents:read>)" -ForegroundColor DarkGray
-    Write-Host "     /sync fuer Sofort-Abgleich, /wissen <frage> fuer Suche." -ForegroundColor DarkGray
+    Write-Host "`n  Ab jetzt fuehre ich dich Schritt fuer Schritt durch." -ForegroundColor Cyan
+    Write-Host "  Immer: eine Sache tun, dann Enter. Falscher Schritt? Esc." -ForegroundColor DarkGray
+    # Schritt 1: Codespace erstellen
+    Write-Host "`n  SCHRITT 1/5 - Codespace starten (kostenlos, Linux im Browser)" -ForegroundColor Cyan
+    Write-Host "  -> Ich oeffne gerade die Codespaces-Seite." -ForegroundColor White
+    Write-Host "  -> Dort auf gruenen 'Code'-Button klicken." -ForegroundColor White
+    Write-Host "  -> Warten bis 'Setting up codespace' fertig ist (1-3 Min, einmalig)." -ForegroundColor DarkGray
+    Write-Host "     Der Bot-Code + Python-Abhaengigkeiten installieren sich von allein." -ForegroundColor DarkGray
     try { Open-SysPilotTarget "https://github.com/$repo/codespaces" } catch {}
+    if (-not (Read-SysPilotYesNo 'Codespace laeuft?')) { Write-Host '  OK - spaeter weiter: SysPilot > Wissen > [B].' -ForegroundColor DarkGray; return }
+    # Schritt 2: Discord App + Token
+    Write-Host "`n  SCHRITT 2/5 - Discord-BotToken holen (2 Min)" -ForegroundColor Cyan
+    Write-Host "  -> Ich oeffne das Discord Developer Portal." -ForegroundColor White
+    Write-Host "  1) 'New Application' -> Name z.B. 'Herbert Wiki' -> Create" -ForegroundColor White
+    Write-Host "  2) Links 'Bot' -> 'Reset Token' -> 'Yes, do it'" -ForegroundColor White
+    Write-Host "  3) Token kopieren (Strg+C) - den brauchst du gleich zweimal" -ForegroundColor White
+    Write-Host "     (einmal ins Codespace, einmal ggf. als Codespace-Secret)" -ForegroundColor DarkGray
     try { Open-SysPilotTarget 'https://discord.com/developers/applications' } catch {}
-    Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+    if (-not (Read-SysPilotYesNo 'Token kopiert?')) { Write-Host '  OK - spaeter weiter: SysPilot > Wissen > [B].' -ForegroundColor DarkGray; return }
+    # Schritt 3: Bot auf Server einladen
+    Write-Host "`n  SCHRITT 3/5 - Bot auf deinen Discord-Server einladen" -ForegroundColor Cyan
+    Write-Host "  -> Ich oeffne den OAuth2-Bereich. Dort:" -ForegroundColor White
+    Write-Host "  1) 'OAuth2' -> 'URL Generator'" -ForegroundColor White
+    Write-Host "  2) Scope ankreuzen: 'bot'" -ForegroundColor White
+    Write-Host "  3) Bot Permissions ankreuzen: 'Send Messages' + 'Embed Links'" -ForegroundColor White
+    Write-Host "  4) Unten die URL kopieren + oeffnen -> Server waehlen -> Autorisieren" -ForegroundColor White
+    try { Open-SysPilotTarget 'https://discord.com/developers/applications' } catch {}
+    if (-not (Read-SysPilotYesNo 'Bot ist auf dem Server?')) { Write-Host '  OK - spaeter weiter: SysPilot > Wissen > [B].' -ForegroundColor DarkGray; return }
+    # Schritt 4: Token ins Codespace
+    Write-Host "`n  SCHRITT 4/5 - Token ins Codespace eintragen" -ForegroundColor Cyan
+    Write-Host "  -> Zurueck in den Codespace (Browser-Tab)." -ForegroundColor White
+    Write-Host "  1) Menue 'File' -> 'New File'" -ForegroundColor White
+    Write-Host "  2) Inhalt:  DISCORD_TOKEN=<dein Token von Schritt 2>" -ForegroundColor White
+    Write-Host "  3) 'Save' (Strg+S) - Dateiname MUSS .env sein" -ForegroundColor White
+    Write-Host "  -> Danach startet der Bot automatisch (Bot-Log: bot.log im Codespace)." -ForegroundColor DarkGray
+    if (-not (Read-SysPilotYesNo '.env gespeichert?')) { Write-Host '  OK - spaeter weiter: SysPilot > Wissen > [B].' -ForegroundColor DarkGray; return }
+    # Schritt 5: /setup im Discord
+    Write-Host "`n  SCHRITT 5/5 - Im Discord-Channel verknuepfen" -ForegroundColor Cyan
+    Write-Host "  Schreibe in einen Channel auf deinem Server:" -ForegroundColor White
+    $wikiRepo = if ($kcfg.Repo) { $kcfg.Repo } else { '<owner>/<wiki-repo>' }
+    Write-Host "     /setup repo:$wikiRepo" -ForegroundColor Cyan
+    if (-not $kcfg.Repo) {
+        Write-Host "     (Wiki-Repo vorher anlegen: SysPilot > Wissen > [O] Team-Wiki)" -ForegroundColor DarkGray
+    }
+    Write-Host "  -> Der Bot antwortet 'OK - Server verknuepft'. Fertig!" -ForegroundColor White
+    Write-Host "  Ab jetzt postet er neue Wissen-Eintraege von selbst (alle 5 Min)." -ForegroundColor DarkGray
+    Write-Host "  Nächster Check: /status zeigt Repo + Eintragszahl." -ForegroundColor DarkGray
+    Read-SysPilotChoice 'Fertig? Enter = zurück' | Out-Null
 }
 
 function Get-SysPilotPromptBibliothek {
