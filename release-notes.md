@@ -1,3 +1,80 @@
+# SysPilot 0.9.6.0 beta
+
+## Stabilitaets-Release: Downloads, winget, Herbert-Chat
+
+**Kurze Rueckschau:** Die letzten Builds hatten sichtbar
+Schwierigkeiten — verklemmte Downloads, träge Knopf-Klicks,
+leere Dropdowns. Alle gemeldeten Punkte wurden analysiert,
+die echten Ursachen gefunden (nicht nur Symptome) und
+behoben. Der Stand ist jetzt spuerbar besser als vorher.
+Entschuldigung fuer den Umweg — es hat sich gelohnt.
+
+### Herbert-Chat (Panel + Vollbild)
+
+- **Buttons funktionieren**: Vorschlag-/Frage-/Aktions-Buttons
+  in BEIDEN Oberflaechen klickbar (Root Cause: Konsole-API
+  meldete unter Windows Terminal falsche Zeilen — Klicks
+  landeten ins Leere). Klick sendet jetzt direkt, Hand-Cursor
+  ueber Buttons
+- **Alte Chats laden wieder**: String-/FileInfo-Bug hat jeden
+  Ladeversuch still scheitern lassen — Klick + Doppelklick
+  in der Sidebar gehen jetzt
+- **Umlaute korrekt**: UTF-8-Mojibake in Antworten und
+  Denkprozess repariert
+- **Schnellfragen-Chips**: Layout-Bug (in Button-Row statt
+  eigener Zeile) behoben, Busy-Feedback + Prompts-Button
+  mit WPF-Picker (Kategorie, Vorschau, 30 Prompts)
+
+### Prompt-Bibliothek + Import
+
+- **3268 externe Prompts importiert**: prompts.chat live
+  geholt (12,7 MB, 24h-Cache), Suchfeld fuer die grosse
+  Liste, 19 kuratierte Web-Quellen als Links
+
+### Herbert-Agenten
+
+- **Alles editierbar**: Provider-/Modell-Pin als Combos mit
+  echter /models-Auswahl, Rolle + Fusion-Haekchen fuer alle
+  Agents (eingebaute per Override, Loeschen = Standard)
+- **Pins + Fusion wirken jetzt wirklich** in beiden Chats
+- Speicherbestaetigung, Diagnose-Log
+
+### Intelligente KI-Auswahl
+
+- **Auto-Select fuer Act UND Plan**: waehlt vor dem Start das
+  beste Modell statt blind die Kette abzuarbeiten —
+  Reasoning/Code-Bonus fuer Plan, guenstige/ schnelle Modelle
+  fuer Act, Track-Record-Bonus fuer bewaehrte Free-Provider
+  (Pollinations, Groq & Co.), tote Provider vorab aussortiert
+
+### Downloads + winget (Softwarecenter)
+
+- **winget-Falschalarm behoben**: Stall-Waechter las nur das
+  leere Zielverzeichnis und killte Downloads, die per
+  Delivery Optimization in %TEMP%\WinGet liefen — jetzt wird
+  der echte Fortschritt gemessen, plus Rate-Abbruch fuer
+  echte Daempfung (mega.nz ~20 KB/s)
+- **winget-Selbstheilung**: Fail-Streak-Zaehler; ab 2 Fehlern
+  automatische Reparatur (Appx-Re-Register → Self-Update →
+  msixbundle von GitHub via SmartFileDownload). Manuell:
+  Paketmanager-Menue + Herbert-Aktion „winget-repair"
+- **HTML statt Datei erkannt**: Server, die eine Webseite
+  statt des Installers liefern, werden verworfen statt als
+  „Erfolg" gespeichert (SmartFileDownload + MajorGeeks)
+- **Abbruch-Button**: „Stopp" im Softwarecenter + graceful
+  Abbrechen im Download-Dialog (keine verwaisten aria2-
+  Prozesse mehr)
+- **mega.nz**: Direkt-Links werden erkannt → Browser oder
+  megatools statt 20-KB/s-Drossel
+
+### Oberflaeche
+
+- **Lesbare Dropdowns**: dunkles ComboBox-Template in
+  ModelPicker, Agenten, Chat-Verwaltung (war weiss-auf-weiss)
+- **Konsolen-Klicks repariert**: CursorPosition via
+  GetConsoleScreenBufferInfo — betrifft alle Ja/Nein-,
+  Pfeil- und Mehrfachauswahl-Dialoge (CleanSweep u.a.)
+
 # SysPilot 0.9.5.20 beta
 
 ## Fehlgeschlagene Updates: Auto-Fix fuer alle

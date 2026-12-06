@@ -1,5 +1,14 @@
 # SysPilot — Roadmap
 
+## Version 0.9.6.0
+
+- ✅ **Stabilitaets-Release**: Herbert-Chat-Buttons + alte Chats
+  + UTF-8, Agenten editierbar (Pins/Fusion), Auto-Select fuer
+  Act+Plan, Prompt-Import (3268), Download-Abbruch + HTML-Schutz
+  + mega.nz-Handling, winget-Selbstheilung + DO-Fortschritt-Fix,
+  Konsole-Klickzonen (ConPTY), dunkle Combos
+- ✅ `version.txt` = 0.9.6.0
+
 ## Version 0.9.5.20
 
 - ✅ **Auto-Fix fuer alle fehlgeschlagenen Updates**: Checkbox

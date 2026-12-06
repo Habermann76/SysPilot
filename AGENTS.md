@@ -97,7 +97,12 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
 - Nicht verwenden: Simultanes $args +=-Füllen
 
 ## Aktuelle Version
-- **0.9.5.20** ist der aktuelle Stand (neu: **Auto-Fix fuer
+- **0.9.6.0** ist der aktuelle Stand (Stabilitaets-Release:
+  Herbert-Chat-Buttons/alte Chats/UTF-8, Agenten editierbar,
+  Auto-Select Act+Plan, Prompt-Import, Download-Abbruch +
+  HTML-Schutz + mega.nz, winget-Selbstheilung + DO-Fortschritt,
+  Konsole-Klickzonen ConPTY, dunkle Combos);
+- **0.9.5.20** ist der bisherige Stand (neu: **Auto-Fix fuer
   alle fehlgeschlagenen Updates** — Checkbox-Queue im
   Failed-Updates-Fenster, Stopp per Abhaken);
 - **0.9.5.19** ist der bisherige Stand (neu: **VT-Auto-Check

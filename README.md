@@ -1,4 +1,4 @@
-# SysPilot 0.9.5.20 beta — Dein intelligenter PC-Autopilot
+# SysPilot 0.9.6.0 beta — Dein intelligenter PC-Autopilot
 
 Kostenlose, offene Alternative zu Camomile Pro — aber cleverer und mit mehr Funktionen.
 Reines PowerShell, bewusst keine Electron-App: klein und schlank, ohne Telemetrie,
@@ -146,6 +146,20 @@ diese Seite hier der richtige Einstieg; die Notes sind für alle,
 die den Fortschritt von Version zu Version verfolgen wollen.
 
 ---
+
+## Version 0.9.6.0 beta
+
+### Was ist neu? (Stabilitaets-Release)
+
+- **Herbert-Chat**: Buttons klickbar (beide UIs), alte Chats
+  laden, UTF-8-Umlaute, Schnellfragen-Chips + Prompts-Picker
+  (30 Prompts + 3268 importierte + Web-Quellen)
+- **Agenten**: Pin/Modell/Rolle/Fusion editierbar, wirkt jetzt
+- **KI**: Auto-Select fuer Act+Plan (intelligent, Track-Record)
+- **Downloads**: Abbruch-Button, HTML-Schutz, mega.nz→Browser
+- **winget**: Selbstheilung (Auto-Reparatur + msixbundle),
+  Download-Fortschritt-Fix (DO-Cache), PM-Menue + KiAction
+- **UI**: lesbare Combos, Konsole-Klicks repariert (ConPTY)
 
 ## Version 0.9.5.20 beta
 
