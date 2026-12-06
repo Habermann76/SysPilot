@@ -11604,15 +11604,21 @@ function Show-SysPilotHerbertAssistant {
         $b=New-Object Windows.Controls.Button
         $b.Content=$s;$b.FontSize=10;$b.Padding='6,2';$b.Margin='0,0,4,4'
         $b.Add_Click({ param($s2,$e)
-            $fc.TxtInput.Text=[string]$s2.Tag
-            & $send
+            try {
+                if ($st.busy) { try{$fc.TxtStatus.Text='Herbert arbeitet noch - bitte warten'}catch{}; return }
+                $fc.TxtInput.Text=[string]$s2.Tag
+                try{$fc.TxtInput.Focus()|Out-Null}catch{}
+                & $send
+            } catch { try{ Write-SysPilotLog "Schnellfrage-Klick Fehler: $($_.Exception.Message)" }catch{} }
         })
         $b.Tag=$s
         [void]$suggPanel.Children.Add($b)
     }
-    # WrapPanel als erstes Kind des unteren StackPanels (ueber dem Eingabefeld)
-    $bottom = $fc.BtnSend.Parent
-    if ($bottom -is [Windows.Controls.Panel]) { [void]$bottom.Children.Insert(0,$suggPanel) }
+    # WrapPanel gehoert in die AEUSSERE vertikale Leiste (ueber dem
+    # Eingabefeld) - BtnSend.Parent ist nur die horizontale Button-
+    # Reihe, dort wurde die WrapPanel zu einer unbrauchbaren Einzeile.
+    $outer = $fc.BtnSend.Parent.Parent
+    if ($outer -is [Windows.Controls.Panel]) { [void]$outer.Children.Insert(0,$suggPanel) }
 
     $fc.BtnSend.Add_Click({ & $send })
     $fc.TxtInput.Add_KeyDown({ param($s,$e)
