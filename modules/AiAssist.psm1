@@ -84,17 +84,22 @@ function Write-SysPilotAiAssistConfig {
 }
 
 function Get-SysPilotAiLastSelection {
-    <# Letzte Provider/Modell-Auswahl - wird von GUI-Panel UND
+    <# Letzte Provider/Modell/Agent-Auswahl - wird von GUI-Panel UND
        Herbert-Fenster geteilt (gleiche Config). #>
     $cfg = Read-SysPilotAiAssistConfig
-    return @{ Provider=[string]$cfg.LastProvider; Model=[string]$cfg.LastModel }
+    return @{ Provider=[string]$cfg.LastProvider; Model=[string]$cfg.LastModel; Agent=[string]$cfg.LastAgent }
 }
 
 function Set-SysPilotAiLastSelection {
-    param([string]$Provider = '', [string]$Model = '')
+    <# Nur die per Parameter uebergebenen Felder werden geschrieben
+       (ungebundene bleiben erhalten) - so koennen Provider, Modell
+       und Agent unabhaengig aus beiden Oberflaechen synchronisiert
+       werden, ohne sich gegenseitig zu ueberschreiben. #>
+    param([string]$Provider, [string]$Model, [string]$Agent)
     $cfg = Read-SysPilotAiAssistConfig
-    $cfg | Add-Member -NotePropertyName LastProvider -NotePropertyValue $Provider -Force
-    $cfg | Add-Member -NotePropertyName LastModel    -NotePropertyValue $Model    -Force
+    if ($PSBoundParameters.ContainsKey('Provider')) { $cfg | Add-Member -NotePropertyName LastProvider -NotePropertyValue $Provider -Force }
+    if ($PSBoundParameters.ContainsKey('Model'))    { $cfg | Add-Member -NotePropertyName LastModel    -NotePropertyValue $Model    -Force }
+    if ($PSBoundParameters.ContainsKey('Agent'))    { $cfg | Add-Member -NotePropertyName LastAgent    -NotePropertyValue $Agent    -Force }
     Write-SysPilotAiAssistConfig $cfg
 }
 
@@ -3371,7 +3376,7 @@ function Invoke-SysPilotKiAction {
             return @{ Ok=$true; Text=$out; Id=$Id; Label=$act.Label; Error='' }
         } catch {
             if ($try -eq 0 -and $_.Exception.Message -match 'wurde nicht als Name|not recognized') {
-                $modDir = Split-Path -Parent $PSCommandPath
+                $modDir = $PSScriptRoot
                 if ($modDir) { Get-ChildItem $modDir -Filter '*.psm1' | ForEach-Object { Import-Module $_.FullName -Force -Global -WarningAction SilentlyContinue } }
                 continue
             }
@@ -5905,7 +5910,7 @@ function Get-SysPilotHfRepoFilesBatch {
        (Runspace-Pool - seriell waeren es N x HTTP-Timeout).
        Rueckgabe: @{ '<repoId>' = @(<fileObjs>) } #>
     param([Parameter(Mandatory)][string[]]$RepoIds, [int]$MaxParallel = 6)
-    $modPath = $PSCommandPath
+    $modPath = Join-Path $PSScriptRoot 'AiAssist.psm1'
     $result = @{}
     $pool = [runspacefactory]::CreateRunspacePool(1, [Math]::Min($MaxParallel, $RepoIds.Count))
     try {
@@ -9852,7 +9857,7 @@ function Show-SysPilotHerbertAssistant {
     # Persistenter Vollbild-Modus (config.json -> Herbert.Fullscreen)
     # kann den -Fullscreen-Switch ergaenzen, nicht aufheben.
     $fsMode = [bool]$Fullscreen -or (Get-SysPilotHerbertFullscreen)
-    $modDir = Split-Path -Parent $PSCommandPath
+    $modDir = $PSScriptRoot
     try {
         [void][reflection.assembly]::LoadWithPartialName('PresentationFramework')
         [void][reflection.assembly]::LoadWithPartialName('PresentationCore')
@@ -10102,6 +10107,7 @@ function Show-SysPilotHerbertAssistant {
     $fc.CmbProvider.ItemsSource = $provList
     $fc.CmbProvider.SelectedIndex = 0
     # Geteilte Auswahl (Panel <-> Fenster) wiederherstellen
+    $lastAgent = ''
     try {
         $last = Get-SysPilotAiLastSelection
         if ($last.Provider) {
@@ -10109,6 +10115,7 @@ function Show-SysPilotHerbertAssistant {
             if ($hit.Count -gt 0) { $fc.CmbProvider.SelectedItem = $hit[0] }
             if ($last.Model) { $script:_herbPendingModel = $last.Model }
         }
+        $lastAgent = [string]$last.Agent
     } catch {}
     # DropDown-Oeffnen: Providerliste frisch laden (Auswahl bleibt)
     $refreshHerbProvLists = {
@@ -10134,10 +10141,15 @@ function Show-SysPilotHerbertAssistant {
     try {
         $fc.CmbAgent.ItemsSource = @(Get-SysPilotHerbertAgents)
         $fc.CmbAgent.DisplayMemberPath = 'Name'
-        $fc.CmbAgent.SelectedIndex = 0
+        $hitA = @($fc.CmbAgent.Items | Where-Object { $_.Id -eq $lastAgent } | Select-Object -First 1)
+        $fc.CmbAgent.SelectedItem = $(if ($hitA.Count -gt 0) { $hitA[0] } else { $fc.CmbAgent.Items | Select-Object -First 1 })
         $fc.CmbAgent.Add_SelectionChanged({
             $sel = $fc.CmbAgent.SelectedItem
-            if ($sel -and $st) { $st.agentId = [string]$sel.Id; try { & $updateRoute } catch {} }
+            if ($sel -and $st) {
+                $st.agentId = [string]$sel.Id
+                try { Set-SysPilotAiLastSelection -Agent $st.agentId } catch {}
+                try { & $updateRoute } catch {}
+            }
         })
     } catch {}
 
@@ -10145,7 +10157,7 @@ function Show-SysPilotHerbertAssistant {
     $loadModelsForProvider = {
         param($provObj)
         $fc.CmbModel.ItemsSource = @()
-        if (-not $provObj) { return }
+        if (-not $provObj) { $fc.CmbModel.Text = '(auto - Fallback-Kette waehlt)'; return }
         $script:_herbMdlJob = Start-Job -ScriptBlock {
             param($modDir, $p)
             Import-Module (Join-Path $modDir 'Common.psm1') -Force -WarningAction SilentlyContinue
@@ -10156,6 +10168,9 @@ function Show-SysPilotHerbertAssistant {
             foreach ($m in @($r.Models)) { Write-Output $m.Id }
             if ($r.Models.Count -eq 0 -and $pr.Model) { Write-Output $pr.Model }
         } -ArgumentList $modDir, $provObj.Prov
+        # Alten Timer stoppen - sonst tickt ein verwaister Timer mit und
+        # bearbeitet/beendet den NEUEN Job vorzeitig (Race).
+        if ($script:_herbMdlTimer) { try { $script:_herbMdlTimer.Stop() } catch {} }
         $script:_herbMdlTimer = New-Object Windows.Threading.DispatcherTimer
         $script:_herbMdlTimer.Interval = [TimeSpan]::FromMilliseconds(700)
         $script:_herbMdlTimer.Add_Tick({
@@ -10172,6 +10187,7 @@ function Show-SysPilotHerbertAssistant {
                 }
                 if ($mdlErr.Count -gt 0) { try { & $setStatus "Modelle nicht ladbar: $($mdlErr[0])" '#FFFF8A80' } catch {} }
                 if ($script:_herbPendingModel) { $fc.CmbModel.Text = $script:_herbPendingModel; $script:_herbPendingModel = $null }
+                try { Set-SysPilotAiLastSelection -Model "$($fc.CmbModel.Text)".Trim() } catch {}
             } catch {}
             Remove-Job $script:_herbMdlJob -Force -ErrorAction SilentlyContinue
         })
@@ -10202,11 +10218,18 @@ function Show-SysPilotHerbertAssistant {
     }
     $fc.CmbProvider.Add_SelectionChanged({
         $sel = $fc.CmbProvider.SelectedItem
+        # Sofort persistieren - Panel und Fenster bleiben synchron,
+        # auch ohne dass eine Nachricht gesendet wird.
+        try { Set-SysPilotAiLastSelection -Provider $(if ($sel -and $sel.Name) { [string]$sel.Name } else { '' }) } catch {}
         & $loadModelsForProvider $(if ($sel) { $sel.Prov } else { $null })
         & $updateRoute
     })
     $fc.CmbModel.Add_SelectionChanged({ & $updateRoute })
-    $fc.CmbModel.Add_LostKeyboardFocus({ & $updateRoute })
+    $fc.CmbModel.Add_LostKeyboardFocus({
+        & $updateRoute
+        $mv = "$($fc.CmbModel.Text)".Trim()
+        if ($mv -notlike '(auto*') { try { Set-SysPilotAiLastSelection -Model $mv } catch {} }
+    })
     # Beim Oeffnen Modelle des ersten Providers nicht automatisch laden
     # (Auto = Fallback) - Combo bleibt leer bis Provider gewaehlt wird.
     & $updateRoute
@@ -10829,8 +10852,8 @@ function Show-SysPilotHerbertAssistant {
             $st.provName = ''
             if ($selProv -and $selProv.Name) { $st.provName = $selProv.Name }
             $st.modelSel = ''
-            if ($st.provName) { $st.modelSel = "$($fc.CmbModel.Text)".Trim() }
-            try { Set-SysPilotAiLastSelection -Provider $st.provName -Model $st.modelSel } catch {}
+            if ($st.provName) { $st.modelSel = "$($fc.CmbModel.Text)".Trim(); if ($st.modelSel -like '(auto*') { $st.modelSel = '' } }
+            try { Set-SysPilotAiLastSelection -Provider $st.provName -Model $st.modelSel -Agent $st.agentId } catch {}
             $st.rs.SessionStateProxy.SetVariable('provName',$st.provName)
             $st.rs.SessionStateProxy.SetVariable('modelSel',$st.modelSel)
             $st.ps=[powershell]::Create();$st.ps.Runspace=$st.rs
@@ -11116,7 +11139,7 @@ function Show-SysPilotHerbertOnboarding {
 
     $stamp = Join-Path $env:LOCALAPPDATA 'SysPilot\herbert-onboard.done'
     $extras = @(Get-SysPilotOptionalExtras)
-    $modDir = Split-Path -Parent $PSCommandPath
+    $modDir = $PSScriptRoot
 
     $xaml = @"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -13627,7 +13650,7 @@ try {
     @{ Ok=[bool]$ok; Err='' }
 } catch { @{ Ok=$false; Err=$_.Exception.Message } }
 '@
-    $modDir = Split-Path $PSCommandPath -Parent
+    $modDir = $PSScriptRoot
     $crs = [runspacefactory]::CreateRunspace(); $crs.ApartmentState='STA'; $crs.Open()
     $ps = [powershell]::Create(); $ps.Runspace=$crs
     [void]$ps.AddScript($code)
@@ -16277,7 +16300,7 @@ function Start-SysPilotHerbertApiServer {
     # ---- Async-Chat-Helper: Invoke-SysPilotAiChat in eigenem Runspace,
     #      Status-/Try-Events landen in einer ConcurrentQueue und koennen
     #      als SSE-Status-Events an den Client gestreamt werden. ----
-    $modDirApi = Split-Path -Parent $PSCommandPath
+    $modDirApi = $PSScriptRoot
     $startChatAsync = {
         param($prompt,$sys,$hist,$provName,$modelSel,$timeoutSec = 180)
         $crs=[runspacefactory]::CreateRunspace();$crs.ApartmentState='STA';$crs.ThreadOptions='ReuseThread';$crs.Open()

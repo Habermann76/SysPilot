@@ -388,6 +388,9 @@ $xaml = @"
             </DockPanel>
           </Border>
           <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,6,0,0">
+            <TextBlock Text="Agent:" VerticalAlignment="Center" Foreground="#FF9E9E9E" FontSize="11"/>
+            <ComboBox x:Name="CmbKiAgent" Width="110" Margin="4,0,10,0" VerticalAlignment="Center"
+                      Background="#FF252538" Foreground="#FFEAEAF2" ToolTip="Agent-Profil (PocketAI/Layla-Style): eigene Persona, Erinnerungen und Modell-Rolle - wird mit dem Vollbild-Herbert geteilt"/>
             <TextBlock Text="Provider:" VerticalAlignment="Center" Foreground="#FF9E9E9E" FontSize="11"/>
             <ComboBox x:Name="CmbKiProvider" Width="180" Margin="4,0,10,0" VerticalAlignment="Center"
                       Background="#FF252538" Foreground="#FFEAEAF2" ToolTip="KI-Provider (Auto = Fallback-Kette)"/>
@@ -482,7 +485,7 @@ $script:hogSort = 'RAM_MB'
 $script:hogTips = $null
 
 # === Schwebender KI-Assistent (Overlay) ===
-foreach ($n in 'KiOverlay','KiChatPanel','KiChatHeader','KiChatLog','KiChatScroll','KiChatInput','BtnKiSend','BtnKiClose','BtnKiCopy','BtnKiFloat','ChkKiHints','ChkKiAnn','BtnKiProviders','BtnKiPerm','BtnKiExt','BtnKiMenu','CmbKiProvider','CmbKiModel','BtnKiNew','TxtKiRoute','BtnKiMic','BtnKiSpeak','BtnKiListen','ChkKiPlanSep','CmbKiPlanProvider','CmbKiPlanModel','BtnKiPicker') {
+foreach ($n in 'KiOverlay','KiChatPanel','KiChatHeader','KiChatLog','KiChatScroll','KiChatInput','BtnKiSend','BtnKiClose','BtnKiCopy','BtnKiFloat','ChkKiHints','ChkKiAnn','BtnKiProviders','BtnKiPerm','BtnKiExt','BtnKiMenu','CmbKiProvider','CmbKiModel','BtnKiNew','TxtKiRoute','BtnKiMic','BtnKiSpeak','BtnKiListen','ChkKiPlanSep','CmbKiPlanProvider','CmbKiPlanModel','BtnKiPicker','CmbKiAgent') {
     $ctrl[$n] = $win.FindName($n)
 }
 $script:kiHistory = @()
@@ -658,7 +661,8 @@ function Send-SysPilotKiMessage {
     $selProv = $ctrl.CmbKiProvider.SelectedItem
     $provName = if ($selProv -and $selProv.Name) { [string]$selProv.Name } else { '' }
     $modelSel = if ($provName) { "$($ctrl.CmbKiModel.Text)".Trim() } else { '' }
-    try { Set-SysPilotAiLastSelection -Provider $provName -Model $modelSel } catch {}
+    if ($modelSel -like '(auto*') { $modelSel = '' }
+    try { Set-SysPilotAiLastSelection -Provider $provName -Model $modelSel -Agent $script:kiAgentId } catch {}
     $imgsToSend = @($script:kiImages)
     $script:kiImages = @()
     # Letzte User-Nachricht nicht doppelt mitschicken (Invoke-SysPilotAiChat haengt Prompt selbst an)
@@ -685,11 +689,23 @@ function Send-SysPilotKiMessage {
         $script:kiTryTrail = @()
         $script:kiIssueCount = 0
         [void]$script:kiPs.AddScript({
-            param($mc,$ma,$mm,$prompt,$sys,$hist,$useMcp,$provName,$modelSel,$imgs,$progQ)
+            param($mc,$ma,$mm,$prompt,$sys,$hist,$useMcp,$provName,$modelSel,$imgs,$progQ,$agentId)
             # Nur fehlende Module laden - geladene behalten ihren State
             if (-not (Get-Module Common))     { Import-Module $mc -Force -Global -WarningAction SilentlyContinue }
             if (-not (Get-Module AiAssist))   { Import-Module $ma -Force -Global -WarningAction SilentlyContinue }
             if ($mm -and -not (Get-Module McpClient)) { Import-Module $mm -Force -Global -WarningAction SilentlyContinue }
+            # Agent-Profil (wie im Vollbild-Herbert): Persona +
+            # Agenten-Gedaechtnis kommen in den System-Prompt.
+            try {
+                $ag = Get-SysPilotHerbertAgent -Id $agentId
+                if (-not $ag) { $ag = Get-SysPilotHerbertAgent -Id 'herbert' }
+                if ($ag -and $ag.SystemAdd) { $sys = "$sys`n`nAGENT-PROFIL '$($ag.Name)': $($ag.SystemAdd)" }
+                $amem = @(Get-SysPilotHerbertAgentMemories -Id $ag.Id)
+                if ($amem.Count -gt 0) {
+                    $ml = (@($amem | Select-Object -Last 15) | ForEach-Object { "- $_" }) -join "`n"
+                    $sys = "$sys`n`nAGENTEN-GEDAEMCHTNIS (was du dir fuer '$($ag.Name)' gemerkt hast - beruecksichtigen, nicht erwaehnen):`n$ml"
+                }
+            } catch {}
             $defs = @()
             if ($useMcp -and (Get-Command Get-SysPilotMcpChatToolDefs -ErrorAction SilentlyContinue)) {
                 try { $defs = @(Get-SysPilotMcpChatToolDefs) } catch { $defs = @() }
@@ -708,7 +724,7 @@ function Send-SysPilotKiMessage {
                 } catch {}
             }
             Invoke-SysPilotAiChat -Prompt $prompt -System $sys -History $hist -McpToolDefs $defs -TimeoutSec 240 -ProviderName $provName -Model $modelSel -Images $imgs -OnTry $onTry -OnStatus $onStatus
-        }).AddArgument($modCommon).AddArgument($modAi).AddArgument($modMcp).AddArgument($q).AddArgument($sys).AddArgument($hist).AddArgument($useMcp).AddArgument($provName).AddArgument($modelSel).AddArgument($imgsToSend).AddArgument($script:kiTryQ)
+        }).AddArgument($modCommon).AddArgument($modAi).AddArgument($modMcp).AddArgument($q).AddArgument($sys).AddArgument($hist).AddArgument($useMcp).AddArgument($provName).AddArgument($modelSel).AddArgument($imgsToSend).AddArgument($script:kiTryQ).AddArgument($script:kiAgentId)
         $script:kiAsync = $script:kiPs.BeginInvoke()
         $kiPoll.Start()
     } catch {
@@ -1124,6 +1140,8 @@ $script:kiMdlTimer.Add_Tick({
         }
         if ($mdlErr.Count -gt 0) { $ctrl.TxtKiRoute.Text = "Route: Modelle nicht ladbar - $($mdlErr[0])"; $ctrl.TxtKiRoute.Foreground = '#FFFF8A80' }
         if ($script:kiPendingModel) { $ctrl.CmbKiModel.Text = $script:kiPendingModel; $script:kiPendingModel = $null }
+        $mv = "$($ctrl.CmbKiModel.Text)".Trim()
+        if ($mv -and $mv -notlike '(auto*') { try { Set-SysPilotAiLastSelection -Model $mv } catch {} }
     } catch {}
     Remove-Job $script:kiMdlJob -Force -ErrorAction SilentlyContinue
     $script:kiMdlJob = $null
@@ -1131,6 +1149,8 @@ $script:kiMdlTimer.Add_Tick({
 $ctrl.CmbKiProvider.Add_SelectionChanged({
     Update-SysPilotKiRouteLabel
     $sel = $ctrl.CmbKiProvider.SelectedItem
+    # Sofort persistieren - Panel und Vollbild-Herbert bleiben synchron.
+    try { Set-SysPilotAiLastSelection -Provider $(if ($sel -and $sel.Name) { [string]$sel.Name } else { '' }) } catch {}
     $provObj = if ($sel) { $sel.Prov } else { $null }
     $ctrl.CmbKiModel.ItemsSource = @()
     if (-not $provObj) { $ctrl.CmbKiModel.Text = '(auto - Fallback-Kette waehlt)'; return }
@@ -1148,6 +1168,10 @@ $ctrl.CmbKiProvider.Add_SelectionChanged({
     } -ArgumentList (Join-Path $script:Root 'modules'),$provObj
     $script:kiMdlTimer.Start()
 })
+$ctrl.CmbKiModel.Add_LostFocus({
+    $mv = "$($ctrl.CmbKiModel.Text)".Trim()
+    if ($mv -and $mv -notlike '(auto*') { try { Set-SysPilotAiLastSelection -Model $mv } catch {} }
+})
 # Dropdown-Oeffnen: Providerliste frisch laden - Provider, die waehrend
 # das Panel offen ist konfiguriert wurden, erscheinen sofort.
 $ctrl.CmbKiProvider.Add_DropDownOpened({
@@ -1159,6 +1183,28 @@ $ctrl.CmbKiProvider.Add_DropDownOpened({
     } catch {}
 })
 Update-SysPilotKiProviderList
+
+# === Agent-Auswahl (geteilt mit dem Vollbild-Herbert) ===
+# Gleiches Get-SysPilotHerbertAgents wie im Fenster - Auswahl wird in
+# LastAgent persistiert und ambos Oberflaechen synchron gehalten.
+$script:kiAgentId = 'herbert'
+try {
+    $agents0 = @(Get-SysPilotHerbertAgents)
+    $ctrl.CmbKiAgent.ItemsSource = $agents0
+    $ctrl.CmbKiAgent.DisplayMemberPath = 'Name'
+    $lastSel0 = Get-SysPilotAiLastSelection
+    $hitAg = @($agents0 | Where-Object { $_.Id -eq [string]$lastSel0.Agent } | Select-Object -First 1)
+    $ctrl.CmbKiAgent.SelectedItem = $(if ($hitAg.Count -gt 0) { $hitAg[0] } else { $agents0 | Select-Object -First 1 })
+} catch {}
+if ($ctrl.CmbKiAgent) {
+    $ctrl.CmbKiAgent.Add_SelectionChanged({
+        $a = $ctrl.CmbKiAgent.SelectedItem
+        if ($a -and $a.Id) {
+            $script:kiAgentId = [string]$a.Id
+            try { Set-SysPilotAiLastSelection -Agent $script:kiAgentId } catch {}
+        }
+    })
+}
 
 # === Plan/Act-Rollen (GUI): 'Plan separat' = interne Routine-Aufgaben
 #     (News, Kuration, Debug) auf eigenes Provider/Modell pinnen -
