@@ -1206,6 +1206,32 @@ if ($ctrl.CmbKiAgent) {
     })
 }
 
+# Live-Sync mit dem Vollbild-Herbert: LastSelection-Datei alle 3s
+# pruefen - Aenderungen auf der anderen Oberflaeche sofort uebernehmen.
+$script:kiSyncTimer = New-Object System.Windows.Threading.DispatcherTimer
+$script:kiSyncTimer.Interval = [TimeSpan]::FromSeconds(3)
+$script:kiSyncTimer.Add_Tick({
+    try {
+        $ext = Get-SysPilotAiLastSelection
+        $curP = "$($ctrl.CmbKiProvider.SelectedItem.Name)"
+        if ($ext.Provider -ne $curP) {
+            $hitP = @($ctrl.CmbKiProvider.Items | Where-Object { $_.Name -eq $ext.Provider } | Select-Object -First 1)
+            if ($hitP.Count -gt 0) { $ctrl.CmbKiProvider.SelectedItem = $hitP[0] }
+        }
+        $curM = "$($ctrl.CmbKiModel.Text)".Trim()
+        if ($ext.Model -ne $curM -and "$($ext.Model)" -notlike '(auto*') { $ctrl.CmbKiModel.Text = [string]$ext.Model }
+        if ($ctrl.CmbKiAgent) {
+            $curA = "$($ctrl.CmbKiAgent.SelectedItem.Id)"
+            if ($ext.Agent -and $ext.Agent -ne $curA) {
+                $hitA = @($ctrl.CmbKiAgent.Items | Where-Object { $_.Id -eq $ext.Agent } | Select-Object -First 1)
+                if ($hitA.Count -gt 0) { $ctrl.CmbKiAgent.SelectedItem = $hitA[0] }
+            }
+        }
+        Update-SysPilotKiRouteLabel
+    } catch {}
+})
+$script:kiSyncTimer.Start()
+
 # === Plan/Act-Rollen (GUI): 'Plan separat' = interne Routine-Aufgaben
 #     (News, Kuration, Debug) auf eigenes Provider/Modell pinnen -
 #     schont Budget. Geteilt mit dem Konsolen-Menue "Plan-Rolle". ===

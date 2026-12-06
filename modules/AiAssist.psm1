@@ -10230,9 +10230,38 @@ function Show-SysPilotHerbertAssistant {
         $mv = "$($fc.CmbModel.Text)".Trim()
         if ($mv -notlike '(auto*') { try { Set-SysPilotAiLastSelection -Model $mv } catch {} }
     })
-    # Beim Oeffnen Modelle des ersten Providers nicht automatisch laden
-    # (Auto = Fallback) - Combo bleibt leer bis Provider gewaehlt wird.
+    # Modelle des wiederhergestellten Providers laden: die Auswahl
+    # wurde VOR dem Haendler-Anschliessen gesetzt und hat daher
+    # keinen SelectionChanged ausgeloest - ohne diesen Aufruf bliebe
+    # die Modell-Combo dauerhaft leer. Auto (Prov=$null) zeigt nur
+    # den Hinweis, kein Job.
     & $updateRoute
+    $selInit = $fc.CmbProvider.SelectedItem
+    & $loadModelsForProvider $(if ($selInit) { $selInit.Prov } else { $null })
+
+    # Live-Sync mit dem GUI-Panel: LastSelection-Datei alle 3s prüfen -
+    # Aenderungen auf der anderen Oberflaeche werden sofort uebernommen.
+    # Der Vergleich verhindert Schleifen (eigene Saves sind identisch).
+    $script:_herbSyncTimer = New-Object Windows.Threading.DispatcherTimer
+    $script:_herbSyncTimer.Interval = [TimeSpan]::FromSeconds(3)
+    $script:_herbSyncTimer.Add_Tick({
+        try {
+            $ext = Get-SysPilotAiLastSelection
+            $curP = "$($fc.CmbProvider.SelectedItem.Name)"
+            if ($ext.Provider -ne $curP) {
+                $hitP = @($fc.CmbProvider.Items | Where-Object { $_.Name -eq $ext.Provider } | Select-Object -First 1)
+                if ($hitP.Count -gt 0) { $fc.CmbProvider.SelectedItem = $hitP[0] }
+            }
+            $curM = "$($fc.CmbModel.Text)".Trim()
+            if ($ext.Model -ne $curM -and "$($ext.Model)" -notlike '(auto*') { $fc.CmbModel.Text = [string]$ext.Model }
+            $curA = "$($fc.CmbAgent.SelectedItem.Id)"
+            if ($ext.Agent -and $ext.Agent -ne $curA) {
+                $hitA = @($fc.CmbAgent.Items | Where-Object { $_.Id -eq $ext.Agent } | Select-Object -First 1)
+                if ($hitA.Count -gt 0) { $fc.CmbAgent.SelectedItem = $hitA[0] }
+            }
+        } catch {}
+    })
+    $script:_herbSyncTimer.Start()
 
     # === Route/Modell-Picker (gleicher 5-Bloeck-Dialog wie im
     #     Hauptfenster: Auto/Lokal/Exakt, Budget, Suche, lokal) ===
