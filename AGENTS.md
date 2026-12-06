@@ -97,7 +97,9 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
 - Nicht verwenden: Simultanes $args +=-Füllen
 
 ## Aktuelle Version
-- **0.9.6.1** ist der aktuelle Stand (neu: **Discord-Bot-
+- **0.9.6.2** ist der aktuelle Stand (Team-Wissen/Discord-Bot
+  direkt erreichbar: Hauptmenue + KI-Menue + `-Tool wissen`);
+- **0.9.6.1** ist der bisherige Stand (neu: **Discord-Bot-
   Setup-Assistent** — Repo+devcontainer per GitHub-API,
   5-Schritte-Dialog, Codespaces/Discord-Portal Auto-Open,
   Wiki-Embeds + /wissen im Discord);

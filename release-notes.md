@@ -1,3 +1,17 @@
+# SysPilot 0.9.6.2 beta
+
+## Team-Wissen + Discord-Bot direkt erreichbar
+
+- **Neuer Hauptmenuepunkt**: "HERBERT-WISSEN + TEAM
+  (lokal/Team-Sync, Discord-Bot-Setup)" - vorher war das
+  Wissen-Menue nur tief im Herbert-API-Konsolenmenue
+  versteckt
+- **GUI**: KI-Menue-Button hat jetzt "TEAM-WISSEN +
+  Discord-Bot" als Eintrag
+- **-Tool wissen**: direkter Aufruf fuer Skripte/Shortcuts
+- Im Wissen-Menue: [S] suchen, [N] neu, [G] Team-Sync,
+  [J] beitreten, [O] Wiki anlegen, **[B] Discord-Bot
+  einrichten** (5-Schritte-Dialog), [D] entfernen
 # SysPilot 0.9.6.1 beta
 
 ## Discord-Bot: Team-Chat-Bruecke per Klick

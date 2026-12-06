@@ -1,5 +1,12 @@
 # SysPilot — Roadmap
 
+## Version 0.9.6.2
+
+- ✅ **Team-Wissen direkt erreichbar**: Hauptmenuepunkt
+  "HERBERT-WISSEN + TEAM", KI-Menue-Eintrag in der GUI,
+  `-Tool wissen`-Case in SysPilot.ps1
+- ✅ `version.txt` = 0.9.6.2
+
 ## Version 0.9.6.1
 
 - ✅ **Discord-Bot-Setup-Assistent**: `Show-SysPilotDiscordBotSetup`

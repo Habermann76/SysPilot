@@ -1,4 +1,4 @@
-# SysPilot 0.9.6.1 beta — Dein intelligenter PC-Autopilot
+# SysPilot 0.9.6.2 beta — Dein intelligenter PC-Autopilot
 
 Kostenlose, offene Alternative zu Camomile Pro — aber cleverer und mit mehr Funktionen.
 Reines PowerShell, bewusst keine Electron-App: klein und schlank, ohne Telemetrie,
@@ -146,6 +146,14 @@ diese Seite hier der richtige Einstieg; die Notes sind für alle,
 die den Fortschritt von Version zu Version verfolgen wollen.
 
 ---
+
+## Version 0.9.6.2 beta
+
+### Was ist neu? (Team-Wissen erreichbar)
+
+- **Direkter Einstieg**: neues Hauptmenue "HERBERT-WISSEN +
+  TEAM" + KI-Menue-Eintrag in der GUI + `-Tool wissen` -
+  Discord-Bot-Setup jetzt 2 Klicks entfernt
 
 ## Version 0.9.6.1 beta
 
