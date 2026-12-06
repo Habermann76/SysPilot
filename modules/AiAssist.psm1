@@ -10267,6 +10267,86 @@ function Show-SysPilotHerbertAgentsWindow {
     $win.ShowDialog() | Out-Null
 }
 
+function Show-SysPilotPromptPickerWpf {
+    <# WPF-Prompt-Auswahl aus PROMPT-BIBLIOTHEK.md: Kategorie ->
+       Prompt -> Vorschau -> 'Verwenden' gibt den Prompt-Text
+       zurueck (Aufrufer fuellt damit z.B. das Chat-Eingabefeld).
+       Gibt $null zurueck bei Abbruch. #>
+    param($Owner = $null)
+    Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase -ErrorAction SilentlyContinue
+    $items = @(Get-SysPilotPromptBibliothek)
+    if ($items.Count -eq 0) { return $null }
+    $xaml = @"
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Prompt-Bibliothek" Width="720" Height="500"
+        WindowStartupLocation="CenterOwner" Background="#FF1E1E2E"
+        Foreground="#FFEAEAF2" FontFamily="Segoe UI">
+  <Window.Resources>
+    <Style TargetType="Button"><Setter Property="Background" Value="#FF2D2D44"/><Setter Property="Foreground" Value="#FFEAEAF2"/><Setter Property="BorderBrush" Value="#FF4A4A6A"/><Setter Property="Padding" Value="10,4"/><Setter Property="Margin" Value="3"/><Setter Property="Cursor" Value="Hand"/></Style>
+    <Style TargetType="ListBoxItem"><Setter Property="Padding" Value="6,3"/><Setter Property="Foreground" Value="#FFEAEAF2"/><Setter Property="FontSize" Value="12"/><Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#FF34344E"/></Trigger><Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#CCE4EAF2"/><Setter Property="Foreground" Value="#FF1E1E2E"/></Trigger></Style.Triggers></Style>
+    <Style TargetType="TextBlock"><Setter Property="Foreground" Value="#FFEAEAF2"/></Style>
+  </Window.Resources>
+  <Grid Margin="12">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="200"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+    <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <ListBox x:Name="LstCat" Grid.Row="0" Background="#FF14141E" BorderBrush="#FF4A4A6A"/>
+    <ListBox x:Name="LstPrm" Grid.Row="0" Grid.Column="2" Background="#FF14141E" BorderBrush="#FF4A4A6A"/>
+    <TextBox x:Name="TxtPrev" Grid.Row="0" Grid.Column="4" Visibility="Collapsed"/>
+    <StackPanel Grid.Row="1" Grid.ColumnSpan="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+      <Button x:Name="BtnUse" Content="Verwenden" ToolTip="Prompt-Text zurueckgeben (z.B. ins Chat-Feld einfuegen)"/>
+      <Button x:Name="BtnCopy" Content="Kopieren"/>
+      <Button x:Name="BtnClose" Content="Schliessen"/>
+    </StackPanel>
+  </Grid>
+  <!-- Vorschau-Fenster rechts: separater Bereich ueber dem Grid -->
+</Window>
+"@
+    # Zwei-Spalten + Vorschau: Grid oben umbenennen -> einfacher: Fenster
+    # mit dritter Spalte fuer die Vorschau.
+    $xaml = $xaml -replace '<Grid.ColumnDefinitions><ColumnDefinition Width="200"/><ColumnDefinition Width="10"/><ColumnDefinition Width="\*"/></Grid.ColumnDefinitions>',
+        '<Grid.ColumnDefinitions><ColumnDefinition Width="190"/><ColumnDefinition Width="10"/><ColumnDefinition Width="220"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>'
+    $xaml = $xaml -replace '<ListBox x:Name="LstPrm" Grid.Row="0" Grid.Column="2"', '<ListBox x:Name="LstPrm" Grid.Row="0" Grid.Column="2"'
+    $xaml = $xaml -replace '<TextBox x:Name="TxtPrev" Grid.Row="0" Grid.Column="4" Visibility="Collapsed"/>',
+        '<TextBox x:Name="TxtPrev" Grid.Row="0" Grid.Column="4" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" AcceptsReturn="True"/>'
+    $pwin = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader ([xml]$xaml)))
+    if ($Owner) { try { if ($Owner.Dispatcher.Thread -eq [System.Threading.Thread]::CurrentThread) { $pwin.Owner = $Owner } } catch {} }
+    $pc = @{}
+    foreach ($n in 'LstCat','LstPrm','TxtPrev','BtnUse','BtnCopy','BtnClose') { $pc[$n] = $pwin.FindName($n) }
+    $cats = @($items | ForEach-Object { $_.Category } | Select-Object -Unique)
+    foreach ($c in $cats) { [void]$pc.LstCat.Items.Add($c) }
+    $pick = { param($cat)
+        $pc.LstPrm.Items.Clear()
+        foreach ($p in @($items | Where-Object { $_.Category -eq $cat })) { [void]$pc.LstPrm.Items.Add($p.Title) }
+        $pc.TxtPrev.Text = ''
+        if ($pc.LstPrm.Items.Count -gt 0) { $pc.LstPrm.SelectedIndex = 0 }
+    }
+    $showPrev = {
+        $i = $pc.LstPrm.SelectedIndex
+        if ($i -lt 0) { return }
+        $cat = "$($pc.LstCat.SelectedItem)"
+        $p = @($items | Where-Object { $_.Category -eq $cat -and $_.Title -eq "$($pc.LstPrm.SelectedItem)" } | Select-Object -First 1)
+        if ($p.Count) { $pc.TxtPrev.Text = $p[0].Text }
+    }
+    $pc.LstCat.Add_SelectionChanged({ param($s,$e) if ($s.SelectedItem) { & $pick ([string]$s.SelectedItem) } })
+    $pc.LstPrm.Add_SelectionChanged({ & $showPrev })
+    $pc.BtnCopy.Add_Click({ if ($pc.TxtPrev.Text) { try { [Windows.Clipboard]::SetText($pc.TxtPrev.Text) } catch {} } })
+    $result = $null
+    $pc.BtnUse.Add_Click({
+        $i = $pc.LstPrm.SelectedIndex
+        if ($i -lt 0) { return }
+        $cat = "$($pc.LstCat.SelectedItem)"
+        $p = @($items | Where-Object { $_.Category -eq $cat -and $_.Title -eq "$($pc.LstPrm.SelectedItem)" } | Select-Object -First 1)
+        if ($p.Count) { $script:_promptPickResult = [string]$p[0].Text; $pwin.DialogResult = $true }
+    })
+    $pc.BtnClose.Add_Click({ $pwin.DialogResult = $false })
+    $script:_promptPickResult = $null
+    if ($cats.Count -gt 0) { $pc.LstCat.SelectedIndex = 0 }
+    [void]$pwin.ShowDialog()
+    $r = $script:_promptPickResult; $script:_promptPickResult = $null
+    return $r
+}
+
 function Show-SysPilotHerbertAssistant {
     <# Schwebender Herbert-Assistent (WPF):-Fenster, das sich
        rechts vom aufrufenden Fenster positioniert. Mit Kontext,
@@ -10389,6 +10469,7 @@ function Show-SysPilotHerbertAssistant {
         <Button x:Name="BtnExt" Content="MCP/Skills" ToolTip="Installierte MCP-Server + Skills im Ueberblick, Katalog oeffnen"/>
         <Button x:Name="BtnChats" Content="Chats" ToolTip="Chat-Verlauf verwalten: einzelne loeschen, alte buendeln, alle loeschen"/>
         <Button x:Name="BtnAgents" Content="Agenten" ToolTip="Agent-Profile verwalten (PocketAI/Layla-Style): eigene Persona, Modell-Pin, Fusion, Erinnerungen"/>
+<Button x:Name="BtnPrompts" Content="Prompts" ToolTip="Prompt-Bibliothek (30 Vorlagen): Kategorie waehlen, Prompt ins Chat-Feld einfuegen"/>
         <Button x:Name="BtnFs" Content="Vollbild" ToolTip="Vollbild-Modus an/aus (wird gespeichert - auch beim naechsten Start)"/>
         <TextBlock Text="Agent:" VerticalAlignment="Center" Foreground="#FF9E9E9E" FontSize="11" Margin="10,0,4,0"
                    ToolTip="Agent-Profil (PocketAI/Layla-Style): eigene Persona, Erinnerungen (!/remember) und Modell-Rolle pro Aufgabe. !/agents listet alle, !/agent wechselt."/>
@@ -10521,7 +10602,7 @@ function Show-SysPilotHerbertAssistant {
     if (-not $ctxLabel) { $ctxLabel = 'SysPilot' }
 
     $fc = @{}
-    foreach ($n in 'TxtCtx','TxtInput','BtnSend','BtnMic','BtnSpeak','BtnListen','BtnRoute','BtnFs','ChkPlanSep','CmbPlanProvider','CmbPlanModel','ChatBox','ChatScroll','BtnNewChat','BtnManager','BtnPerm','BtnExt','BtnChats','CmbProvider','CmbModel','CmbAgent','BtnAgents','TxtStatus','TxtRoute','SideBar','BtnSideProviders','BtnSideSuggest','BtnSideManager','BtnSidePerm','BtnSideExt','BtnSideNew','TxtSideStatus','LstChats') { $fc[$n] = $win.FindName($n) }
+    foreach ($n in 'TxtCtx','TxtInput','BtnSend','BtnMic','BtnSpeak','BtnListen','BtnRoute','BtnFs','ChkPlanSep','CmbPlanProvider','CmbPlanModel','ChatBox','ChatScroll','BtnNewChat','BtnManager','BtnPerm','BtnExt','BtnChats','CmbProvider','CmbModel','CmbAgent','BtnAgents','BtnPrompts','TxtStatus','TxtRoute','SideBar','BtnSideProviders','BtnSideSuggest','BtnSideManager','BtnSidePerm','BtnSideExt','BtnSideNew','TxtSideStatus','LstChats') { $fc[$n] = $win.FindName($n) }
     $fc.TxtCtx.Text = "Kontext: $ctxLabel"
 
     # Buttons in BlockUIContainern (Uebernehmen/Aktionen, Vorschlag-
@@ -10893,6 +10974,12 @@ function Show-SysPilotHerbertAssistant {
     })
     $fc.BtnAgents.Add_Click({
         try { Show-SysPilotHerbertAgentsWindow -Owner $win | Out-Null } catch {}
+    })
+    $fc.BtnPrompts.Add_Click({
+        try {
+            $pt = Show-SysPilotPromptPickerWpf -Owner $win
+            if ($pt) { $fc.TxtInput.Text = $pt; try { $fc.TxtInput.Focus() | Out-Null } catch {} }
+        } catch {}
     })
 
     # === Chat-Verlauf (persistent unter %LOCALAPPDATA%\SysPilot\herbert-chats) ===
@@ -19586,7 +19673,7 @@ Export-ModuleMember -Function `
     Remove-SysPilotKnowledgeEntry, Find-SysPilotKnowledgeEntries, Get-SysPilotKnowledgePromptBlock, `
     Get-SysPilotKnowledgeConfig, Set-SysPilotKnowledgeConfig, Sync-SysPilotKnowledge, `
     Show-SysPilotKnowledgeMenu, Show-SysPilotKnowledgeJoinWizard, Show-SysPilotKnowledgeOwnerSetup, `
-    Get-SysPilotPromptBibliothek, Show-SysPilotPromptBibliothek, Show-SysPilotPromptQuellen, `
+    Get-SysPilotPromptBibliothek, Show-SysPilotPromptBibliothek, Show-SysPilotPromptQuellen, Show-SysPilotPromptPickerWpf, `
     Get-SysPilotMetasploitStatus, Show-SysPilotMetasploitMenu, `
     Get-SysPilotAndroidFlashTools, Show-SysPilotAndroidFlashMenu, `
     Show-SysPilotEnigma2Menu, `
