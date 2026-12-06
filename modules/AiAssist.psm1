@@ -1166,7 +1166,23 @@ function Get-SysPilotAiProviders {
             $dirty = $true
         }
         if ($hit) {
-            $out += [pscustomobject]@{ Name=$d.Name; BaseUrl=$d.BaseUrl; Model=''; ApiKey=''; Kind='local'; Enabled=$true; Configured=$false; Reachable=$true }
+            $apiKey = ''
+            # OmniRoute verlangt Auth auf /v1/* - Client-Key automatisch
+            # bereitstellen (Admin-Token -> Client-Key, einmalig).
+            if ($d.Name -eq 'OmniRoute (lokal)') {
+                try {
+                    $apiKey = [string](Get-SysPilotOmniRouteClientKey)
+                    if (-not $apiKey -and -not $script:_omniKeyTried) {
+                        $script:_omniKeyTried = $true
+                        $cfg0 = Read-SysPilotAiAssistConfig
+                        if ([string]$cfg0.OmniRouteToken -or $env:OMNIROUTE_TOKEN) {
+                            $nr = New-SysPilotOmniRouteClientKey -BaseUrl 'http://127.0.0.1:20128'
+                            if ($nr.Ok -and $nr.Key) { $apiKey = [string]$nr.Key }
+                        }
+                    }
+                } catch {}
+            }
+            $out += [pscustomobject]@{ Name=$d.Name; BaseUrl=$d.BaseUrl; Model=''; ApiKey=$apiKey; Kind='local'; Enabled=$true; Configured=$false; Reachable=$true }
         }
     }
     foreach ($p in @($cfg.Providers)) {
@@ -1370,10 +1386,32 @@ function Test-SysPilotAiPortReachable {
         $tcp.Close()
     } catch { $tcpOk = $false }
     if (-not $tcpOk) { return $false }
-    # Loopback: Port offen = erreichbar (echter /models-Test macht
-    # Test-SysPilotAiProvider). HTTP-Aufruf wuerde bei HTTP_PROXY-
-    # Umgebungen 2-3.5s pro Port kosten - genau der 36s-Haenger.
-    if ($host_ -match '^(localhost|127\.|::1|\[::1\])') { return $true }
+    # Loopback: roher HTTP-Statuscheck auf /v1/models (kein Proxy-Umweg,
+    # ~1s statt 3.5s). TCP-offen allein reicht NICHT - beliebige Dienste
+    # belegen z.B. Port 8080 (Steamwebhelper), ohne dass ein KI-Endpunkt
+    # dahinter ist. 404 = falscher Dienst; 200/401/403 = HTTP-Endpunkt
+    # (Auth-Pflicht ist ok - der Key kommt spaeter dazu).
+    if ($host_ -match '^(localhost|127\.|::1|\[::1\])') {
+        try {
+            $cli = New-Object Net.Sockets.TcpClient
+            $iar = $cli.BeginConnect($tcpHost, $port, $null, $null)
+            if (-not $iar.AsyncWaitHandle.WaitOne(400)) { $cli.Close(); return $false }
+            $cli.ReceiveTimeout = 1500; $cli.SendTimeout = 1500
+            $ns = $cli.GetStream()
+            $req = [Text.Encoding]::ASCII.GetBytes("GET /v1/models HTTP/1.0`r`nHost: $tcpHost`r`n`r`n")
+            $ns.Write($req, 0, $req.Length)
+            $buf = New-Object byte[] 1024
+            $n = $ns.Read($buf, 0, 1024)
+            $cli.Close()
+            if ($n -le 0) { return $false }
+            $head = [Text.Encoding]::ASCII.GetString($buf, 0, $n)
+            if ($head -match 'HTTP/\d\.\d\s+(\d+)') {
+                $code = [int]$Matches[1]
+                return ($code -ne 404 -and $code -ne 400)
+            }
+            return $false
+        } catch { return $false }
+    }
     # Remote: /models als Qualitaetscheck
     try {
         $u = $BaseUrl.TrimEnd('/') + '/models'
@@ -1390,7 +1428,11 @@ function Test-SysPilotAiProvider {
     if ($Provider.ApiKey) { $headers['Authorization'] = "Bearer $($Provider.ApiKey)" }
     try {
         $r = Invoke-RestMethod $u -Headers $headers -TimeoutSec $TimeoutSec -ErrorAction Stop
-        $n = @($r.data).Count
+        if ($r -is [string]) {
+            $n = @([regex]::Matches($r, '"id"\s*:\s*"')).Count
+        } else {
+            if ($null -eq $r) { $n = 0 } else { $n = @($r.data).Count }
+        }
         return @{ Ok=$true; Models=$n; Error='' }
     } catch {
         return @{ Ok=$false; Models=0; Error=$_.Exception.Message }
@@ -1992,6 +2034,19 @@ function Get-SysPilotAiProviderModels {
     if ($Provider.ApiKey) { $headers['Authorization'] = "Bearer $($Provider.ApiKey)" }
     try {
         $r = Invoke-RestMethod $u -Headers $headers -TimeoutSec $TimeoutSec -ErrorAction Stop
+        # Manche Server liefern JSON mit text/plain-Content-Type -
+        # PS5.1 gibt dann den rohen String statt Objekte zurueck.
+        # ConvertFrom-Json wirft bei grossen Payloads (Pollinations
+        # ~500KB) und ist langsam - Regex auf "id"-Felder reicht fuer
+        # die Modellliste und ist deterministisch schnell.
+        if ($r -is [string]) {
+            $sids = @([regex]::Matches($r, '"id"\s*:\s*"((?:[^"\\]|\\.)*)"') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
+            $slist = @($sids | ForEach-Object { [pscustomobject]@{ Id=[string]$_; Context=0 } })
+            $sres = @{ Ok=($slist.Count -gt 0); Models=$slist; Error=$(if ($slist.Count -eq 0) { 'keine Modelle in /models' } else { '' }) }
+            $script:AiModelsCache[$mck] = @{ Time=Get-Date; Result=$sres }
+            if ($script:AiModelsCache.Count -gt 100) { $script:AiModelsCache.Clear() }
+            return $sres
+        }
         $list = @()
         foreach ($m in @($r.data)) {
             $id = [string]$(if ($m.id) { $m.id } elseif ($m.name) { $m.name } else { '' })
@@ -17296,6 +17351,7 @@ function Resolve-SysPilotCustomModel {
     try {
         $h = @{}; if ($ApiKey) { $h.Authorization = "Bearer $ApiKey" }
         $m = Invoke-RestMethod "$BaseUrl/models" -Headers $h -TimeoutSec 8
+        if ($m -is [string]) { try { $m = $m | ConvertFrom-Json } catch { $m = $null } }
         $ids = @($m.data | ForEach-Object { [string]$_.id })
         $ids = @($ids | Where-Object { $_ -notmatch 'realtime|embedding|whisper|tts|audio|image|dall|moderation|search|fetch' })
         if ($ids.Count -gt 0) {
