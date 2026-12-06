@@ -9978,7 +9978,9 @@ function Show-SysPilotHerbertAssistant {
         <Button x:Name="BtnListen" Content="Lausch: aus" Width="80" Margin="4,0,0,0" ToolTip="Lausch-Modus (Voice-Chat): nimmt 6s-Fenster auf, transkribiert und sendet automatisch. Klick = an/aus."/>
         <Button x:Name="BtnSend" Content="Senden" Width="76" Margin="8,0,0,0"/>
       </StackPanel>
-      <TextBlock x:Name="TxtStatus" FontSize="10" Foreground="#FF9E9E9E" Margin="0,2,0,0" Text="bereit"/>
+      <TextBox x:Name="TxtStatus" IsReadOnly="True" IsTabStop="False" BorderThickness="0" Background="Transparent"
+               Padding="0" FontSize="10" Foreground="#FF9E9E9E" Margin="0,2,0,0" Text="bereit"
+               ToolTip="Status - markierbar und kopierbar (Strg+C)"/>
     </StackPanel>
     <Border x:Name="SideBar" DockPanel.Dock="Left" Width="190" Margin="0,0,10,0"
             Background="#FF1A1A28" CornerRadius="8" Padding="10" Visibility="Collapsed">
@@ -10169,7 +10171,7 @@ function Show-SysPilotHerbertAssistant {
                 if (@($r.Models).Count -eq 0) { Write-Output ("__ERR__:" + $(if ($r.Error) { [string]$r.Error } else { 'keine Modelle in /models' })) }
                 foreach ($m in @($r.Models)) { Write-Output $m.Id }
                 if ($r.Models.Count -eq 0 -and $pr.Model) { Write-Output $pr.Model }
-            } -ArgumentList $modDir, $provObj.Prov
+            } -ArgumentList $modDir, $provObj
         } catch {
             try { & $setStatusFc "Modell-Job fehlgeschlagen: $($_.Exception.Message)" '#FFFF8A80' } catch {}
             return
@@ -10338,7 +10340,7 @@ function Show-SysPilotHerbertAssistant {
             if (@($r.Models).Count -eq 0) { Write-Output ("__ERR__:" + $(if ($r.Error) { [string]$r.Error } else { 'keine Modelle in /models' })) }
             foreach ($m in @($r.Models)) { Write-Output $m.Id }
             if ($r.Models.Count -eq 0 -and $pr.Model) { Write-Output $pr.Model }
-        } -ArgumentList $modDir, $provObj.Prov
+        } -ArgumentList $modDir, $provObj
         $script:_herbPlanMdlTimer.Start()
     }
     $fc.ChkPlanSep.Add_Checked({
