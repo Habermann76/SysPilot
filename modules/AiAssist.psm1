@@ -2266,6 +2266,26 @@ function Get-SysPilotAiRoleModelPick {
     } catch {}
     $costW = @{ 'lokal'=1.0; 'kostenlos'=1.0; 'freemium'=1.4; 'guenstig'=1.8; 'gemischt'=2.2; 'unbekannt'=2.2; 'mittel'=3.5; 'teuer'=6.0; 'abo'=8.0 }
     $cands = @(Get-SysPilotAiUsableProviders -TimeoutSec 5 | Select-Object -First $MaxProviders)
+    # Nur nachweislich lebende Provider bewerten: frische Failures
+    # (15min-Datei) und Quota-Cooldowns fliegen raus, BEVOR ein
+    # teurer /models-Vergleich startet - der Pick soll auf einem
+    # funktionierenden Anbieter mit freiem Budget landen.
+    $provFails = @{}
+    try { $provFails = Get-SysPilotAiProviderFailures } catch {}
+    $provFailCut = (Get-Date).AddMinutes(-15)
+    $lat = @{}
+    try { $lat = Get-SysPilotAiLatencies } catch {}
+    $alive = @($cands | Where-Object {
+        $k = "$($_.BaseUrl)".ToLower().TrimEnd('/')
+        $freshFail = ($provFails.ContainsKey($k) -and $provFails[$k] -gt $provFailCut)
+        $cool = $false
+        try { $cool = [bool](Test-SysPilotAiProviderCooledDown -Provider $_) } catch {}
+        -not ($freshFail -or $cool)
+    })
+    # Fail-Open wie in der Chat-Kette: wenn ALLE frisch gescheitert
+    # sind (Netzaussetzer), trotzdem aus der vollen Liste waehlen -
+    # der Pick darf die Kette nie komplett lahmlegen.
+    if ($alive.Count -gt 0) { $cands = $alive }
     $best = $null; $alts = @()
     foreach ($p in $cands) {
         # Paid-only-Provider nur berücksichtigen, wenn sonst nichts kommt
@@ -2277,6 +2297,14 @@ function Get-SysPilotAiRoleModelPick {
         $w = $(if ($costW.ContainsKey([string]$p.Cost)) { [double]$costW[[string]$p.Cost] } else { 2.2 })
         $m = $rk[0]
         $eff = [double]$m.Score - (($w - 1.0) * 25.0)
+        # Track-Record: ein Provider mit gemessener ERFOLGREICHER
+        # Antwort (<14d, latenzgepegelt) ist "bekannt funktionierend"
+        # - bevorzugen (Pollinations, Groq & Co. mit freiem Budget).
+        # Je schneller die bekannte Antwort, desto hoeher der Bonus.
+        $lk = "$($p.BaseUrl)".ToLower().TrimEnd('/')
+        if ($lat.ContainsKey($lk) -and ((Get-Date) - [datetime]$lat[$lk].At).TotalDays -lt 14) {
+            $eff += 18 + [math]::Max(0, 10 - [math]::Round([double]$lat[$lk].Ms / 3000))
+        }
         if (-not $best -or $eff -gt $best.Eff) {
             if ($best) { $alts += ,([pscustomobject]@{ Provider=$best.PName; Model=$best.Model }) }
             $best = [pscustomobject]@{ P=$p; PName=[string]$p.Name; Model=[string]$m.Id; Eff=$eff; Score=[double]$m.Score }
@@ -3783,14 +3811,20 @@ function Invoke-SysPilotAiChat {
             if ($pp.Count -gt 0) { $providers = @($pp) + @($providers | Where-Object { $_.Name -ne $planSel.Provider }) }
         }
     }
-    # Intelligente Modell-Vorauswahl (NUR Plan-Rolle, nur Auto-Kette):
-    # einmalig die Top-Modelle aller nutzbaren Provider vergleichen
-    # (gecacht 30 Min) und den global besten Plan-Kandidaten an den
-    # Anfang ziehen - statt blind Provider fuer Provider abzuarbeiten.
-    # Fallback-Kette bleibt vollstaendig erhalten.
+    # Intelligente Modell-Vorauswahl (Plan UND Act, nur Auto-Kette):
+    # einmalig die Top-Modelle der nutzbaren Provider vergleichen
+    # (gecacht 30 Min, nur lebende Provider) und den global besten
+    # Kandidaten an den Anfang ziehen - statt blind Provider fuer
+    # Provider mit jeweils eigenem Modell abzuarbeiten. Bevorzugt
+    # werden known-good Provider mit freiem Budget (Track-Record).
+    # Fallback-Kette bleibt vollstaendig erhalten. Ein Preferred-
+    # Provider-Pin ist eine explizite User-Wahl und hat Vorrang.
     $rolePick = $null
-    if ($Role -eq 'plan' -and -not $ProviderName -and -not $Model -and -not $planSel.Provider) {
-        try { $rolePick = Get-SysPilotAiRoleModelPick -Role 'plan' -TimeoutSec 6 -MaxProviders 10 } catch {}
+    $pinSet = $false
+    try { $pinSet = [bool](Get-SysPilotAiPreferredProvider) } catch {}
+    if (-not $ProviderName -and -not $Model -and -not $planSel.Provider -and -not $pinSet) {
+        $pickRole = if ($Role -eq 'plan') { 'plan' } else { 'act' }
+        try { $rolePick = Get-SysPilotAiRoleModelPick -Role $pickRole -TimeoutSec 6 -MaxProviders 10 } catch {}
         if ($rolePick -and $rolePick.Provider) {
             $rp = @($providers | Where-Object { $_.Name -eq $rolePick.Provider })
             if ($rp.Count -gt 0) {
