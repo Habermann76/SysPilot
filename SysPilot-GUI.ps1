@@ -387,33 +387,33 @@ $xaml = @"
               <TextBlock Text="ziehen" Foreground="#FF9E9E9E" FontSize="10" VerticalAlignment="Center" Margin="10,0,0,0"/>
             </DockPanel>
           </Border>
-          <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,6,0,0">
+          <WrapPanel Grid.Row="1" Margin="0,6,0,0">
             <TextBlock Text="Agent:" VerticalAlignment="Center" Foreground="#FF9E9E9E" FontSize="11"/>
             <ComboBox x:Name="CmbKiAgent" Width="110" Margin="4,0,10,0" VerticalAlignment="Center"
                       Background="#FF252538" Foreground="#FFEAEAF2" ToolTip="Agent-Profil (PocketAI/Layla-Style): eigene Persona, Erinnerungen und Modell-Rolle - wird mit dem Vollbild-Herbert geteilt"/>
-            <TextBlock Text="Provider:" VerticalAlignment="Center" Foreground="#FF9E9E9E" FontSize="11"/>
-            <ComboBox x:Name="CmbKiProvider" Width="180" Margin="4,0,10,0" VerticalAlignment="Center"
-                      Background="#FF252538" Foreground="#FFEAEAF2" ToolTip="KI-Provider (Auto = Fallback-Kette)"/>
-            <TextBlock Text="Modell:" VerticalAlignment="Center" Foreground="#FF9E9E9E" FontSize="11"/>
-            <ComboBox x:Name="CmbKiModel" Width="230" Margin="4,0,0,0" VerticalAlignment="Center" IsEditable="True"
-                      Background="#FF252538" Foreground="#FFEAEAF2" ToolTip="Modell des Providers (leer = automatisch)"/>
+            <TextBlock Text="Act-Provider:" VerticalAlignment="Center" Foreground="#FF9E9E9E" FontSize="11"/>
+            <ComboBox x:Name="CmbKiProvider" Width="170" Margin="4,0,10,0" VerticalAlignment="Center"
+                      Background="#FF252538" Foreground="#FFEAEAF2" ToolTip="Act-Rolle = normaler Chat. Auto = Fallback-Kette"/>
+            <TextBlock Text="Act-Modell:" VerticalAlignment="Center" Foreground="#FF9E9E9E" FontSize="11"/>
+            <ComboBox x:Name="CmbKiModel" Width="210" Margin="4,0,0,0" VerticalAlignment="Center" IsEditable="True"
+                      Background="#FF252538" Foreground="#FFEAEAF2" ToolTip="Modell des Act-Providers (leer = automatisch)"/>
             <Button x:Name="BtnKiNew" Content="+ Neu" FontSize="10" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center"
                     ToolTip="Neuen Chat starten (Verlauf wird geleert)"/>
             <Button x:Name="BtnKiPicker" Content="Route..." FontSize="10" Padding="8,2" Margin="6,0,0,0" VerticalAlignment="Center"
                     ToolTip="Provider und Modell konfigurieren: Auto / Nur lokal / Exakt, Smart Budget, Suche + Content-Filter, lokale Einrichtung"/>
             <TextBlock x:Name="TxtKiRoute" FontSize="10" Foreground="#FF9CCC65" VerticalAlignment="Center" Margin="12,0,0,0"
-                       ToolTip="Aktive Route: Auto = Cloud zuerst, lokal als Fallback. Kind = Cloud/Lokal/Free"/>
-          </StackPanel>
-          <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,4,0,0">
-            <CheckBox x:Name="ChkKiPlanSep" Content="Plan separat" FontSize="10" Foreground="#FF9E9E9E" VerticalAlignment="Center"
-                      ToolTip="Interne Routine-Aufgaben (News-Summaries, Kuration, Debug-Analysen) auf eigenes guenstiges Modell legen - schont das Monats-Budget. Aus = Plan nutzt dieselbe Route wie der Chat"/>
+                       ToolTip="Aktive Act-Route: Auto = Cloud zuerst, lokal als Fallback. Kind = Cloud/Lokal/Free"/>
+          </WrapPanel>
+          <WrapPanel Grid.Row="2" Margin="0,4,0,0">
+            <CheckBox x:Name="ChkKiPlanSep" Content="Plan-Rolle" FontSize="10" Foreground="#FF9E9E9E" VerticalAlignment="Center"
+                      ToolTip="Plan-Rolle = interne Routine-Aufgaben (News, Kuration, Debug-Analysen). Aus = wie Act. Auto = Budget-Kette unabhaengig vom Act-Pin. Eigene Wahl = pinned"/>
             <TextBlock Text="Plan-Provider:" FontSize="10" Foreground="#FF9E9E9E" VerticalAlignment="Center" Margin="10,0,4,0"/>
             <ComboBox x:Name="CmbKiPlanProvider" Width="140" VerticalAlignment="Center" IsEnabled="False"
                       Background="#FF252538" Foreground="#FFEAEAF2" ToolTip="Provider fuer interne Plan-Aufgaben"/>
             <TextBlock Text="Plan-Modell:" FontSize="10" Foreground="#FF9E9E9E" VerticalAlignment="Center" Margin="10,0,4,0"/>
             <ComboBox x:Name="CmbKiPlanModel" Width="170" VerticalAlignment="Center" IsEditable="True" IsEnabled="False"
                       Background="#FF252538" Foreground="#FFEAEAF2" ToolTip="Modell fuer Plan-Aufgaben (leer = automatisch gewaehltes Bestes)"/>
-          </StackPanel>
+          </WrapPanel>
           <ScrollViewer x:Name="KiChatScroll" Grid.Row="3" Margin="0,8,0,0" VerticalScrollBarVisibility="Auto">
             <StackPanel x:Name="KiChatLog"/>
           </ScrollViewer>
@@ -1259,14 +1259,15 @@ $script:kiPlanMdlTimer.Add_Tick({
     $script:kiPlanMdlJob = $null
 })
 function Save-SysPilotKiPlanSelection {
-    <# Persistiert Plan-Auswahl (Provider + Modell) in die Config. #>
+    <# Persistiert Plan-Auswahl (Provider + Modell) in die Config.
+       'auto' = Sentinel: Budget-Kette unabhaengig vom Act-Pin.
+       Leer = Plan folgt der Act-Route. #>
     try {
         if (-not $ctrl.ChkKiPlanSep.IsChecked) { Set-SysPilotAiPlanSelection -Provider '' -Model ''; return }
-        $pn = ''
         $sel = $ctrl.CmbKiPlanProvider.SelectedItem
-        if ($sel -and $sel.Name) { $pn = [string]$sel.Name }
-        if (-not $pn) { Set-SysPilotAiPlanSelection -Provider '' -Model ''; return }
-        Set-SysPilotAiPlanSelection -Provider $pn -Model ("$($ctrl.CmbKiPlanModel.Text)".Trim())
+        if (-not $sel) { Set-SysPilotAiPlanSelection -Provider '' -Model ''; return }
+        if (-not $sel.Name) { Set-SysPilotAiPlanSelection -Provider 'auto' -Model ''; return }
+        Set-SysPilotAiPlanSelection -Provider ([string]$sel.Name) -Model ("$($ctrl.CmbKiPlanModel.Text)".Trim())
     } catch {}
 }
 function Update-SysPilotKiPlanModelList {
@@ -1321,7 +1322,8 @@ try {
         $ctrl.ChkKiPlanSep.IsChecked = $true
         $ctrl.CmbKiPlanProvider.IsEnabled = $true
         $ctrl.CmbKiPlanModel.IsEnabled = $true
-        $hit = @($ctrl.CmbKiPlanProvider.Items | Where-Object { $_.Name -eq $plan0.Provider } | Select-Object -First 1)
+        $isAutoPlan = ($plan0.Provider -eq 'auto')
+        $hit = @($ctrl.CmbKiPlanProvider.Items | Where-Object { ($_.Name -eq $plan0.Provider) -or ($isAutoPlan -and -not $_.Name) } | Select-Object -First 1)
         if ($hit.Count -gt 0) { $ctrl.CmbKiPlanProvider.SelectedItem = $hit[0] }
         if ($plan0.Model) { $script:kiPlanPendingModel = $plan0.Model }
     }

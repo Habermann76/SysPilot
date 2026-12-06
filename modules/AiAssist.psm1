@@ -3674,6 +3674,17 @@ function Invoke-SysPilotAiChat {
     $planSel = @{ Provider=''; Model='' }
     if ($Role -eq 'plan' -and -not $ProviderName) {
         $planSel = Get-SysPilotAiPlanSelection
+        if ($planSel.Provider -eq 'auto') {
+            # Sentinel 'auto': Budget-Kette unabhaengig vom Act-Pin
+            $planSel = @{ Provider=''; Model='' }
+        } elseif (-not $planSel.Provider) {
+            # Plan-Rolle AUS = Act-Route folgen: die im Chat gepinnte
+            # Provider/Modell-Auswahl (LastSelection) oder Auto-Kette.
+            try {
+                $last = Get-SysPilotAiLastSelection
+                if ($last.Provider) { $planSel = @{ Provider=[string]$last.Provider; Model=[string]$last.Model } }
+            } catch {}
+        }
         if ($planSel.Provider) {
             $pp = @($providers | Where-Object { $_.Name -eq $planSel.Provider })
             if ($pp.Count -gt 0) { $providers = @($pp) + @($providers | Where-Object { $_.Name -ne $planSel.Provider }) }
@@ -4127,7 +4138,9 @@ function Show-SysPilotAiPlanRoleMenu {
        pinnen, damit das Monats-Budget schont wird. #>
     while ($true) {
         $sel = Get-SysPilotAiPlanSelection
-        $cur = if ($sel.Provider) { "$($sel.Provider) / $(if($sel.Model){$sel.Model}else{'auto'})" } else { 'Auto (wie Chat)' }
+        $cur = if ($sel.Provider -eq 'auto') { 'Auto (Budget-Kette)' }
+               elseif ($sel.Provider) { "$($sel.Provider) / $(if($sel.Model){$sel.Model}else{'auto'})" }
+               else { 'wie Act (gleiche Route)' }
         $bm = Get-SysPilotAiBudgetMode
         Write-Host "`n  Plan/Act-Rollen" -ForegroundColor Cyan
         Write-Host "  Act (Chat): Auto-Kette, Budget-Modus '$bm' - manuell waehlbar in Herbert" -ForegroundColor DarkGray
@@ -4220,7 +4233,9 @@ function Show-SysPilotAiBudgetMenu {
     )
     $items += @{ Label="Monats-Token-Budget setzen (aktuell: $(if($bud -gt 0){"$($bud/1000)k"}else{'unbegrenzt'}))"; Color='Yellow'; Tag='cap' }
     $planSel = Get-SysPilotAiPlanSelection
-    $planLbl = if ($planSel.Provider) { "$($planSel.Provider) / $(if($planSel.Model){$planSel.Model}else{'auto'})" } else { 'Auto (wie Chat)' }
+    $planLbl = if ($planSel.Provider -eq 'auto') { 'Auto (Budget-Kette)' }
+               elseif ($planSel.Provider) { "$($planSel.Provider) / $(if($planSel.Model){$planSel.Model}else{'auto'})" }
+               else { 'wie Act (gleiche Route)' }
     $items += @{ Label="Plan-Rolle (interne Aufgaben): $planLbl"; Color='Cyan'; Tag='planrole' }
     $items += @{ Label='Provider-Nutzung diesen Monat'; Color='DarkGray'; Tag='usage' }
     $items += @{ Label='Zurueck'; Color='DarkGray'; Tag='back' }
@@ -9963,17 +9978,18 @@ function Show-SysPilotHerbertAssistant {
         <TextBlock Text="Agent:" VerticalAlignment="Center" Foreground="#FF9E9E9E" FontSize="11" Margin="10,0,4,0"
                    ToolTip="Agent-Profil (PocketAI/Layla-Style): eigene Persona, Erinnerungen (!/remember) und Modell-Rolle pro Aufgabe. !/agents listet alle, !/agent wechselt."/>
         <ComboBox x:Name="CmbAgent" Width="150" VerticalAlignment="Center" ToolTip="Agent-Profil waehlen - bestimmt Persona, Erinnerungen und Modell-Rolle"/>
-        <TextBlock Text="Provider:" VerticalAlignment="Center" Foreground="#FF9E9E9E" FontSize="11" Margin="10,0,4,0"/>
+        <TextBlock Text="Act-Provider:" VerticalAlignment="Center" Foreground="#FF9E9E9E" FontSize="11" Margin="10,0,4,0"
+                   ToolTip="Act-Rolle = der normale Chat. 'Auto' = Fallback-Kette, sonst dieser Provider"/>
         <ComboBox x:Name="CmbProvider" Width="215" VerticalAlignment="Center" ToolTip="KI-Provider waehlen (Auto = Fallback-Kette ueber alle)"/>
-        <TextBlock Text="Modell:" VerticalAlignment="Center" Foreground="#FF9E9E9E" FontSize="11" Margin="10,0,4,0"/>
-        <ComboBox x:Name="CmbModel" Width="240" VerticalAlignment="Center" IsEditable="True" ToolTip="Modell des Providers (leer = automatisch)"/>
+        <TextBlock Text="Act-Modell:" VerticalAlignment="Center" Foreground="#FF9E9E9E" FontSize="11" Margin="10,0,4,0"/>
+        <ComboBox x:Name="CmbModel" Width="240" VerticalAlignment="Center" IsEditable="True" ToolTip="Modell des Act-Providers (leer = automatisch)"/>
         <Button x:Name="BtnRoute" Content="Route..." FontSize="10" Padding="8,2" Margin="8,0,0,0" VerticalAlignment="Center"
                 ToolTip="Provider/Modell konfigurieren: Auto / Nur lokal / Exakt, Smart Budget, Suche + Content-Filter, lokale Einrichtung"/>
       </WrapPanel>
       <TextBlock x:Name="TxtRoute" FontSize="10" Foreground="#FF7A7A8C" Margin="0,4,0,0" Text="Route: Auto (Fallback-Kette, Smart Budget)"/>
       <WrapPanel Margin="0,4,0,0">
-        <CheckBox x:Name="ChkPlanSep" Content="Plan separat" FontSize="10" Foreground="#FF9E9E9E" VerticalAlignment="Center"
-                  ToolTip="Interne Routine-Aufgaben (News-Summaries, Kuration, Debug-Analysen) auf eigenes guenstiges Modell legen - schont das Monats-Budget. Aus = Plan nutzt dieselbe Route wie der Chat"/>
+        <CheckBox x:Name="ChkPlanSep" Content="Plan-Rolle" FontSize="10" Foreground="#FF9E9E9E" VerticalAlignment="Center"
+                  ToolTip="Plan-Rolle = interne Routine-Aufgaben (News, Kuration, Debug-Analysen). Aus = wie Act. Auto = Budget-Kette unabhaengig vom Act-Pin. Eigene Wahl = pinned auf Provider/Modell - damit kann z.B. das teure Modell fuer Act und ein guenstiges fuer Plan ( oder umgekehrt) laufen"/>
         <TextBlock Text="Plan-Provider:" FontSize="10" Foreground="#FF9E9E9E" VerticalAlignment="Center" Margin="10,0,4,0"/>
         <ComboBox x:Name="CmbPlanProvider" Width="140" VerticalAlignment="Center" IsEnabled="False"
                   ToolTip="Provider fuer interne Plan-Aufgaben"/>
@@ -10133,6 +10149,12 @@ function Show-SysPilotHerbertAssistant {
         }
         $lastAgent = [string]$last.Agent
     } catch {}
+    # Plan-Provider-Liste: 'Auto' = Budget-Kette unabhaengig vom
+    # Act-Pin (Sentinel 'auto' in der Config), danach alle Provider.
+    $buildPlanProvList = {
+        @([pscustomobject]@{ Name=''; Label='Auto (Budget-Kette)'; Prov=$null }) +
+        @($script:_herbProvList | Where-Object { $_.Name })
+    }
     # DropDown-Oeffnen: Providerliste frisch laden (Auswahl bleibt)
     $refreshHerbProvLists = {
         param([string]$keepName, $combo)
@@ -10140,7 +10162,7 @@ function Show-SysPilotHerbertAssistant {
             $keepMain = "$($fc.CmbProvider.SelectedItem.Name)"
             $script:_herbProvList = @(& $buildProvList)
             $fc.CmbProvider.ItemsSource = $script:_herbProvList
-            if ($fc.CmbPlanProvider) { $fc.CmbPlanProvider.ItemsSource = @($script:_herbProvList | Where-Object { $_.Name }) }
+            if ($fc.CmbPlanProvider) { $fc.CmbPlanProvider.ItemsSource = @(& $buildPlanProvList) }
             $hitM = @($fc.CmbProvider.Items | Where-Object { $_.Name -eq $keepMain } | Select-Object -First 1)
             if ($hitM.Count -gt 0) { $fc.CmbProvider.SelectedItem = $hitM[0] }
             if ($keepName) {
@@ -10332,11 +10354,13 @@ function Show-SysPilotHerbertAssistant {
     $savePlanSel = {
         try {
             if (-not $fc.ChkPlanSep.IsChecked) { Set-SysPilotAiPlanSelection -Provider '' -Model ''; return }
-            $pn = ''
             $sel = $fc.CmbPlanProvider.SelectedItem
-            if ($sel -and $sel.Name) { $pn = [string]$sel.Name }
-            if (-not $pn) { Set-SysPilotAiPlanSelection -Provider '' -Model ''; return }
-            Set-SysPilotAiPlanSelection -Provider $pn -Model ("$($fc.CmbPlanModel.Text)".Trim())
+            if (-not $sel) { Set-SysPilotAiPlanSelection -Provider '' -Model ''; return }
+            # 'Auto (Budget-Kette)' = Sentinel 'auto': Plan nutzt die
+            # normale Kette auch dann, wenn Act auf einen Provider
+            # gepinnt ist. Leer = Plan folgt der Act-Route.
+            if (-not $sel.Name) { Set-SysPilotAiPlanSelection -Provider 'auto' -Model ''; return }
+            Set-SysPilotAiPlanSelection -Provider ([string]$sel.Name) -Model ("$($fc.CmbPlanModel.Text)".Trim())
         } catch {}
     }
     $loadPlanModels = {
@@ -10369,7 +10393,7 @@ function Show-SysPilotHerbertAssistant {
     })
     # Plan-Provider-Liste: alle Provider außer 'Auto' (Plan braucht
     # eine konkrete Route)
-    $planProvList = @($script:_herbProvList | Where-Object { $_.Name })
+    $planProvList = @(& $buildPlanProvList)
     $fc.CmbPlanProvider.ItemsSource = $planProvList
     $fc.CmbPlanProvider.DisplayMemberPath = 'Label'
     $fc.CmbPlanProvider.Add_SelectionChanged({
@@ -10388,7 +10412,8 @@ function Show-SysPilotHerbertAssistant {
             $fc.ChkPlanSep.IsChecked = $true
             $fc.CmbPlanProvider.IsEnabled = $true
             $fc.CmbPlanModel.IsEnabled = $true
-            $hit = @($fc.CmbPlanProvider.Items | Where-Object { $_.Name -eq $plan0.Provider } | Select-Object -First 1)
+            $isAutoPlan = ($plan0.Provider -eq 'auto')
+            $hit = @($fc.CmbPlanProvider.Items | Where-Object { ($_.Name -eq $plan0.Provider) -or ($isAutoPlan -and -not $_.Name) } | Select-Object -First 1)
             if ($hit.Count -gt 0) { $fc.CmbPlanProvider.SelectedItem = $hit[0] }
             if ($plan0.Model) { $script:_herbPlanPendingModel = $plan0.Model }
         }
