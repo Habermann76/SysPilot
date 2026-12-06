@@ -10237,44 +10237,28 @@ function Show-SysPilotHerbertAssistant {
 
     # Buttons in BlockUIContainern (Uebernehmen/Aktionen, Vorschlag-
     # Chips, Frage-Antworten) sind in einer read-only RichTextBox
-    # nicht klickbar - Mausklicks per OriginalSource-Walk selbst an
-    # den Button routen und sein Click-Event ausloesen. PreviewMouseDown
-    # + OriginalSource ist robuster als HitTest (funktioniert auch,
-    # wenn Dokument-Skalierung/Scroll den Hit-Test verruecken).
+    # komplett ohne Input: weder sie noch ihr Inhalt sind hit-test-
+    # sichtbar, OriginalSource ist ein nicht-visuelles Paragraph.
+    # Loesung: Registry der Chat-Buttons + Bounds-Vergleich in
+    # Bildschirmkoordinaten beim Klick.
+    $script:_herbChatBtns = @()
     $fc.ChatBox.Add_PreviewMouseDown({
         param($s,$e)
         try {
             if ($e.ChangedButton -ne [Windows.Input.MouseButton]::Left) { return }
-            $d = $e.OriginalSource
-            while ($null -ne $d -and -not ($d -is [Windows.Controls.Button])) {
-                $d = [Windows.Media.VisualTreeHelper]::GetParent($d)
-            }
-            if ($d -is [Windows.Controls.Button] -and $d.IsEnabled) {
-                $e.Handled = $true
-                $d.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent)))
-            }
-        } catch {}
-    })
-    # zusaetzlich der urspruengliche HitTest-Pfad als Fallback
-    $fc.ChatBox.Add_PreviewMouseLeftButtonDown({
-        param($s,$e)
-        try {
-            $pos = $e.GetPosition($s)
-            $htParams = New-Object Windows.Media.PointHitTestParameters($pos)
-            $script:_herbHitBtn = $null
-            $resultCb = [Windows.Media.HitTestCallback]{
-                param($res,$vis)
-                $d = $vis
-                while ($null -ne $d) {
-                    if ($d -is [Windows.Controls.Button]) { $script:_herbHitBtn = $d; return [Windows.Media.HitTestResultBehavior]::Stop }
-                    $d = [Windows.Media.VisualTreeHelper]::GetParent($d)
-                }
-                return [Windows.Media.HitTestResultBehavior]::Continue
-            }
-            [void][Windows.Media.VisualTreeHelper]::HitTest($s, $null, $resultCb, $htParams)
-            if ($script:_herbHitBtn) {
-                $e.Handled = $true
-                $script:_herbHitBtn.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent)))
+            $mp = $e.GetPosition($s)
+            $sp = $s.PointToScreen($mp)
+            foreach ($b in @($script:_herbChatBtns)) {
+                try {
+                    if (-not $b.IsLoaded -or -not $b.IsVisible) { continue }
+                    $bp = $b.PointToScreen((New-Object Windows.Point(0,0)))
+                    if ($sp.X -ge $bp.X -and $sp.X -le ($bp.X + $b.ActualWidth) -and
+                        $sp.Y -ge $bp.Y -and $sp.Y -le ($bp.Y + $b.ActualHeight)) {
+                        $e.Handled = $true
+                        $b.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent)))
+                        break
+                    }
+                } catch {}
             }
         } catch {}
     })
@@ -10697,28 +10681,39 @@ function Show-SysPilotHerbertAssistant {
             try { Show-SysPilotHerbertExtensions -Owner $win | Out-Null } catch {}
         })
         $fc.BtnSideNew.Add_Click({ & $newChat })
-        # Chat-Liste: Klick laedt, Entf loescht
-        $fc.LstChats.Add_SelectionChanged({
-            $sel = $fc.LstChats.SelectedItem
-            if ($st.loadingChat -or $st.busy -or -not $sel) { return }
-            $id = [string]$sel.Tag
-            if ($id -and $id -ne $st.chatId) { & $loadChat $id }
-        })
-        $fc.LstChats.Add_KeyDown({ param($s,$e)
-            if ($e.Key -ne 'Delete') { return }
-            $sel = $fc.LstChats.SelectedItem
-            if (-not $sel) { return }
-            $id = [string]$sel.Tag
-            $title = [string]$sel.Content
-            $wr = [Windows.MessageBox]::Show("Chat loeschen?`n`n$title",'Pilot Herbert','YesNo','Question')
-            if ($wr -eq 'Yes') {
-                Remove-SysPilotHerbertChat -Id $id | Out-Null
-                if ($id -eq $st.chatId) { & $newChat } else { & $refreshChatList }
-            }
-            $e.Handled = $true
-        })
         & $refreshChatList
     }
+    # Chat-Liste IMMER verdrahten (auch wenn das Fenster erst spaeter
+    # per Vollbild-Toggle in den FS-Modus schaltet - sonst bleibt die
+    # Liste leer und Klicks wirkungslos).
+    $fc.LstChats.Add_SelectionChanged({
+        $sel = $fc.LstChats.SelectedItem
+        if ($st.loadingChat -or $st.busy -or -not $sel) { return }
+        $id = [string]$sel.Tag
+        if ($id -and $id -ne $st.chatId) { & $loadChat $id }
+    })
+    $fc.LstChats.Add_KeyDown({ param($s,$e)
+        if ($e.Key -ne 'Delete') { return }
+        $sel = $fc.LstChats.SelectedItem
+        if (-not $sel) { return }
+        $id = [string]$sel.Tag
+        $title = [string]$sel.Content
+        $wr = [Windows.MessageBox]::Show("Chat loeschen?`n`n$title",'Pilot Herbert','YesNo','Question')
+        if ($wr -eq 'Yes') {
+            Remove-SysPilotHerbertChat -Id $id | Out-Null
+            if ($id -eq $st.chatId) { & $newChat } else { & $refreshChatList }
+        }
+        $e.Handled = $true
+    })
+    # Doppelklick laedt den Chat auch dann, wenn er bereits selektiert
+    # ist (SelectionChanged feuert bei gleicher Auswahl nicht).
+    $fc.LstChats.Add_MouseDoubleClick({
+        $sel = $fc.LstChats.SelectedItem
+        if ($st.loadingChat -or $st.busy -or -not $sel) { return }
+        $id = [string]$sel.Tag
+        if ($id) { & $loadChat $id }
+    })
+    & $refreshChatList
 
     # Vollbild-Toggle: live umschalten + persistent speichern
     $fc.BtnFs.Add_Click({
@@ -10909,8 +10904,10 @@ function Show-SysPilotHerbertAssistant {
                         $b.Add_Click({ param($bs,$be)
                             $fc.TxtInput.Text=[string]$bs.Content
                             try{$fc.TxtInput.Focus()|Out-Null}catch{}
+                            try{ & $send }catch{}
                         })
                         [void]$panel.Children.Add($b)
+                        try { $script:_herbChatBtns += $b } catch {}
                     }
                     $para=New-Object Windows.Documents.Paragraph; $para.Margin='0,0,0,2'
                     [void]$fc.ChatBox.Document.Blocks.Add((New-Object Windows.Documents.BlockUIContainer($panel)))
@@ -10932,8 +10929,10 @@ function Show-SysPilotHerbertAssistant {
                         $b.Add_Click({ param($bs,$be)
                             $fc.TxtInput.Text=[string]$bs.Content
                             try{$fc.TxtInput.Focus()|Out-Null}catch{}
+                            try{ & $send }catch{}
                         })
                         [void]$panel.Children.Add($b)
+                        try { $script:_herbChatBtns += $b } catch {}
                     }
                     $para=New-Object Windows.Documents.Paragraph; $para.Margin='0,0,0,2'
                     [void]$fc.ChatBox.Document.Blocks.Add((New-Object Windows.Documents.BlockUIContainer($panel)))
@@ -10982,6 +10981,7 @@ function Show-SysPilotHerbertAssistant {
                 & $addMsg 'System' $(if($out.Ok){"[$($out.Label)]`n$($out.Text)"}else{"Fehler: $($out.Error)"}) $(if($out.Ok){'#FF9CCC65'}else{'#FFFF8A80'})
             })
             [void]$panel.Children.Add($b)
+            try { $script:_herbChatBtns += $b } catch {}
         }
         # Buttons ans Ende des Dokuments haengen
         $para = New-Object Windows.Documents.Paragraph

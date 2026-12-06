@@ -784,7 +784,7 @@ function Show-SysPilotKiChoiceButtons {
        das Eingabefeld (User entscheidet selbst, sendet per Enter). #>
     param([string[]]$Suggestions = @(), [string[]]$Questions = @())
     $hdr = New-Object System.Windows.Controls.TextBlock
-    $hdr.Text = 'Vorschlaege / Fragen (Klick = in Eingabe uebernehmen):'
+    $hdr.Text = 'Vorschlaege / Fragen (Klick = sofort senden):'
     $hdr.FontSize = 11; $hdr.Foreground = '#FF4FC3F7'; $hdr.Margin = '0,4,0,2'
     [void]$ctrl.KiChatLog.Children.Add($hdr)
     $panel = New-Object System.Windows.Controls.WrapPanel
@@ -793,11 +793,11 @@ function Show-SysPilotKiChoiceButtons {
         $b = New-Object System.Windows.Controls.Button
         $b.Content = $s
         $b.FontSize = 11; $b.Padding = '8,3'; $b.Margin = '0,0,6,4'
-        $b.ToolTip = 'Herbert-Vorschlag - Klick uebernimmt den Text in der Eingabe'
+        $b.ToolTip = 'Herbert-Vorschlag - Klick sendet diesen Text'
         $b.Tag = $s
         $b.Add_Click({ param($bs,$e)
             $ctrl.KiChatInput.Text = [string]$bs.Tag
-            try { $ctrl.KiChatInput.Focus() | Out-Null } catch {}
+            try { Send-SysPilotKiMessage } catch {}
         })
         [void]$panel.Children.Add($b)
     }
@@ -813,11 +813,11 @@ function Show-SysPilotKiChoiceButtons {
             $b = New-Object System.Windows.Controls.Button
             $b.Content = $op
             $b.FontSize = 11; $b.Padding = '10,4'; $b.Margin = '0,0,8,4'
-            $b.ToolTip = 'Antwort an Herbert senden (Klick = in Eingabe uebernehmen)'
+            $b.ToolTip = 'Antwort an Herbert senden'
             $b.Tag = $op
             $b.Add_Click({ param($bs,$e)
                 $ctrl.KiChatInput.Text = [string]$bs.Tag
-                try { $ctrl.KiChatInput.Focus() | Out-Null } catch {}
+                try { Send-SysPilotKiMessage } catch {}
             })
             [void]$panel.Children.Add($b)
         }
