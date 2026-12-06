@@ -10109,6 +10109,33 @@ function Show-SysPilotHerbertAssistant {
     foreach ($n in 'TxtCtx','TxtInput','BtnSend','BtnMic','BtnSpeak','BtnListen','BtnRoute','BtnFs','ChkPlanSep','CmbPlanProvider','CmbPlanModel','ChatBox','ChatScroll','BtnNewChat','BtnManager','BtnPerm','BtnExt','BtnChats','CmbProvider','CmbModel','CmbAgent','BtnAgents','TxtStatus','TxtRoute','SideBar','BtnSideProviders','BtnSideSuggest','BtnSideManager','BtnSidePerm','BtnSideExt','BtnSideNew','TxtSideStatus','LstChats') { $fc[$n] = $win.FindName($n) }
     $fc.TxtCtx.Text = "Kontext: $ctxLabel"
 
+    # Buttons in BlockUIContainern (Uebernehmen/Aktionen, Vorschlag-
+    # Chips, Frage-Antworten) sind in einer read-only RichTextBox
+    # nicht klickbar - Mausklicks per Hit-Test selbst an den Button
+    # routen und sein Click-Event ausloesen.
+    $fc.ChatBox.Add_PreviewMouseLeftButtonDown({
+        param($s,$e)
+        try {
+            $pos = $e.GetPosition($s)
+            $htParams = New-Object Windows.Media.PointHitTestParameters($pos)
+            $script:_herbHitBtn = $null
+            $resultCb = [Windows.Media.HitTestCallback]{
+                param($res,$vis)
+                $d = $vis
+                while ($null -ne $d) {
+                    if ($d -is [Windows.Controls.Button]) { $script:_herbHitBtn = $d; return [Windows.Media.HitTestResultBehavior]::Stop }
+                    $d = [Windows.Media.VisualTreeHelper]::GetParent($d)
+                }
+                return [Windows.Media.HitTestResultBehavior]::Continue
+            }
+            [void][Windows.Media.VisualTreeHelper]::HitTest($s, $null, $resultCb, $htParams)
+            if ($script:_herbHitBtn) {
+                $e.Handled = $true
+                $script:_herbHitBtn.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent)))
+            }
+        } catch {}
+    })
+
     # --- Provider-/Modell-Auswahl ---
     # Alle aktiven Provider + lokale Presets auch dann anzeigen, wenn
     # der Port gerade zu ist (marker '(Port zu?)' - Fallback-Kette
