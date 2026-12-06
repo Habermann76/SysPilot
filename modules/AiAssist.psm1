@@ -8542,7 +8542,12 @@ function Show-SysPilotAiModelPicker {
 "@
     $mwin = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader ([xml]$pxaml)))
     if (Test-SysPilotWindowAlreadyOpen -Key 'syspilot-ai-modelpicker' -Win $mwin) { return }
-    if ($Owner) { $mwin.Owner = $Owner } else { $mwin.WindowStartupLocation = 'CenterScreen' }
+    # Owner nur setzen, wenn er auf demselben Thread lebt - ein Owner aus
+    # einem anderen Runspace/Thread wirft beim ShowDialog eine
+    # InvalidOperationException und das Fenster erscheint nie.
+    $sameThread = $false
+    try { $sameThread = ($Owner -and $Owner.Dispatcher -and $Owner.Dispatcher.Thread -eq [System.Threading.Thread]::CurrentThread) } catch {}
+    if ($sameThread) { $mwin.Owner = $Owner } else { $mwin.WindowStartupLocation = 'CenterScreen' }
     $mc = @{}
     foreach ($n in 'RbAuto','RbLokal','RbFest','CmbBudget','TxtBudgetInfo','PnlExact','LstProviders','TxtSearch','CmbFilter','LstModels','ChkStrict','BtnPin','TxtHw','LstLocalModels','BtnHfSearch','BtnLlamaStart','BtnOllamaPull','BtnServerStatus','BtnKeySetup','BtnCatalog','BtnHealth','TxtStatus','BtnClose') {
         $mc[$n] = $mwin.FindName($n)
@@ -8646,21 +8651,29 @@ function Show-SysPilotAiModelPicker {
     $mdlTimer = New-Object System.Windows.Threading.DispatcherTimer
     $mdlTimer.Interval = [TimeSpan]::FromMilliseconds(400)
     $mdlTimer.Add_Tick({
-        if (-not $script:pkMdlJob -or $script:pkMdlJob.State -ne 'Completed') { return }
+        $j = $script:pkMdlJob
+        if (-not $j) { $mdlTimer.Stop(); return }
+        if ($j.State -eq 'Running' -or $j.State -eq 'NotStarted') { return }
         $mdlTimer.Stop()
+        $jobErr = ''
         try {
-            $rawMdl = @(Receive-Job $script:pkMdlJob -ErrorAction Stop)
+            if ($j.State -eq 'Failed') {
+                $jobErr = "$($j.ChildJobs[0].JobStateInfo.Reason)"
+            } else {
+            $rawMdl = @(Receive-Job $j -ErrorAction Stop)
             $pkErr = @($rawMdl | Where-Object { "$_" -like '__ERR__:*' } | ForEach-Object { "$_" -replace '^__ERR__:','' } | Select-Object -First 1)
             $script:pkAllModels = @($rawMdl | Where-Object { "$_" -isnot [string] -or "$_" -notlike '__ERR__:*' })
             if ($pkErr.Count -gt 0) {
                 & $applyModelFilter
-                & $setStatus "Modelle nicht ladbar: $($pkErr[0])" '#FFFF8A80'
+                $jobErr = [string]$pkErr[0]
             } else {
                 & $applyModelFilter
                 & $setStatus "$($script:pkAllModels.Count) Modelle geladen (gefiltert: $($mc.CmbFilter.SelectedItem.L))" '#FF7FBF7F'
             }
-        } catch { & $setStatus "Modelle nicht ladbar: $($_.Exception.Message)" '#FFFF8A80' }
-        Remove-Job $script:pkMdlJob -Force -ErrorAction SilentlyContinue
+            }
+        } catch { $jobErr = "$($_.Exception.Message)" }
+        if ($jobErr) { & $setStatus "Modelle nicht ladbar: $jobErr" '#FFFF8A80' }
+        Remove-Job $j -Force -ErrorAction SilentlyContinue
         $script:pkMdlJob = $null
     })
     $loadModelsForProvider = {
@@ -8718,6 +8731,7 @@ function Show-SysPilotAiModelPicker {
             if ($mc.ChkStrict.IsChecked) { Set-SysPilotAiStrictProvider -Name $prov.Name } else { Set-SysPilotAiStrictProvider -Name '' }
             $strictTxt = if ($mc.ChkStrict.IsChecked) { ' (STRENG - kein Fallback)' } else { ' (Auto-Kette bleibt als Fallback)' }
             & $setStatus "Gepinnt: $($prov.Name) / $(if($model){$model}else{'auto'})$strictTxt" '#FF7FBF7F'
+            try { $mc.RbFest.IsChecked = $true } catch {}   # UI-Zustand: exakte Route aktiv
             & $refreshStatus
         } catch { & $setStatus "Pin-Fehler: $($_.Exception.Message)" '#FFFF8A80' }
     })
@@ -10360,10 +10374,15 @@ function Show-SysPilotHerbertAssistant {
     $script:_herbPlanMdlTimer = New-Object System.Windows.Threading.DispatcherTimer
     $script:_herbPlanMdlTimer.Interval = [TimeSpan]::FromMilliseconds(700)
     $script:_herbPlanMdlTimer.Add_Tick({
-        if (-not $script:_herbPlanMdlJob -or $script:_herbPlanMdlJob.State -eq 'Running') { return }
+        $j = $script:_herbPlanMdlJob
+        if (-not $j) { $script:_herbPlanMdlTimer.Stop(); return }
+        if ($j.State -eq 'Running' -or $j.State -eq 'NotStarted') { return }
         $script:_herbPlanMdlTimer.Stop()
+        $jobErr = ''
         try {
-            $rawIds = @(Receive-Job $script:_herbPlanMdlJob -ErrorAction Stop)
+            if ($j.State -eq 'Failed') { $jobErr = "$($j.ChildJobs[0].JobStateInfo.Reason)" }
+            else {
+            $rawIds = @(Receive-Job $j -ErrorAction Stop)
             $mdlErr = @($rawIds | Where-Object { "$_" -like '__ERR__:*' } | ForEach-Object { "$_" -replace '^__ERR__:','' } | Select-Object -First 1)
             $ids = @($rawIds | Where-Object { "$_" -notlike '__ERR__:*' })
             $fc.CmbPlanModel.ItemsSource = $ids
@@ -10371,11 +10390,13 @@ function Show-SysPilotHerbertAssistant {
                 $pref = @($ids | Where-Object { $_ -match '(?i)free|mini|flash|small|8b|7b|instruct' } | Select-Object -First 1)
                 $fc.CmbPlanModel.Text = $(if ($pref) { $pref } else { $ids[0] })
             }
-            if ($mdlErr.Count -gt 0) { try { & $setStatusFc "Plan-Modelle nicht ladbar: $($mdlErr[0])" '#FFFF8A80' } catch {} }
+            if ($mdlErr.Count -gt 0) { $jobErr = [string]$mdlErr[0] }
             if ($script:_herbPlanPendingModel) { $fc.CmbPlanModel.Text = $script:_herbPlanPendingModel; $script:_herbPlanPendingModel = $null }
             & $savePlanSel
-        } catch {}
-        Remove-Job $script:_herbPlanMdlJob -Force -ErrorAction SilentlyContinue
+            }
+        } catch { $jobErr = "$($_.Exception.Message)" }
+        if ($jobErr) { try { & $setStatusFc "Plan-Modelle nicht ladbar: $jobErr" '#FFFF8A80' } catch {} }
+        Remove-Job $j -Force -ErrorAction SilentlyContinue
         $script:_herbPlanMdlJob = $null
     })
     $savePlanSel = {

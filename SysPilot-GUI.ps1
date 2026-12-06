@@ -1143,10 +1143,15 @@ function Update-SysPilotKiProviderList {
     Update-SysPilotKiRouteLabel
 }
 $script:kiMdlTimer.Add_Tick({
-    if (-not $script:kiMdlJob -or $script:kiMdlJob.State -eq 'Running') { return }
+    $j = $script:kiMdlJob
+    if (-not $j) { $script:kiMdlTimer.Stop(); return }
+    if ($j.State -eq 'Running' -or $j.State -eq 'NotStarted') { return }
     $script:kiMdlTimer.Stop()
+    $jobErr = ''
     try {
-        $rawIds = @(Receive-Job $script:kiMdlJob -ErrorAction Stop)
+        if ($j.State -eq 'Failed') { $jobErr = "$($j.ChildJobs[0].JobStateInfo.Reason)" }
+        else {
+        $rawIds = @(Receive-Job $j -ErrorAction Stop)
         $mdlErr = @($rawIds | Where-Object { "$_" -like '__ERR__:*' } | ForEach-Object { "$_" -replace '^__ERR__:','' } | Select-Object -First 1)
         $ids = @($rawIds | Where-Object { "$_" -notlike '__ERR__:*' })
         $ctrl.CmbKiModel.ItemsSource = $ids
@@ -1158,8 +1163,11 @@ $script:kiMdlTimer.Add_Tick({
         if ($script:kiPendingModel) { $ctrl.CmbKiModel.Text = $script:kiPendingModel; $script:kiPendingModel = $null }
         $mv = "$($ctrl.CmbKiModel.Text)".Trim()
         if ($mv -and $mv -notlike '(auto*') { try { Set-SysPilotAiLastSelection -Model $mv } catch {} }
-    } catch {}
-    Remove-Job $script:kiMdlJob -Force -ErrorAction SilentlyContinue
+        if ($mdlErr.Count -gt 0) { $jobErr = [string]$mdlErr[0] }
+        }
+    } catch { $jobErr = "$($_.Exception.Message)" }
+    if ($jobErr) { $ctrl.TxtKiRoute.Text = "Route: Modelle nicht ladbar - $jobErr"; $ctrl.TxtKiRoute.Foreground = '#FFFF8A80' }
+    Remove-Job $j -Force -ErrorAction SilentlyContinue
     $script:kiMdlJob = $null
 })
 $ctrl.CmbKiProvider.Add_SelectionChanged({
@@ -1256,10 +1264,15 @@ $script:kiPlanPendingModel = $null
 $script:kiPlanMdlTimer = New-Object System.Windows.Threading.DispatcherTimer
 $script:kiPlanMdlTimer.Interval = [TimeSpan]::FromMilliseconds(700)
 $script:kiPlanMdlTimer.Add_Tick({
-    if (-not $script:kiPlanMdlJob -or $script:kiPlanMdlJob.State -eq 'Running') { return }
+    $j = $script:kiPlanMdlJob
+    if (-not $j) { $script:kiPlanMdlTimer.Stop(); return }
+    if ($j.State -eq 'Running' -or $j.State -eq 'NotStarted') { return }
     $script:kiPlanMdlTimer.Stop()
+    $jobErr = ''
     try {
-        $rawIds = @(Receive-Job $script:kiPlanMdlJob -ErrorAction Stop)
+        if ($j.State -eq 'Failed') { $jobErr = "$($j.ChildJobs[0].JobStateInfo.Reason)" }
+        else {
+        $rawIds = @(Receive-Job $j -ErrorAction Stop)
         $mdlErr = @($rawIds | Where-Object { "$_" -like '__ERR__:*' } | ForEach-Object { "$_" -replace '^__ERR__:','' } | Select-Object -First 1)
         $ids = @($rawIds | Where-Object { "$_" -notlike '__ERR__:*' })
         $ctrl.CmbKiPlanModel.ItemsSource = $ids
@@ -1267,11 +1280,13 @@ $script:kiPlanMdlTimer.Add_Tick({
             $pref = @($ids | Where-Object { $_ -match '(?i)free|mini|flash|small|8b|7b|instruct' } | Select-Object -First 1)
             $ctrl.CmbKiPlanModel.Text = $(if ($pref) { $pref } else { $ids[0] })
         }
-        if ($mdlErr.Count -gt 0) { $ctrl.TxtKiRoute.Text = "Route: Plan-Modelle nicht ladbar - $($mdlErr[0])"; $ctrl.TxtKiRoute.Foreground = '#FFFF8A80' }
+        if ($mdlErr.Count -gt 0) { $jobErr = [string]$mdlErr[0] }
         if ($script:kiPlanPendingModel) { $ctrl.CmbKiPlanModel.Text = $script:kiPlanPendingModel; $script:kiPlanPendingModel = $null }
         Save-SysPilotKiPlanSelection
-    } catch {}
-    Remove-Job $script:kiPlanMdlJob -Force -ErrorAction SilentlyContinue
+        }
+    } catch { $jobErr = "$($_.Exception.Message)" }
+    if ($jobErr) { $ctrl.TxtKiRoute.Text = "Route: Plan-Modelle nicht ladbar - $jobErr"; $ctrl.TxtKiRoute.Foreground = '#FFFF8A80' }
+    Remove-Job $j -Force -ErrorAction SilentlyContinue
     $script:kiPlanMdlJob = $null
 })
 function Save-SysPilotKiPlanSelection {
