@@ -857,7 +857,7 @@ function Get-SysPilotUpdateCatalog {
         @{ Cat='System & Tools'; Name='TeraCopy';           WingetId='CodeSector.TeraCopy';        Page='https://codesector.com/teracopy' },
         @{ Cat='System & Tools'; Name='FastCopy';           WingetId='FastCopy.FastCopy';          Page='https://fastcopy.jp/' },
         @{ Cat='System & Tools'; Name='PeaZip';             WingetId='PeaZip.Peazip';              Page='https://peazip.github.io/' },
-        @{ Cat='System & Tools'; Name='MEGAsync';           WingetId='Mega.MEGASync';               Page='https://mega.nz'; Note='Installer liegt auf mega.nz - Direkt-HTTP funktioniert (octet-stream), winget-Download kann stalllen' },
+        @{ Cat='System & Tools'; Name='MEGAsync';           WingetId='Mega.MEGASync';               Page='https://mega.nz'; Note='Installer auf mega.nz - Plain-HTTP wird auf ~20KB/s gedrosselt; SysPilot oeffnet den Browser (MEGA-Client laedt normal) oder nutzt megatools/megadl' },
 
         # ---- Sicherheit ----
         @{ Cat='Sicherheit'; Name='Malwarebytes';           WingetId='Malwarebytes.Malwarebytes';   Page='https://www.malwarebytes.com/' },
@@ -3585,6 +3585,7 @@ function Show-SysPilotUpdateCenterWindow {
       <Button x:Name="BtnAutoTask" Content="Auto-Update" ToolTip="Taegliche geplante Aufgabe an/aus"/>
       <Button x:Name="BtnFailed" Content="Fehlgeschlagene" ToolTip="Fenster mit fehlgeschlagenen Updates"/>
       <Button x:Name="BtnMore" Content="Mehr &#9662;" ToolTip="DL-Manager, volle App-Suche, App Store, Konsolen-Menue"/>
+      <Button x:Name="BtnStopJob" Content="Stopp" ToolTip="Laufenden Job/Download abbrechen - erst sauber (Engine-Flag), nach 12s harter Kill" Visibility="Collapsed" FontWeight="Bold"/>
       <Button x:Name="BtnClose" Content="Schliessen" HorizontalAlignment="Right"/>
     </StackPanel>
     <Border DockPanel.Dock="Bottom" Background="#FF16161F" BorderBrush="#FF4A4A6A" BorderThickness="0,1,0,0" Padding="8,6">
@@ -3710,7 +3711,7 @@ function Show-SysPilotUpdateCenterWindow {
     $ucw = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader ([xml]$pxaml)))
     $script:ucWindow = $ucw
     $fc = @{}
-    foreach ($n in 'UpdList','StoreList','WebList','FilterBox','BtnScan','BtnAutoAll','BtnAutoTask','BtnFailed','BtnClose','BtnUpdSel','BtnUpdSearch','BtnPrefs','ModusBox','BtnWebOpen','BtnWebVer','BtnWebVerAll','BtnWebRss','BtnMore','StoreQuery','BtnStoreSearch','BtnStoreInstall','BtnStoreDl','BtnStorePage','BtnStoreAll','BtnStoreNone','BtnStoreMega','DCount','DHint','WName','WInfo','StatusText','ProgBar','LogBox','ResultList','BtnOpenLink','HerbBox') {
+    foreach ($n in 'UpdList','StoreList','WebList','FilterBox','BtnScan','BtnAutoAll','BtnAutoTask','BtnFailed','BtnClose','BtnUpdSel','BtnUpdSearch','BtnPrefs','ModusBox','BtnWebOpen','BtnWebVer','BtnWebVerAll','BtnWebRss','BtnMore','StoreQuery','BtnStoreSearch','BtnStoreInstall','BtnStoreDl','BtnStorePage','BtnStoreAll','BtnStoreNone','BtnStoreMega','DCount','DHint','WName','WInfo','StatusText','ProgBar','LogBox','ResultList','BtnOpenLink','HerbBox','BtnStopJob') {
         $fc[$n] = $ucw.FindName($n)
     }
     $fc.ucRows = @(); $fc.ucStoreRows = @(); $fc.ucStoreRemote = @(); $fc.ucBusy = $false
@@ -3771,6 +3772,8 @@ function Show-SysPilotUpdateCenterWindow {
         & $ucTailProc
         # Haekchen-Zustand live im Detail-Panel anzeigen
         try { if ($updSelInfo) { & $updSelInfo } } catch {}
+        # Stopp-Button nur zeigen, solange ein Job laeuft
+        try { $fc.BtnStopJob.Visibility = $(if($fc.ucBusy){'Visible'}else{'Collapsed'}) } catch {}
         # Sanftes Auffuellen des Balkens bis knapp unter das naechste Ziel
         # + Live-Prozentanzeige in der Statuszeile (jede Drain-Runde)
         try {
@@ -3789,11 +3792,34 @@ function Show-SysPilotUpdateCenterWindow {
         } catch {}
     }
 
+    # --- Stopp-Button: erst sauberer Engine-Abbruch (Env-Flag, in
+    #     allen Runspaces sichtbar), nach 12s harter Runspace-Kill
+    #     falls der Job nicht reagiert (z.B. haengender Prozess). ---
+    $fc.ucAbortT = New-Object System.Windows.Threading.DispatcherTimer
+    $fc.ucAbortT.Interval = [timespan]::FromSeconds(12)
+    $fc.ucAbortT.Add_Tick({
+        param($s,$e)
+        $s.Stop()
+        if ($fc.ucBusy -and $fc.ucPs) {
+            & $ucLog '>> Job reagiert nicht auf Abbruch-Flag - harter Stopp erzwungen.'
+            try { $fc.ucPs.Stop() } catch {}
+        }
+    }.GetNewClosure())
+    $fc.BtnStopJob.Add_Click({
+        if (-not $fc.ucBusy) { & $setStatus 'Es laeuft gerade kein Job.' '#FF9E9E9E'; return }
+        [Environment]::SetEnvironmentVariable('SYSPILOT_DL_ABORT','1','Process')
+        & $ucLog '>> Stopp angefordert - Download-Engine bricht sauber ab ...'
+        & $setStatus 'Stop angefordert - warte auf sauberen Abbruch (12s danach hart) ...' '#FFFFB74D'
+        $fc.ucAbortT.Stop(); $fc.ucAbortT.Start()
+    }.GetNewClosure())
+
     # --- Hintergrund-Job-Start (Runspace + Queue) ---
     $fc.ucRs = $null; $fc.ucPs = $null; $fc.ucAsync = $null; $fc.ucJobKind=''
     $startJob = {
         param([string]$code, [hashtable]$vars)
         $fc.ucJobKind = ''
+        # veralteten Download-Abbruch-Merker zuruecksetzen
+        [Environment]::SetEnvironmentVariable('SYSPILOT_DL_ABORT',$null,'Process')
         try {
         $fc.ucLogQ = New-Object 'System.Collections.Concurrent.ConcurrentQueue[string]'
         $fc.ucObjQ  = New-Object 'System.Collections.Concurrent.ConcurrentQueue[object]'
@@ -4191,7 +4217,7 @@ if ($okDl -and (Test-Path $dlOut)) {
         $oq.Enqueue([pscustomobject]@{Type='upd';Id=$dlId;Ok=$good})
     } catch { & $say "Start-Process Fehler: $($_.Exception.Message)"; $oq.Enqueue([pscustomobject]@{Type='upd';Id=$dlId;Ok=$false}) }
 } else {
-    & $say "[FAIL] Download fehlgeschlagen"
+    if (Test-SysPilotDownloadAbortRequested) { & $say "[ABBRUCH] Download gestoppt" } else { & $say "[FAIL] Download fehlgeschlagen" }
     $oq.Enqueue([pscustomobject]@{Type='upd';Id=$dlId;Ok=$false})
 }
 $oq.Enqueue([pscustomobject]@{Type='done'})

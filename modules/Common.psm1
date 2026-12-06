@@ -641,16 +641,27 @@ try {
 
     $btnCancel.Add_Click({
         $state.Cancelled = $true
-        try { $ps.Stop() } catch {}
-        try { $crs.Close(); $crs.Dispose() } catch {}
-        try { $ps.Dispose() } catch {}
-        if (Test-Path $OutFile) { Remove-Item $OutFile -Force -ErrorAction SilentlyContinue }
-        $win.Close()
+        # Erst sauber abbrechen (Env-Flag -> Engines toeten aria2-
+        # Kinderprozesse selbst), nach 1,2s harter Runspace-Kill.
+        try { Request-SysPilotDownloadAbort } catch {}
+        $killT = New-Object System.Windows.Threading.DispatcherTimer
+        $killT.Interval = [timespan]::FromMilliseconds(1200)
+        $killT.Add_Tick({
+            param($s,$e)
+            $s.Stop()
+            try { $ps.Stop() } catch {}
+            try { $crs.Close(); $crs.Dispose() } catch {}
+            try { $ps.Dispose() } catch {}
+            if (Test-Path $OutFile) { Remove-Item $OutFile -Force -ErrorAction SilentlyContinue }
+            $win.Close()
+        }.GetNewClosure())
+        $killT.Start()
     }.GetNewClosure())
     $btnFolder.Add_Click({ Start-Process explorer.exe -ArgumentList "/select,`"$OutFile`"" }.GetNewClosure())
     $btnClose.Add_Click({ $win.Close() }.GetNewClosure())
     $win.Add_Closed({
         if (-not $state.Done) {
+            try { Request-SysPilotDownloadAbort } catch {}
             try { $ps.Stop() } catch {}
             try { $crs.Close(); $crs.Dispose() } catch {}
             try { $ps.Dispose() } catch {}
@@ -2896,6 +2907,7 @@ function Save-SysPilotUrlToFile {
         # Stream sind nicht erlaubt).
         $readTask = $null
         while ($true) {
+            if (Test-SysPilotDownloadAbortRequested) { $aborted = $true; break }
             if ($null -eq $readTask) {
                 $readTask = $inStream.ReadAsync($buf, 0, $buf.Length)
             }
@@ -3416,6 +3428,7 @@ try {
             }
             $doneNow = 0; $recvSum = 0L
             foreach ($sg in $segs) { if ($segDone[$sg.I]) { $doneNow++ }; $recvSum += [long]$segRecv[$sg.I] }
+            if (Test-SysPilotDownloadAbortRequested) { throw 'Download abgebrochen (Benutzer)' }
             # abgeschlossen?
             $allDone = $true
             foreach ($sg in $segs) { if (-not $segDone[$sg.I]) { $allDone = $false; break } }
@@ -3540,6 +3553,7 @@ function Invoke-SysPilotAria2Download {
     try {
         while (-not $proc.HasExited) {
             Start-Sleep -Milliseconds 400
+            if (Test-SysPilotDownloadAbortRequested) { try { $proc.Kill() } catch {}; throw 'Download abgebrochen (Benutzer)' }
             # Fortschritt aus Log parsen
             if (Test-Path $logFile) {
                 $tail = Read-SysPilotFileTailLine -Path $logFile -MaxChars 400
@@ -3788,6 +3802,9 @@ function Test-SysPilotSpecialDownloadUrl {
     if ($u -match '^magnet:\?' ) { return 'torrent' }
     if ($u -match '\.torrent(\?|$)' ) { return 'torrent' }
     if ($u -match '^(https?://)?(www\.)?(youtube\.com|youtu\.be|vimeo\.com|tiktok\.com|instagram\.com|twitter\.com|x\.com|twitch\.tv|dailymotion\.com|bilibili\.com)' ) { return 'video' }
+    # mega.nz/mega.io: Datei wird ausgeliefert, Plain-HTTP wird aber
+    # auf ~20-200 KB/s gedrosselt (Anti-Leech, JS-Client noetig).
+    if ($u -match '^(https?://)?(www\.)?(mega\.nz|mega\.co\.nz|mega\.io)(/|$|\?)' ) { return 'mega' }
     return ''
 }
 
@@ -3824,6 +3841,20 @@ function Assert-SysPilotDownloadNotWebPage {
     return $true
 }
 
+# --- Download-Abbruch (prozessweit via Umgebungsvariable):
+#     sichtbar in ALLEN Runspaces des Prozesses - funktioniert auch
+#     fuer Jobs im Hintergrund (Softwarecenter-Warteschlange), wo
+#     kein WPF-Dialog mit Abbrechen-Button existiert. #
+function Request-SysPilotDownloadAbort {
+    [Environment]::SetEnvironmentVariable('SYSPILOT_DL_ABORT','1','Process')
+}
+function Clear-SysPilotDownloadAbort {
+    [Environment]::SetEnvironmentVariable('SYSPILOT_DL_ABORT',$null,'Process')
+}
+function Test-SysPilotDownloadAbortRequested {
+    return ([Environment]::GetEnvironmentVariable('SYSPILOT_DL_ABORT','Process') -eq '1')
+}
+
 function Invoke-SysPilotSmartFileDownload {
     <# Zentrale Download-Engine (FDM-inspiriert):
          torrent/magnet -> aria2 BT (Auto-Install)
@@ -3837,6 +3868,8 @@ function Invoke-SysPilotSmartFileDownload {
         [object]$ProgressQueue = $null,
         [string]$Engine = 'auto'   # auto|aria2|segments|single
     )
+    # veralteten Abbruch-Merker aufraeumen (neuer Download startet frisch)
+    try { Clear-SysPilotDownloadAbort } catch {}
     # Bei instabilen Netzen (Hotspot/Mobilfunk): erst warten bis wieder
     # online, sonst schlagen alle Engine-Versuche ins Leere.
     if (-not (Wait-SysPilotInternet -MaxSec 90 -PollSec 5 -Label $Label)) { return $false }
@@ -3854,15 +3887,37 @@ function Invoke-SysPilotSmartFileDownload {
         $vr = Invoke-SysPilotVideoDownload -Url $Uri -OutDir $outDir -Label $Label -ProgressQueue $ProgressQueue
         return [bool]$vr.Ok
     }
+    if ($kind -eq 'mega') {
+        # mega.nz drosselt Plain-HTTP auf ~20-200 KB/s (gemessen:
+        # curl+Browser-UA = 23 KB/s) - nutzbar nur ueber den MEGA-
+        # JS-Client. Loesung: megatools/megadl wenn vorhanden,
+        # sonst Browser (lädt normal mit voller Geschwindigkeit).
+        $megadl = Get-Command megadl -ErrorAction SilentlyContinue
+        if ($megadl) {
+            Write-Host "  mega.nz-Link: megadl (megatools) wird genutzt ..." -ForegroundColor Cyan
+            try {
+                & megadl --no-progress-bar -o "$OutFile" "$Uri" 2>&1 | ForEach-Object { Write-Host "  $_" -ForegroundColor DarkGray }
+                if ((Test-Path $OutFile) -and (Get-Item $OutFile).Length -gt 0) {
+                    if (Assert-SysPilotDownloadNotWebPage -Path $OutFile -Label $Label) { return $true }
+                }
+            } catch { Write-Host "  [!] megadl fehlgeschlagen: $($_.Exception.Message)" -ForegroundColor Yellow }
+        }
+        Write-Host "  [!] mega.nz drosselt Direkt-Downloads - oeffne Browser (MEGA-Client laedt mit voller Geschwindigkeit) ..." -ForegroundColor Yellow
+        try { Open-SysPilotTarget $Uri } catch {}
+        return $false
+    }
     if ($Engine -ne 'single') {
         $ariaRes = Invoke-SysPilotAria2Download -Uri $Uri -OutFile $OutFile -Label $Label -TimeoutSec $TimeoutSec -ProgressQueue $ProgressQueue
         if ($null -ne $ariaRes -and $ariaRes.Ok -and (Assert-SysPilotDownloadNotWebPage -Path $OutFile -Label $Label)) { return $true }
         # aria2 fehlt oder ist fehlgeschlagen -> segmentierter nativer Download
+        # (Abort-Flag pruefen: keine naechste Engine starten)
+        if (Test-SysPilotDownloadAbortRequested) { Write-Host "  [!] Download abgebrochen." -ForegroundColor Yellow; return $false }
         if ($Engine -eq 'auto' -or $Engine -eq 'segments' -or $null -eq $ariaRes) {
             if ((Invoke-SysPilotSegmentedDownload -Uri $Uri -OutFile $OutFile -TimeoutSec $TimeoutSec -Label $Label -ProgressQueue $ProgressQueue) -and
                 (Assert-SysPilotDownloadNotWebPage -Path $OutFile -Label $Label)) { return $true }
         }
     }
+    if (Test-SysPilotDownloadAbortRequested) { Write-Host "  [!] Download abgebrochen." -ForegroundColor Yellow; return $false }
     if ((Save-SysPilotUrlToFile -Uri $Uri -OutFile $OutFile -TimeoutSec $TimeoutSec -Label $Label -ProgressQueue $ProgressQueue) -and
         (Assert-SysPilotDownloadNotWebPage -Path $OutFile -Label $Label)) { return $true }
     # Letzte Instanz: Cloudflare-Challenge? -> Browser-Impersion (curl_cffi)
@@ -3870,6 +3925,7 @@ function Invoke-SysPilotSmartFileDownload {
         $probe = Test-SysPilotCfChallenge -Uri $Uri
         if ($probe -and $probe.IsChallenge) {
             Write-Host "  Cloudflare-Challenge erkannt - Browser-Impersion-Download ..." -ForegroundColor Yellow
+            if (Test-SysPilotDownloadAbortRequested) { return $false }
             $cf = Invoke-SysPilotCfDownload -Uri $Uri -OutFile $OutFile -Label $Label -TimeoutSec $TimeoutSec -ProgressQueue $ProgressQueue
             if ($cf -and $cf.Ok -and (Assert-SysPilotDownloadNotWebPage -Path $OutFile -Label $Label)) { return $true }
         }
@@ -4688,6 +4744,7 @@ Export-ModuleMember -Function ConvertTo-SysPilotArgString, Test-SysPilotAdmin, A
     Invoke-SysPilotTorrentDownload, Invoke-SysPilotVideoDownload,
     Test-SysPilotSpecialDownloadUrl, Invoke-SysPilotSmartFileDownload,
     Test-SysPilotDownloadedFileIsWebPage, Assert-SysPilotDownloadNotWebPage,
+    Request-SysPilotDownloadAbort, Clear-SysPilotDownloadAbort, Test-SysPilotDownloadAbortRequested,
     Resolve-SysPilotExePath, Get-SysPilotWingetExeLocal,
     Test-SysPilotInternet, Wait-SysPilotInternet, Invoke-SysPilotHttpRequest,
     Install-SysPilotYtDlp, Get-SysPilotFfmpegPath, Install-SysPilotFfmpeg,
