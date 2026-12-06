@@ -9177,7 +9177,7 @@ function Read-SysPilotHerbertChat {
     param([Parameter(Mandatory)][string]$Id)
     $f = Join-Path (Get-SysPilotHerbertChatDir) "$Id.json"
     if (-not (Test-Path $f)) { return $null }
-    try { return (Get-Content $f.FullName -Raw -Encoding UTF8 | ConvertFrom-Json) } catch { return $null }
+    try { return (Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json) } catch { return $null }
 }
 
 function Remove-SysPilotHerbertChat {
@@ -10242,24 +10242,39 @@ function Show-SysPilotHerbertAssistant {
     # Loesung: Registry der Chat-Buttons + Bounds-Vergleich in
     # Bildschirmkoordinaten beim Klick.
     $script:_herbChatBtns = @()
+    # Gemeinsamer Treffertest: liefert den Button unter der
+    # Mausposition (Bildschirm-Bounds, scroll-sicher) oder $null.
+    $hitChatBtn = {
+        param($s,$e)
+        $mp = $e.GetPosition($s)
+        $sp = $s.PointToScreen($mp)
+        foreach ($b in @($script:_herbChatBtns)) {
+            try {
+                if (-not $b.IsLoaded -or -not $b.IsVisible) { continue }
+                $bp = $b.PointToScreen((New-Object Windows.Point(0,0)))
+                if ($sp.X -ge $bp.X -and $sp.X -le ($bp.X + $b.ActualWidth) -and
+                    $sp.Y -ge $bp.Y -and $sp.Y -le ($bp.Y + $b.ActualHeight)) { return $b }
+            } catch {}
+        }
+        return $null
+    }
     $fc.ChatBox.Add_PreviewMouseDown({
         param($s,$e)
         try {
             if ($e.ChangedButton -ne [Windows.Input.MouseButton]::Left) { return }
-            $mp = $e.GetPosition($s)
-            $sp = $s.PointToScreen($mp)
-            foreach ($b in @($script:_herbChatBtns)) {
-                try {
-                    if (-not $b.IsLoaded -or -not $b.IsVisible) { continue }
-                    $bp = $b.PointToScreen((New-Object Windows.Point(0,0)))
-                    if ($sp.X -ge $bp.X -and $sp.X -le ($bp.X + $b.ActualWidth) -and
-                        $sp.Y -ge $bp.Y -and $sp.Y -le ($bp.Y + $b.ActualHeight)) {
-                        $e.Handled = $true
-                        $b.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent)))
-                        break
-                    }
-                } catch {}
+            $b = & $hitChatBtn $s $e
+            if ($b) {
+                $e.Handled = $true
+                $b.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent)))
             }
+        } catch {}
+    })
+    # Hand-Cursor, wenn die Maus ueber einem Chat-Button schwebt
+    $fc.ChatBox.Add_PreviewMouseMove({
+        param($s,$e)
+        try {
+            $b = & $hitChatBtn $s $e
+            $s.Cursor = $(if ($b) { [Windows.Input.Cursors]::Hand } else { [Windows.Input.Cursors]::Arrow })
         } catch {}
     })
 
