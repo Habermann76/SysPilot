@@ -176,6 +176,55 @@ $xaml = @"
         <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#CCE4EAF2"/><Setter Property="Foreground" Value="#FF1E1E2E"/></Trigger>
       </Style.Triggers>
     </Style>
+    <ControlTemplate x:Key="ComboDarkToggle" TargetType="ToggleButton">
+      <Border x:Name="Bg" Background="#FF2D2D44" BorderBrush="#FF4A4A6A" BorderThickness="1" CornerRadius="2"/>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="BorderBrush" Value="#FF4FC3F7"/></Trigger>
+        <Trigger Property="IsChecked" Value="True"><Setter Property="BorderBrush" Value="#FF4FC3F7"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate>
+    <Style TargetType="ComboBox">
+      <Setter Property="Background" Value="#FF252538"/><Setter Property="Foreground" Value="#FFEAEAF2"/>
+      <Setter Property="BorderBrush" Value="#FF4A4A6A"/><Setter Property="Padding" Value="5,3"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ComboBox">
+            <Grid>
+              <ToggleButton x:Name="ToggleButton" Focusable="False" ClickMode="Press"
+                Template="{StaticResource ComboDarkToggle}"
+                IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"/>
+              <ContentPresenter x:Name="ContentSite" IsHitTestVisible="False"
+                Content="{TemplateBinding SelectionBoxItem}"
+                ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
+                Margin="8,0,24,0" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+              <TextBox x:Name="PART_EditableTextBox" Margin="8,0,24,0"
+                       VerticalAlignment="Center" HorizontalAlignment="Left"
+                       Background="Transparent" Foreground="{TemplateBinding Foreground}"
+                       BorderThickness="0" Padding="0" Visibility="Collapsed" Focusable="False"
+                       IsReadOnly="{TemplateBinding IsReadOnly}"
+                       Text="{Binding Text, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+              <Path Data="M 0 0 L 4 4 L 8 0 Z" Fill="#FF9E9E9E" Width="8" Height="4"
+                    HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"/>
+              <Popup x:Name="Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}"
+                     AllowsTransparency="True" Focusable="False" PopupAnimation="Slide">
+                <Border Background="#FF1E1E2E" BorderBrush="#FF4A4A6A" BorderThickness="1"
+                        MinWidth="{TemplateBinding ActualWidth}" MaxHeight="320">
+                  <ScrollViewer><ItemsPresenter/></ScrollViewer>
+                </Border>
+              </Popup>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.55"/></Trigger>
+              <Trigger Property="IsEditable" Value="True">
+                <Setter TargetName="ContentSite" Property="Visibility" Value="Collapsed"/>
+                <Setter TargetName="PART_EditableTextBox" Property="Visibility" Value="Visible"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <Style TargetType="TextBox">
       <Setter Property="Background" Value="#FF252538"/><Setter Property="Foreground" Value="#FFEAEAF2"/>
       <Setter Property="BorderBrush" Value="#FF4A4A6A"/><Setter Property="Padding" Value="5,3"/>
@@ -1084,8 +1133,8 @@ $ctrl.CmbKiProvider.Add_SelectionChanged({
     $sel = $ctrl.CmbKiProvider.SelectedItem
     $provObj = if ($sel) { $sel.Prov } else { $null }
     $ctrl.CmbKiModel.ItemsSource = @()
+    if (-not $provObj) { $ctrl.CmbKiModel.Text = '(auto - Fallback-Kette waehlt)'; return }
     $ctrl.CmbKiModel.Text = ''
-    if (-not $provObj) { return }
     if ($script:kiMdlJob) { try { Remove-Job $script:kiMdlJob -Force } catch {} }
     $script:kiMdlJob = Start-Job -ScriptBlock {
         param($modDir,$p)
@@ -1096,7 +1145,7 @@ $ctrl.CmbKiProvider.Add_SelectionChanged({
         if (@($r.Models).Count -eq 0) { Write-Output ("__ERR__:" + $(if ($r.Error) { [string]$r.Error } else { 'keine Modelle in /models' })) }
         foreach ($m in @($r.Models)) { Write-Output $m.Id }
         if ($r.Models.Count -eq 0 -and $pr.Model) { Write-Output $pr.Model }
-    } -ArgumentList $script:Root,$provObj
+    } -ArgumentList (Join-Path $script:Root 'modules'),$provObj
     $script:kiMdlTimer.Start()
 })
 # Dropdown-Oeffnen: Providerliste frisch laden - Provider, die waehrend
@@ -1164,7 +1213,7 @@ function Update-SysPilotKiPlanModelList {
         if (@($r.Models).Count -eq 0) { Write-Output ("__ERR__:" + $(if ($r.Error) { [string]$r.Error } else { 'keine Modelle in /models' })) }
         foreach ($m in @($r.Models)) { Write-Output $m.Id }
         if ($r.Models.Count -eq 0 -and $pr.Model) { Write-Output $pr.Model }
-    } -ArgumentList $script:Root,$provObj
+    } -ArgumentList (Join-Path $script:Root 'modules'),$provObj
     $script:kiPlanMdlTimer.Start()
 }
 $ctrl.ChkKiPlanSep.Add_Checked({
