@@ -720,6 +720,7 @@ function Send-SysPilotKiMessage {
                         'skip' { $progQ.Enqueue(("{0} uebersprungen" -f $s.Provider)) }
                         'cooldown' { $progQ.Enqueue(("{0}: Quota erschoepft - {1}min Cooldown" -f $s.Provider, $s.Minutes)) }
                         'trim' { $progQ.Enqueue(("{0}: Payload zu gross - Kontext gekuerzt, Retry" -f $s.Provider)) }
+                        'pick' { $progQ.Enqueue(("Plan-KI gewaehlt: {0} / {1}" -f $s.Provider, $s.Model)) }
                     }
                 } catch {}
             }

@@ -2144,8 +2144,12 @@ function Get-SysPilotAiRankedModels {
        - Demotion: embedding/rerank/whisper/tts/image/moderation-Modelle
          sind keine Chat-Modelle.
        - Lokale Modelle: 3-9b-Klasse bevorzugt (CPU-Tempo), wie bisher.
-       Gibt @(@{Id;Score;Context}) sortiert absteigend zurueck. #>
-    param([Parameter(Mandatory)]$Provider, [int]$TimeoutSec = 12, [int]$Top = 8)
+       Gibt @(@{Id;Score;Context}) sortiert absteigend zurueck.
+       -Role 'plan' bevorzugt zusaetzlich Reasoning-/Code-Modelle
+       (Planungs-Schritt will ein staerkes Denkmodell), 'act'
+       bevorzugt guenstige/schnelle Modelle (sichtbare Antwort). #>
+    param([Parameter(Mandatory)]$Provider, [int]$TimeoutSec = 12, [int]$Top = 8,
+          [ValidateSet('act','plan')][string]$Role = 'act')
     $ml = Get-SysPilotAiProviderModels -Provider $Provider -TimeoutSec $TimeoutSec
     if (-not $ml.Ok -or @($ml.Models).Count -eq 0) { return @() }
     # Model-Scope (FreeLLMAPI-Prinzip): AllowedModels im Config limitiert
@@ -2181,9 +2185,21 @@ function Get-SysPilotAiRankedModels {
         # --- Reasoning-Modelle bevorzugen (User will Herberts
         #     Denkprozess mitlesen): deepseek-r1, qwq, qwen3-Thinking,
         #     gpt-oss, o1/o3/o4, gpt-5, magistral, sonar-reasoning u.a.
-        #     Cloud +25, lokal +10 (CPU-Denken ist langsam). ---
+        #     Plan-Rolle will das staerkste Denkmodell (+45 cloud),
+        #     Act die normale Antwortqualitaet (+25), lokal abgedämpft. ---
         $isReason = [bool]($id -match '(?i)deepseek-r1|qwq|qwen3|gpt-oss|(^|[/_.-])o[134]([/_.-]|$)|gpt-5|magistral|phi-4-reason|marco-o1|reason|think|r1-distill|sonar-reasoning')
-        if ($isReason) { $score += $(if ($Provider.Kind -eq 'local' -or $cost -eq 'lokal') { 10 } else { 25 }) }
+        if ($isReason) {
+            $rb = if ($Role -eq 'plan') { if ($Provider.Kind -eq 'local' -or $cost -eq 'lokal') { 15 } else { 45 } }
+                  else { if ($Provider.Kind -eq 'local' -or $cost -eq 'lokal') { 10 } else { 25 } }
+            $score += $rb
+        }
+        # --- Plan-Rolle: zusaetzlich Code-faehige Frontier-Modelle
+        #     bevorzugen (Planung fuer evtl. spaetere Code-Aufgaben) ---
+        if ($Role -eq 'plan' -and $id -match '(?i)codestral|devstral|starcoder|codeqwen|codestral|swe-|deepseek|qwen|kimi|glm|hermes|dolphin') { $score += 20 }
+        # --- Act-Rolle: guenstige/schnelle Modelle auch auf
+        #     Bezahl-Providern bevorzugen (sichtbare Antwort soll
+        #     kostensparend sein, die Schwerstarbeit macht Plan) ---
+        if ($Role -eq 'act' -and $id -match '(?i)flash|mini|lite|small|nano|turbo|haiku|instant') { $score += 15 }
         # --- Groessen-Klasse ---
         $b = 0
         if ($id -match '(\d+(?:\.\d+)?)\s*b') { $b = [double]$Matches[1] }
@@ -2213,16 +2229,71 @@ function Resolve-SysPilotAiModel {
        beruecksichtigt Kostenklasse, Free-Varianten, Groesse,
        Kontext). Nur HTTP-Call ueber Get-SysPilotAiProviderModels
        + Session-Cache. #>
-    param([Parameter(Mandatory)]$Provider, [int]$TimeoutSec = 12)
+    param([Parameter(Mandatory)]$Provider, [int]$TimeoutSec = 12,
+          [ValidateSet('act','plan')][string]$Role = 'act')
     if ($Provider.Model) { return $Provider.Model }
-    $ck = "$($Provider.BaseUrl.ToLower().TrimEnd('/'))|$([string]$Provider.ApiKey)"
+    $ck = "$($Provider.BaseUrl.ToLower().TrimEnd('/'))|$([string]$Provider.ApiKey)|$Role"
     if ($script:AiModelResolveCache.ContainsKey($ck)) { return $script:AiModelResolveCache[$ck] }
     $pick = 'gpt-4o-mini'
-    $ranked = @(Get-SysPilotAiRankedModels -Provider $Provider -TimeoutSec $TimeoutSec -Top 1)
+    $ranked = @(Get-SysPilotAiRankedModels -Provider $Provider -TimeoutSec $TimeoutSec -Top 1 -Role $Role)
     if ($ranked.Count -gt 0 -and $ranked[0].Id) { $pick = $ranked[0].Id }
     $script:AiModelResolveCache[$ck] = $pick
     if ($script:AiModelResolveCache.Count -gt 200) { $script:AiModelResolveCache.Clear() }
     return $pick
+}
+
+function Get-SysPilotAiRoleModelPick {
+    <# Intelligente Modell-Vorauswahl FUER DIE GANZE KETTE: statt die
+       Provider nacheinander blind mit ihrem jeweils besten Modell zu
+       probieren, werden einmalig die Top-Modelle der nutzbaren Provider
+       verglichen (Modell-Score aus Get-SysPilotAiRankedModels minus
+       Provider-Kosten-Gewicht) und der globale Sieger geliefert.
+       -Role 'plan' -> staerkes Reasoning/Code-Modell (Planungs-Schritt)
+       -Role 'act'  -> guenstiges/schnelles Modell (sichtbare Antwort)
+       Ergebnis wird 30 Min. gecacht (%LOCALAPPDATA%\SysPilot\
+       ai-role-pick.json) - kein /models-Sturm pro Chat-Nachricht.
+       Respektiert Provider-Modus, Smart Budget, Health und Paid-Only
+       ueber Get-SysPilotAiUsableProviders. #>
+    param([ValidateSet('act','plan')][string]$Role = 'plan', [int]$TimeoutSec = 10, [int]$MaxProviders = 12)
+    $file = Join-Path $env:LOCALAPPDATA 'SysPilot\ai-role-pick.json'
+    try {
+        if (Test-Path $file) {
+            $c = Get-Content $file -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($c.Role -eq $Role -and $c.At -and (((Get-Date) - [datetime]$c.At).TotalMinutes -lt 30)) {
+                if ($c.Provider -and $c.Model) { return [pscustomobject]@{ Provider=[string]$c.Provider; Model=[string]$c.Model; Score=[double]$c.Score; Alternates=@($c.Alternates); Cached=$true } }
+            }
+        }
+    } catch {}
+    $costW = @{ 'lokal'=1.0; 'kostenlos'=1.0; 'freemium'=1.4; 'guenstig'=1.8; 'gemischt'=2.2; 'unbekannt'=2.2; 'mittel'=3.5; 'teuer'=6.0; 'abo'=8.0 }
+    $cands = @(Get-SysPilotAiUsableProviders -TimeoutSec 5 | Select-Object -First $MaxProviders)
+    $best = $null; $alts = @()
+    foreach ($p in $cands) {
+        # Paid-only-Provider nur berücksichtigen, wenn sonst nichts kommt
+        if ($p.PSObject.Properties['PaidOnly'] -and $p.PaidOnly -and $best) { continue }
+        try {
+            $rk = @(Get-SysPilotAiRankedModels -Provider $p -Top 3 -TimeoutSec $TimeoutSec -Role $Role)
+        } catch { $rk = @() }
+        if ($rk.Count -eq 0) { continue }
+        $w = $(if ($costW.ContainsKey([string]$p.Cost)) { [double]$costW[[string]$p.Cost] } else { 2.2 })
+        $m = $rk[0]
+        $eff = [double]$m.Score - (($w - 1.0) * 25.0)
+        if (-not $best -or $eff -gt $best.Eff) {
+            if ($best) { $alts += ,([pscustomobject]@{ Provider=$best.PName; Model=$best.Model }) }
+            $best = [pscustomobject]@{ P=$p; PName=[string]$p.Name; Model=[string]$m.Id; Eff=$eff; Score=[double]$m.Score }
+        }
+        foreach ($a in @($rk | Select-Object -Skip 1 -First 2)) {
+            $alts += ,([pscustomobject]@{ Provider=[string]$p.Name; Model=[string]$a.Id })
+        }
+    }
+    if (-not $best) { return $null }
+    $alts = @($alts | Select-Object -First 6)
+    try {
+        $dir = Split-Path $file -Parent
+        if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+        [pscustomobject]@{ At=(Get-Date).ToString('o'); Role=$Role; Provider=$best.PName; Model=$best.Model; Score=$best.Score; Alternates=@($alts | ForEach-Object { "$($_.Provider)|$($_.Model)" }) } |
+            ConvertTo-Json -Depth 4 | Set-Content $file -Encoding UTF8
+    } catch {}
+    return [pscustomobject]@{ Provider=$best.PName; Model=$best.Model; Score=$best.Score; Alternates=$alts; Cached=$false }
 }
 
 function Get-SysPilotAiProviderModels {
@@ -3690,6 +3761,22 @@ function Invoke-SysPilotAiChat {
             if ($pp.Count -gt 0) { $providers = @($pp) + @($providers | Where-Object { $_.Name -ne $planSel.Provider }) }
         }
     }
+    # Intelligente Modell-Vorauswahl (NUR Plan-Rolle, nur Auto-Kette):
+    # einmalig die Top-Modelle aller nutzbaren Provider vergleichen
+    # (gecacht 30 Min) und den global besten Plan-Kandidaten an den
+    # Anfang ziehen - statt blind Provider fuer Provider abzuarbeiten.
+    # Fallback-Kette bleibt vollstaendig erhalten.
+    $rolePick = $null
+    if ($Role -eq 'plan' -and -not $ProviderName -and -not $Model -and -not $planSel.Provider) {
+        try { $rolePick = Get-SysPilotAiRoleModelPick -Role 'plan' -TimeoutSec 6 -MaxProviders 10 } catch {}
+        if ($rolePick -and $rolePick.Provider) {
+            $rp = @($providers | Where-Object { $_.Name -eq $rolePick.Provider })
+            if ($rp.Count -gt 0) {
+                $providers = @($rp) + @($providers | Where-Object { $_.Name -ne $rolePick.Provider })
+            }
+            if ($OnStatus) { try { & $OnStatus @{ Type='pick'; Provider=[string]$rolePick.Provider; Model=[string]$rolePick.Model } } catch {} }
+        }
+    }
     if ($providers.Count -eq 0) {
         return @{ Ok=$false; Text=''; Provider=''; Model=''; Error='Kein KI-Provider konfiguriert/erreichbar. Siehe SysPilot -> KI-Assistenz.' }
     }
@@ -3710,7 +3797,7 @@ function Invoke-SysPilotAiChat {
         $bp = $providers[0]
         $bmodel = if ($Model) { $Model }
                   elseif ($planSel.Provider -and $bp.Name -eq $planSel.Provider -and $planSel.Model) { $planSel.Model }
-                  else { Resolve-SysPilotAiModel -Provider $bp -TimeoutSec 8 }
+                  else { Resolve-SysPilotAiModel -Provider $bp -TimeoutSec 8 -Role $Role }
         $bctx = 0
         $ml = Get-SysPilotAiProviderModels -Provider $bp -TimeoutSec 8
         if ($ml.Ok -and $ml.Models) {
@@ -3855,7 +3942,8 @@ function Invoke-SysPilotAiChat {
         # ein Fallback auf einen anderen Provider loest normal.
         $model = if ($Model) { $Model }
                  elseif ($planSel.Provider -and $p.Name -eq $planSel.Provider -and $planSel.Model) { $planSel.Model }
-                 else { Resolve-SysPilotAiModel -Provider $p -TimeoutSec 12 }
+                 elseif ($rolePick -and $p.Name -eq $rolePick.Provider -and $rolePick.Model) { [string]$rolePick.Model }
+                 else { Resolve-SysPilotAiModel -Provider $p -TimeoutSec 12 -Role $Role }
         # Rate-Limit-Fallback: bei 429/Quota zuerst ALTERNATIVE Modelle
         # desselben Providers probieren (Budget schonend - das
         # Freikontingent ist pro Modell), ERST dann zum naechsten
@@ -3863,7 +3951,7 @@ function Invoke-SysPilotAiChat {
         $altModels = @()
         if (-not $Model) {
             try {
-                $altModels = @((Get-SysPilotAiRankedModels -Provider $p -TimeoutSec 8 -Top 8 |
+                $altModels = @((Get-SysPilotAiRankedModels -Provider $p -TimeoutSec 8 -Top 8 -Role $Role |
                     Where-Object { $_.Id -ne $model } | ForEach-Object { $_.Id }))
             } catch { $altModels = @() }
         }
@@ -4491,6 +4579,7 @@ function Show-SysPilotAiChat {
                 'skip' { Write-Host ("    - {0} uebersprungen ({1})" -f $s.Provider, $s.Reason) -ForegroundColor DarkGray }
                 'cooldown' { Write-Host ("    - {0}: Quota erschoepft - {1}min Cooldown" -f $s.Provider, $s.Minutes) -ForegroundColor DarkYellow }
                 'trim' { Write-Host ("    ~ {0}: Payload zu gross - Kontext gekuerzt, Retry" -f $s.Provider) -ForegroundColor Yellow }
+                'pick' { Write-Host ("    * Plan-KI gewaehlt: {0} / {1}" -f $s.Provider, $s.Model) -ForegroundColor Cyan }
             }
             if ($s.Type -in 'fail','trim','alt','cooldown') { $script:_chatIssueN++ }
         }
@@ -11017,6 +11106,7 @@ function Show-SysPilotHerbertAssistant {
                             'skip' { $tryQ.Enqueue(("{0} uebersprungen" -f $s.Provider)) }
                             'cooldown' { $tryQ.Enqueue(("{0}: Quota erschoepft - {1}min Cooldown" -f $s.Provider, $s.Minutes)) }
                             'trim' { $tryQ.Enqueue(("{0}: Payload zu gross - Kontext gekuerzt, Retry" -f $s.Provider)) }
+                            'pick' { $tryQ.Enqueue(("Plan-KI gewaehlt: {0} / {1}" -f $s.Provider, $s.Model)) }
                         }
                     } catch {}
                 }
@@ -19027,7 +19117,7 @@ function Show-SysPilotKnowledgeMenu {
 
 Export-ModuleMember -Function `
     Get-SysPilotAiProviders, Test-SysPilotAiProvider, Test-SysPilotAiPortReachable, `
-    Resolve-SysPilotAiModel, Get-SysPilotAiRankedModels, Invoke-SysPilotAiChat, `
+    Resolve-SysPilotAiModel, Get-SysPilotAiRankedModels, Get-SysPilotAiRoleModelPick, Invoke-SysPilotAiChat, `
     Get-SysPilotAiModelCooldowns, Set-SysPilotAiModelCooldown,
     Test-SysPilotAiModelCooledDown, Clear-SysPilotAiModelCooldown, `
     Get-SysPilotAiProviderCooldowns, Set-SysPilotAiProviderCooldown,
