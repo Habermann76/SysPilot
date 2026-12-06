@@ -97,6 +97,10 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
 - Nicht verwenden: Simultanes $args +=-Füllen
 
 ## Aktuelle Version
+- **0.9.6.1** ist der aktuelle Stand (neu: **Discord-Bot-
+  Setup-Assistent** — Repo+devcontainer per GitHub-API,
+  5-Schritte-Dialog, Codespaces/Discord-Portal Auto-Open,
+  Wiki-Embeds + /wissen im Discord);
 - **0.9.6.0** ist der aktuelle Stand (Stabilitaets-Release:
   Herbert-Chat-Buttons/alte Chats/UTF-8, Agenten editierbar,
   Auto-Select Act+Plan, Prompt-Import, Download-Abbruch +

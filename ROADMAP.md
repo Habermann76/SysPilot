@@ -1,5 +1,16 @@
 # SysPilot — Roadmap
 
+## Version 0.9.6.1
+
+- ✅ **Discord-Bot-Setup-Assistent**: `Show-SysPilotDiscordBotSetup`
+  legt `herbert-discord-bot`-Repo per GitHub-API an
+  (bot.py + devcontainer.json + .gitignore), 5-Schritte-
+  Dialog mit Auto-Oeffnen von Codespaces/Discord-Portal,
+  Ja/Nein-Mausbestaetigung, jederzeit fortsetzbar;
+  Wiki-Eintraege im Discord-Channel als Embeds + /wissen
+- ✅ Menu `[B]` im Wissen-Menue + KiAction `discord-bot`
+- ✅ `version.txt` = 0.9.6.1
+
 ## Version 0.9.6.0
 
 - ✅ **Stabilitaets-Release**: Herbert-Chat-Buttons + alte Chats

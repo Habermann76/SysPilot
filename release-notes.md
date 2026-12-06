@@ -1,3 +1,26 @@
+# SysPilot 0.9.6.1 beta
+
+## Discord-Bot: Team-Chat-Bruecke per Klick
+
+### Neuer Assistent: Discord-Bot einrichten
+
+- **Wo**: Herbert-API-Menue > Wissen > `[B] Discord-Bot
+  (Team-Chat) einrichten` - oder per Chat: KiAction
+  `discord-bot`
+- **Automatisch**: privates GitHub-Repo `herbert-discord-bot`
+  wird per API angelegt, alle Bot-Dateien (bot.py,
+  requirements.txt, run.sh, .env.example, README) +
+  devcontainer.json (Python 3.12, pip-Install automatisch)
+  + .gitignore werden hochgeladen - kein Git noetig
+- **5-Schritte-Dialog** (ADHS-tauglich): eine Aktion pro
+  Bildschirm, die richtige Seite (Codespaces, Discord
+  Developer Portal) oeffnet sich automatisch, Ja/Nein per
+  Klick, jederzeit abbrechbar - "spaeter weiter" merkt sich
+  den Einstiegspunkt
+- **Danach laeuft alles von selbst**: Codespace startet den
+  Bot automatisch (postStartCommand), Discord-Embeds postet
+  neue Wissen-Eintraege alle 5 Min, /wissen durchsucht das
+  Team-Wiki
 # SysPilot 0.9.6.0 beta
 
 ## Stabilitaets-Release: Downloads, winget, Herbert-Chat
