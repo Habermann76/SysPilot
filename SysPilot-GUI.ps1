@@ -1067,6 +1067,7 @@ foreach ($e in @(
     @{ L='YouTube-Key-Scout (Gratis-Provider aus Videos)'; K='yscout' },
     @{ L='TV/Mobil-Setup (Android TV/Fire TV/Smartphone: ADB, Debloat, Sideload)'; K='tvsetup' },
     @{ L='Security-Lab (Kali Linux in WSL + unzensierte Modelle)'; K='seclab' },
+    @{ L='Wissen & Anleitungen (Kali, Enigma2, Flash, Sideload, Vibe-Coding, Netz, Git ...)'; K='anleitungen' },
     @{ L='RSS-Center (Miniflux Self-Host, Feeds, Client-Setup)'; K='rsscenter' },
     @{ L='Herbert-API + MCP (Provider fuer VS Code/Cline)'; K='herbertapimenu' },
     @{ L='TEAM-WISSEN + Discord-Bot (lokal/Team-Sync, Bot-Setup)'; K='wissen' },

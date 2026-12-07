@@ -441,6 +441,9 @@ function Get-SysPilotToolbox {
     $tools += @{ Category = 'System optimieren'; Key = 'seclab'; Name = 'Security-Lab (Kali WSL + unzensierte Modelle)'
         Desc = 'Gefuehrtes Setup fuer Kali Linux in WSL + unzensierte/abliterated/heretic-Modelle (HuggingFace-GGUF-Suche mit Quant-Filtern) - fuer eigene Systeme, autorisierte Tests und Learning.'
         NeedsAdmin = $false; Action = { Start-Process powershell.exe -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path (Split-Path $PSScriptRoot) 'SysPilot.ps1'),'-Tool','seclab') } }
+    $tools += @{ Category = 'Wissen & Anleitungen'; Key = 'anleitungen'; Name = 'Wissen & Anleitungen (Kali, Enigma2, Flash, Sideload, Vibe-Coding, Netz, PS, Git, Medien)'
+        Desc = 'Kuratierte Anleitungs- und Cheat-Sheet-Sammlung (Web + PDF) fuer Kali Linux, Enigma2, Android-Flashen, Sideload, Vibe-Coding, Netzwerk/Router, PowerShell, Git und Medien-Server - gleiches Prinzip wie die Metasploit-Links.'
+        NeedsAdmin = $false; Action = { Start-Process powershell.exe -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path (Split-Path $PSScriptRoot) 'SysPilot.ps1'),'-Tool','anleitungen') } }
     $tools += @{ Category = 'System optimieren'; Key = 'rsscenter'; Name = 'RSS-Center (Miniflux Self-Host)'
         Desc = 'Kompletter Self-Host-RSS-Stack: Miniflux+Postgres per Docker-Compose, Tailscale-Funnel/Cloudflare-Tunnel, Media-Proxy, Client-Setup fuer Android/iOS/Windows mit QR-Code.'
         NeedsAdmin = $false; Action = { Start-Process powershell.exe -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path (Split-Path $PSScriptRoot) 'SysPilot.ps1'),'-Tool','rsscenter') } }

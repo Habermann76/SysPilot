@@ -346,6 +346,7 @@ function Show-SysPilotMenu {
         @{ Label = 'HERBERT ERSTEINRICHTUNG (optionale Extras: pwsh7/git/bun/dotnet/WSL + Ueberblick)'; Color = 'Green'; Tag = 'herbertonboard' }
         @{ Label = 'TV/MOBIL-SETUP (Android TV/Fire TV/Smartphone: ADB, Debloat, Sideload, Launcher)'; Color = 'Green'; Tag = 'tvsetup' }
         @{ Label = 'SECURITY-LAB (Kali Linux in WSL + unzensierte Modelle)'; Color = 'Yellow'; Tag = 'seclab' }
+        @{ Label = 'WISSEN & ANLEITUNGEN (Kali, Enigma2, Android-Flash, Sideload, Vibe-Coding, Netz, PS, Git, Medien - Web+PDF)'; Color = 'Cyan'; Tag = 'anleitungen' }
         @{ Label = 'RSS-CENTER (Miniflux Self-Host, Feeds, Client-Setup)'; Color = 'Green'; Tag = 'rsscenter' }
         @{ Label = 'NETZWERKADAPTER identifizieren (was ist vgate0?)'; Color = 'Cyan'; Tag = 'adapters' }
         @{ Label = 'AUTOMATIC CHECKUP (Komplett-Scan, Erklaerungen, Reparatur)'; Color = 'Green'; Tag = 'checkup' }
@@ -901,6 +902,12 @@ function Invoke-SysPilotTool {
             Import-Module (Join-Path $script:Root 'modules\AiAssist.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
             if (Get-Command Show-SysPilotSecLabSetup -ErrorAction SilentlyContinue) { Show-SysPilotSecLabSetup }
             else { Write-Host "  [!] Security-Lab nicht verfuegbar." -ForegroundColor Yellow }
+            return
+        }
+        'anleitungen' {
+            Import-Module (Join-Path $script:Root 'modules\AiAssist.psm1') -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+            if (Get-Command Show-SysPilotAnleitungenMenu -ErrorAction SilentlyContinue) { Show-SysPilotAnleitungenMenu }
+            else { Write-Host "  [!] Anleitungen nicht verfuegbar." -ForegroundColor Yellow }
             return
         }
         'rsscenter' {

@@ -3220,6 +3220,21 @@ function Get-SysPilotKiActions {
         @{ Id='enigma2'; Label='Enigma2-Assistent (Dreambox/VU+/GigaBlue: Images, Flashen, EPG, Cardsharing-Info)'; Risk='medium'; NeedsAdmin=$false
            Desc='Enigma2-Receiver (Dream Multimedia, VU+, GigaBlue, Zgemma u.a.): Image-Quellen (OpenPLi/OpenATV/OpenViX/EGAMI), USB-/Online-Flash-Anleitungen, Multiboot/Rescue, Tools+Foren (linuxsat-support, dreamboxbeginner, hdfreaks), EPGshare/tvheadend/Vavoo/Kodi, Cardsharing-Protokolle (OSCam/CCcam/C-Line) + Diablo-Wireless-CAMs + Pay-Server + Rechts-Risiken.'
            Run={ Show-SysPilotEnigma2Menu; 'Enigma2-Assistent beendet.' } }
+        @{ Id='anleitungen'; Label='Wissen & Anleitungen (Hub: Kali, Enigma2, Retro, Vibe-Coding u.a.)'; Risk='low'; NeedsAdmin=$false
+           Desc='Oeffnet den Anleitungen-Hub mit kuratierten Web+PDF-Links pro Thema: Kali, Enigma2, Android-Flash, Sideload, Vibe-Coding, Netzwerk, PowerShell, Git, Medien, Diablo-Cam, Retro-Handhelds, R36S, Retro-ROMs.'
+           Run={ Show-SysPilotAnleitungenMenu; 'Anleitungen-Hub beendet.' } }
+        @{ Id='retro-guides'; Label='Retro-Handhelds: Anleitungen & Firmware-Links'; Risk='low'; NeedsAdmin=$false
+           Desc='Kuratierte Links zu Retro-Handhelds (Anbernic RG35XX/40XX, TrimUI, GPD, Powkiddy): Firmware-Vergleich muOS/KNULLI/Batocera, handhelds.wiki, Communities, ScreenScraper.'
+           Run={ Show-SysPilotGuideLinks -Title 'Retro-Handhelds - Anleitungen & Firmware' -Topic 'retro'; 'Retro-Guides beendet.' } }
+        @{ Id='r36s-guides'; Label='R36S/R36H: Setup, Firmware & Tools (Links)'; Risk='low'; NeedsAdmin=$false
+           Desc='Kuratierte Links zum R36S/R36H: ArkOS/dArkOS-Installation (XNL-Anleitungen), gueniges WiFi, ArkOS-R3XS Images, USBImager, Win32 Disk Imager, Paragon ExtFS.'
+           Run={ Show-SysPilotGuideLinks -Title 'R36S/R36H - Setup, Firmware & Tools' -Topic 'r36s'; 'R36S-Guides beendet.' } }
+        @{ Id='roms-guides'; Label='Retro-ROMs: legale Quellen & Tools (Links)'; Risk='low'; NeedsAdmin=$false
+           Desc='Kuratierte Links zu Retro-ROM-Quellen: legale/homebrew/public-domain Quellen (Recalbox-Wiki, archive.org, MAME), Emulations-Communities (Planet Emulation, RetroMania), ROM-Sets mit Medien.'
+           Run={ Show-SysPilotGuideLinks -Title 'Retro-ROMs - Quellen & Tools' -Topic 'roms'; 'ROM-Quellen beendet.' } }
+        @{ Id='camci-guides'; Label='Diablo Cam WiFi / CI+ (Anleitungen & Foren)'; Risk='low'; NeedsAdmin=$false
+           Desc='Kuratierte Links zum Diablo Cam WiFi CI+-Modul (2x Smartcard-Leser + WLAN): Shop, Einsteiger-FAQ, CCcam/Oscam-Setup-Threads, Hardware-Fakten.'
+           Run={ Show-SysPilotGuideLinks -Title 'Diablo Cam WiFi - Anleitungen & Foren' -Topic 'camci'; 'Cam-CI-Guides beendet.' } }
         @{ Id='tv-setup'; Label='TV/Mobil-Setup (Android TV/Fire TV/Smartphone/Tablet: Debloat, Sideload, Apps)'; Risk='medium'; NeedsAdmin=$false
            Desc='ADB-Verbindung (IP/Pairing/Port 5555), CleanYourTV-aehnlicher Debloat via pm disable-user (reversibel + Backup), APK-Sideload, KodiRoll/VYPN/SquiffNet/StreamFlix-Katalog, Launcher, Fire-TV-Downloader-Codes, TroyPoint/F-Droid/Obtainium/Aurora/APKMirror-Quellen. Smartphone/Tablet: Android via ADB identisch; iOS nur ueber AltStore PAL/SideStore moeglich (Apple-Signatur 7 Tage, kein direktes APK).'
            Run={ Show-SysPilotTvSetup; 'TV/Mobil-Setup geoeffnet.' } }
@@ -3725,6 +3740,15 @@ SYS-PILOT-ENTWICKLUNGSMETHODEN (bewaehrte Patterns, ab 0.9.5.3):
 - ROUTE & MODELL-PICKER (Show-SysPilotAiModelPicker): ADHS-gerechte 5-Bloecke-Wahl - 1) Route: Auto (Smart-Kette Cloud->lokal) / Nur lokal (ProviderMode 'local') / Festlegen (exakt); 2) Smart Budget (smart/sparsam/qualitaet/aus); 3) Exakt: Provider + Modell mit Suche + Content-Filter (brav/unzensiert/abliterated/heretic), Pin = PreferredProvider + ProviderModel + LastSelection, optional STRIKT (StrictProvider = nur dieser Provider, kein Fallback - Invoke-SysPilotAiChat filtert die Kette); 4) Lokal: Hardware-Profil (RAM/VRAM/GPU), empfohlene GGUFs (Get-SysPilotLlamaModelSuggestions), llama.cpp-Server-Start (Port 8390), Ollama-Pull, HF-Suche; 5) Cloud: Key-Setup, Provider-Katalog, Health. Aufruf: Provider-Menue > [R], Provider-Fenster > 'Route/Modell', Chat-Panel > 'Route...'. Wer fragt 'welcher Provider/modell ist richtig?', erklaert die 5 Bloecke und verweist auf den Picker.
 - DESIGN-PRINZIP: SysPilot setzt auf selbsttaetige intelligente Automatik - vorhersehbare risikoarme Schritte laufen von selbst (Update-Manager aktualisiert Programme + SysPilot mit einem Klick und startet neu, Auto-Fixes, Cache statt Wiederholung). Nur riskante Aktionen (Loeschen, Registry, Dienste) fragen nach. Wer fragt 'muss ich das selbst machen?', bekommt die automatisierte Variante gezeigt.
 - KI-CHAT-TEMPO (Latenz-Auto + Health-Sweep): Herbert lernt Antwortzeiten pro Provider (ai-latency.json) - schnelle Provider werden in der Auto-Kette bevorzugt (kosten-gewichtet), bekannte langsame (>15s/>30s) bekommen kuerzere Timeouts (60s/40s), '/models'-Fehler werden 3min gecacht. Zusaetzlich testet ein Hintergrund-Sweep (beim GUI-Start + alle 30 Min, Konsolen-Chat Start + 30 Min, Provider-Menue > [H]) ALLE aktiven Provider per /models und schreibt ai-health.json - im letzten 6h-Test kranke Provider wandern ans Ende der Auto-Kette. Der PING-SWEEP (GUI alle 60 Min, Chat zufaellig) schickt zusaetzlich eine Mini-Chat-Anfrage ('ping', 5 Token) pro Free/Guenstig-Provider und misst ECHTE Chat-Latenz - ai-latency.json lernt so auch ohne User-Chats. Live sichtbar: 'Denke nach ...' zeigt den letzten 4 Ereignissen-Trail (Provider/Modell, Timeout, Rate-Limit-Modellwechsel, FAIL mit Dauer+Grund, uebersprungene) + 'Antwort via Provider/Modell (x,xs)'. Provider-Ueberblick zeigt 'Gemessene Antwortzeiten'. QUOTA-AUTOMATIK: Bei 429/Rate-Limit rotiert Herbert automatisch durch bis zu 8 alternative Modelle desselben Providers (Freikontingent ist pro Modell), jedes quotierte Modell bekommt 15min Cooldown (ai-model-cooldowns.json). Sind ALLE Modelle eines Providers quotiert, wird der ganze Provider 30min in Cooldown gesetzt (ai-provider-cooldowns.json) und die Kette ueberspringt ihn automatisch - nach Ablauf wird automatisch wieder getestet. Cloud-Provider OHNE ApiKey stehen automatisch hinten in der Kette (401-Vermeidung). KEIN Key noetig: Pollinations ist keyless. Wenn der User 'zu langsam/keine Antwort' meldet: Latenz-Tabelle [S] + Health [H] zeigen die Ursachen; Groq/Gemini Free-Tiers haben Tageskontingente - 429 ist dann normal und selbstheilend.
+'@
+        @'
+RETRO-HANDHELDS / R36S / ROMs / DIABLO-CAM (Wissensgebiet, Stand 2026-12):
+- WOZU DIE LINKS DA SIND: SysPilot > 'Wissen & Anleitungen' (KiAction 'anleitungen') enthaelt kuratierte Web-Links pro Thema. Bei Fragen zu diesen Themen verweise auf die passenden Links UND biete die passende KiAction an: 'anleitungen' (Hub), 'retro-guides', 'r36s-guides', 'roms-guides', 'camci-guides' - als <<<AKTION:ID>>>-Marker.
+- RETRO-HANDHELDS (Anbernic RG35XX/40XX, TrimUI, GPD, Powkiddy, Miyoo u.a.): Die Firmware liegt komplett auf der microSD - Firmwarewechsel = Karte tauschen, Geraet bleibt unberuehrt. Drei Haupt-Firmwares: muOS (schnell, schlank, RetroArch-basiert, H700-Anbernic-Standard), KNULLI (Batocera-Basis, EmulationStation-Frontend, Boxart/RetroAchievements/OTA-Updates), ArkOS/dArkOS (ESP32/Clone-Devices wie R36S). Empfehlung: Anfaenger -> Stock-OS oder muOS, Feature-Fan -> KNULLI. Vergleichstabellen: handhelds.wiki + symbuzzer/anbernic-h700-fw-comparing auf GitHub.
+- R36S / R36H (guenstige RK3326-Clone-Handhelds): KEIN offizieller Hersteller-Support - Community baut auf ArkOS auf. Aktuell gepflegt: dArkOS/dArkOSen, ArkOS-R3XS (AeolusUX, Multi-Panel-Image fuer R33S-R46H), ArkOS4Clone. WICHTIG: neuere Geraete haben andere Display-Panels (Panel 0/4/5) - falsche DTB-Datei = schwarzes Display, es gibt Panel-Picker/DTB-Tools. Die mitgelieferte SD-Karte ist meist muellwertig -> sofort durch Samsung Evo Plus o.ae. ersetzen (>=128GB). Windows kann ext4 NICHT lesen -> Paragon ExtFS oder unter Linux/WSL arbeiten; Images schreiben mit USBImager/Rufus/ApplePi-Baker (NICHT balenaEtcher!). WiFi nachruesten: guenige RTL8188-basierten USB-WiFi-Sticks, Anleitung + Treiber bei teamxnl.com.
+- ROMs / BEZUGSQUELLEN: Ehrlich bleiben - kommerzielle ROM-Downloads sind urheberrechtlich geschuetzt; SysPilot listet LEGALE Quellen: Homebrew/Public-Domain (itch.io homebrew, archive.org-Sammlungen, MAME Free ROMs), kommerzielle Sammlungen aus legalen Shop-Kaeufen (Recalbox-Wiki-Liste: Steam-Sammlungen enthalten Original-ROMs). EIGENE Dumps aus eigenen Modulen/Discs sind legal. Emulatoren selbst sind legal - nur die ROM-Dateien sind das Problem. Community-Quellen wie Planet Emulation/RetroMania existieren, aber der User entscheidet selbst; nicht aktiv bewerben.
+- DIABLO-CAM-WIFI (CI+-Modul fuer Sat-Receiver, 2x Smartcard-Leser + WLAN): Ist HARDWARE fuer Enigma2-Receiver - keine Game-Sache. Funktion: CAM-Modul das ECM-Anfragen an einen CCcam/OSCam-Cardserver weiterleitet -> nur fuer EIGENE Bezahlkarten/Homesharing sinnvoll. Cardsharing (fremde Keys) ist rechtlich heikel -> bei Cardsharing-Fragen klar auf Risiken hinweisen. Setup-Tools: CAS Studio / OSCam, Underworld-Firmware (nur wenn Modul es erfordert - Aenderung kann Garantie gefaehrden), WiFi-Config laeuft ueber CAS Studio oder FTP (Dateisystem des Moduls per FTP erreichbar). Foren: Multimediaforum + Digital Eliteboard (Threads zu Ersteinrichtung, CCcam-Client an Oscam).
+- Rote Fäden die IMMER gelten: ALLE diese Firmware-Quellen sind community-getrieben und churnen schnell - vor Flash-Anleitungen das Datum/Versions-Label pruefen; nie blind ein fremdes Image flashen; erst SD-Karte sichern (Image der Original-Karte via USBImager/Rufus auf File ablegen).
 '@
         @'
 ALLGEMEIN (ADHS-gerechte Erklaerart):
@@ -15152,6 +15176,7 @@ function Show-SysPilotSecLabSetup {
             @{ Label = 'Unzensiertes Modell suchen + laden (abliterated/heretic/uncensored)'; Color = 'Magenta'; Tag = 'model' }
             @{ Label = 'KurzeSecurity-Einfuehrung + Rechts-Hinweise';          Color = 'Yellow'; Tag = 'guide' }
             @{ Label = 'Metasploit-Manager (Install, Konsole, Payloads, Handler)'; Color = 'Magenta'; Tag = 'metasploit' }
+            @{ Label = 'Kali Linux: Anleitungen & Cheat-Sheets (Docs, Wargames)'; Color = 'Yellow'; Tag = 'kalilinks' }
             @{ Label = 'WSL-Verwaltung (alle Distros/Updates)';                Color = 'DarkGray'; Tag = 'wslmenu' }
             @{ Label = 'Zurueck';                                              Color = 'DarkGray'; Tag = 'back' }
         )
@@ -15201,6 +15226,7 @@ function Show-SysPilotSecLabSetup {
             }
             'wslmenu' { Show-SysPilotWslMenu }
             'metasploit' { Show-SysPilotMetasploitMenu }
+            'kalilinks' { Show-SysPilotGuideLinks -Title 'Kali Linux - Anleitungen' -Topic 'kali'; Read-SysPilotChoice 'Weiter mit Enter' | Out-Null }
         }
     }
 }
@@ -15457,6 +15483,218 @@ function Get-SysPilotAndroidFlashTools {
     return $t
 }
 
+# ---------- Guide-Links (Anleitungen & Cheat-Sheets wie Metasploit) ----------
+
+function Get-SysPilotGuideLinks {
+    <# Kuratierte Anleitungs-/PDF-Links pro Wissensgebiet.
+       Gleiches Prinzip wie der Metasploit-'links'-Dialog: Web + PDF. #>
+    param([Parameter(Mandatory)][string]$Topic)
+    switch ($Topic) {
+        'kali' { return @(
+            @{ Label='Kali Docs: Install & Grundlagen (offiziell)';      Url='https://www.kali.org/docs/' },
+            @{ Label='Kali Docs: Kali in WSL (wsl --install)';           Url='https://www.kali.org/docs/wsl/' },
+            @{ Label='Kali Tools-Uebersicht (was ist wo installiert)';   Url='https://www.kali.org/tools/' },
+            @{ Label='Kali Forum (deutsch+englisch, Support)';           Url='https://forums.kali.org/' },
+            @{ Label='Nmap Network Scanning - offenes Buch (PDF-frei)'; Url='https://nmap.org/book/' },
+            @{ Label='OffSec Learning Paths (TryHackMe/HTB-Verknuepfung)'; Url='https://www.offsec.com/' },
+            @{ Label='OverTheWire: Wargames vom Einstieg bis Advanced'; Url='https://overthewire.org/' },
+            @{ Label='TryHackMe (gefuehrte Raenge, legal ueben)';        Url='https://tryhackme.com/' },
+            @{ Label='HackTheBox (gefuehrte + offene Raenge)';           Url='https://www.hackthebox.com/' },
+            @{ Label='Exploit-DB (Exploit-Datenbank + Papers)';          Url='https://www.exploit-db.com/' }
+        )}
+        'enigma2' { return @(
+            @{ Label='OpenPLi Wiki (offiziell, Images+Howtos)';          Url='https://wiki.openpli.org/' },
+            @{ Label='linuxsat-support Forum (ENIGMA-Hauptforum)';       Url='https://www.linuxsat-support.com/' },
+            @{ Label='DreamboxBeginner (Anleitungen+Downloads)';         Url='https://www.dreamboxbeginner.com/' },
+            @{ Label='EGAMI Image-Projekt (OpenATV-Nachfolger)';         Url='https://www.egami-image.com/' },
+            @{ Label='OpenViX Community';                                 Url='https://www.openvix.de/' },
+            @{ Label='VU+ Community Forum';                               Url='https://www.vuplus.community/' },
+            @{ Label='HDFreaks (Videos, Guides, Tools)';                 Url='https://www.hdfreaks.com/' },
+            @{ Label='EPGshare01 (EPG-Quellen)';                         Url='https://www.epgshare01.online/' },
+            @{ Label='GitHub: OpenPLi (Source+Issues)';                  Url='https://github.com/OpenPLi' },
+            @{ Label='GitHub: TuxComm (aeltere Images)';                 Url='https://github.com/TuxComm' }
+        )}
+        'androidflash' { return @(
+            @{ Label='Android Platform-Tools (offiziell, adb/fastboot)'; Url='https://developer.android.com/tools/releases/platform-tools' },
+            @{ Label='TWRP (Custom Recovery, alle Geraete)';             Url='https://twrp.me/' },
+            @{ Label='LineageOS (Custom ROM, Install-Anleitung)';        Url='https://wiki.lineageos.org/' },
+            @{ Label='XDA Developers (Firmware, Guides, Forum)';         Url='https://xdaforums.com/' },
+            @{ Label='Google Factory Images (Pixel Stock-ROMs)';         Url='https://developers.google.com/android/images' },
+            @{ Label='Samsung Frija (Firmware-Downloader)';              Url='https://samfw.com/' },
+            @{ Label='MIUI/Xiaomi Bootloader-Unlock (offiziell)';        Url='https://en.miui.com/unlock/' },
+            @{ Label='EDL-Tool (Qualcomm Notfall-Flashing)';             Url='https://github.com/bkerler/edl' },
+            @{ Label='Android-File-Host Alternativen (AFH tot!)';        Url='https://www.mediafire.com/' },
+            @{ Label='AOSP-Dokumentation (Build aus Source)';            Url='https://source.android.com/' }
+        )}
+        'sideload' { return @(
+            @{ Label='F-Droid (Freie Apps, direkter APK-Store)';          Url='https://f-droid.org/' },
+            @{ Label='Obtainium (GitHub-Releases als Store)';            Url='https://github.com/ramacoduarte/obtainium' },
+            @{ Label='Aurora Store (Play-Store-Clone, anonym)';          Url='https://auroraoss.com/' },
+            @{ Label='APKMirror (gepruefte APKs)';                       Url='https://www.apkmirror.com/' },
+            @{ Label='APKPure (APK/XAPK-Downloads)';                     Url='https://apkpure.com/' },
+            @{ Label='AltStore PAL (iOS-Sideload, App Store)';           Url='https://altstore.io/' },
+            @{ Label='SideStore (iOS Auto-Refresh Sideload)';            Url='https://sidestore.io/' },
+            @{ Label='NewPipe (YouTube ohne Account)';                   Url='https://newpipe.net/' },
+            @{ Label='SmartTubeNext (TV-YouTube-Client)';                Url='https://github.com/yuliskov/SmartTube' },
+            @{ Label='Mullvad Browser (Firefox-Sideload-Chromium)';      Url='https://www.mullvad.net/en/browser' }
+        )}
+        'vibecoding' { return @(
+            @{ Label='Simon Willison: Vibe-Coding-Essays (Tag-Archiv)';   Url='https://simonwillison.net/tags/vibe-coding/' },
+            @{ Label='GitHub Copilot Docs (offiziell)';                  Url='https://docs.github.com/en/copilot' },
+            @{ Label='Claude/Anthropic Docs (Claude Code, API)';         Url='https://docs.anthropic.com/' },
+            @{ Label='Cline (Open-Source-Agent fuer VS Code)';           Url='https://cline.bot/' },
+            @{ Label='Cursor (AI-Editor)';                               Url='https://cursor.com/' },
+            @{ Label='Windsurf (AI-Editor mit Cascade)';                 Url='https://windsurf.com/' },
+            @{ Label='Aider (Terminal-Pair-Programming)';                Url='https://aider.chat/' },
+            @{ Label='Ollama (lokale Modelle fuer Vibe-Coding)';         Url='https://ollama.com/' },
+            @{ Label='Continue.dev (Open-Source-Copilot-Alternative)';   Url='https://docs.continue.dev/' },
+            @{ Label='HuggingFace GGUF-Suche (lokale Modelle)';          Url='https://huggingface.co/models?sort=downloads&search=gguf' }
+        )}
+        'netzwerk' { return @(
+            @{ Label='OpenWrt Docs (Router-Firmware, Wiki)';              Url='https://openwrt.org/docs/guide-user/start' },
+            @{ Label='GL.iNet Docs (Opal/Slate/Flint-Modelle)';           Url='https://docs.gl-inet.com/' },
+            @{ Label='Pi-hole Docs (Werbeblocker im Netz)';              Url='https://docs.pi-hole.net/' },
+            @{ Label='AdGuard Home (Netzwerk-Adblock)';                  Url='https://adguard.com/' },
+            @{ Label='WireGuard (VPN-Protokoll, Docs+Whitepaper-PDF)';   Url='https://www.wireguard.com/' },
+            @{ Label='WireGuard Whitepaper (PDF)';                       Url='https://www.wireguard.com/papers/wireguard.pdf' },
+            @{ Label='OPNsense Docs (Firewall/Router)';                  Url='https://docs.opnsense.org/' },
+            @{ Label='DNS-Grundlagen (HowTo-Geek, verstaendlich)';       Url='https://www.howtogeek.com/164981/' },
+            @{ Label='IPv6-Leitfaden (heise)';                           Url='https://www.heise.de/ipv6/' }
+        )}
+        'powershell' { return @(
+            @{ Label='PowerShell Docs (Microsoft Learn, offiziell)';      Url='https://learn.microsoft.com/en-us/powershell/' },
+            @{ Label='PowerShell 101 (Einfuehrung, MS Learn)';            Url='https://learn.microsoft.com/en-us/powershell/scripting/learn/ps101/00-introduction' },
+            @{ Label='PowerShell Gallery (Module finden)';               Url='https://www.powershellgallery.com/' },
+            @{ Label='about_Preference_Variables (PS-Referenz)';         Url='https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_preference_variables' },
+            @{ Label='PowerShell Team Blog (Updates, Best Practices)';   Url='https://devblogs.microsoft.com/powershell/' },
+            @{ Label='PoshCode (Skript-Sammlung)';                       Url='http://poshcode.org/' },
+            @{ Label='SS64.com (PowerShell+Bash Referenz)';              Url='https://ss64.com/' }
+        )}
+        'git' { return @(
+            @{ Label='Pro Git Buch (offiziell, gratis online)';           Url='https://git-scm.com/book/en/v2' },
+            @{ Label='Learn Git Branching (interaktiv ueben)';           Url='https://learngitbranching.js.org/' },
+            @{ Label='GitHub Git Cheat-Sheet';                           Url='https://education.github.com/git-cheat-sheet-education.pdf' },
+            @{ Label='GitHub Docs: Git-Grundlagen';                      Url='https://docs.github.com/en/get-started/using-git' },
+            @{ Label='Oh Shit, Git! (Fehler-Rueckbau-Anleitung)';        Url='https://ohshitgit.com/' },
+            @{ Label='Git Explorer (GUI ohne CLI)';                      Url='https://git-scm.com/downloads/guis' }
+        )}
+        'medien' { return @(
+            @{ Label='Jellyfin Docs (Media-Server, Self-Host)';           Url='https://jellyfin.org/docs/' },
+            @{ Label='Plex Media Server (Download+Doku)';                Url='https://www.plex.tv/media-server-downloads/' },
+            @{ Label='Emby (Media-Server Alternative)';                  Url='https://www.emby.media/' },
+            @{ Label='Kodi Wiki (Media-Center, Addons)';                 Url='https://kodi.wiki/' },
+            @{ Label='ffmpeg Docs (Video/Audio-Verarbeitung)';           Url='https://ffmpeg.org/documentation.html' },
+            @{ Label='HandBrake (Video-Konvertierung, gratis)';          Url='https://handbrake.fr/' }
+        )}
+        'camci' { return @(
+            @{ Label='Diablo Cam WiFi bei willisat (Modul-Versionen/Neu)'; Url='https://www.willisat.de/sat-empfang/ci-module/diablo-cam-wifi-modul-2x-smartcard-reader-version-2-5-neu_118420_7113' },
+            @{ Label='Multimediaforum: Diablo WiFi Q&A fuer Einsteiger';   Url='https://www.multimediaforum.de/threads/387131-diablo-wifi-fragen-und-antworten-fuer-totalneulinge' },
+            @{ Label='Digital Eliteboard: Cam2 als CCcam-Client (Vu+/VuUno)'; Url='https://www.digital-eliteboard.com/threads/diablo-cam2-wifi-als-cccam-client-an-oscam-server-vu-duo2.349766/' },
+            @{ Label='Digital Eliteboard: Facts zu Diablo WiFi + FTP';     Url='https://www.digital-eliteboard.com/threads/facts-zur-diablo-wifi-und-ftp-verbindung.226619/' },
+            @{ Label='Multimediaforum: Kaufberatung Diablo vs. WiFi';     Url='https://www.multimediaforum.de/threads/187226-kaufberatung-zum-diablo/' },
+            @{ Label='Wikipedia: CAM/CI-Modul (Grundlagen)';              Url='https://de.wikipedia.org/wiki/Conditional_Access_Module' }
+        )}
+        'retro' { return @(
+            @{ Label='Handhelds Wiki: Firmware-Vergleich (alle Geraete)';  Url='https://handhelds.wiki/' },
+            @{ Label='HandheldWiki: Custom-Firmware Guide';                Url='https://handheldwiki.com/guides/custom-firmware/' },
+            @{ Label='muOS / MustardOS (H700-Standard, schnell+schlank)';  Url='https://muos.dev/' },
+            @{ Label='KNULLI Wiki (Batocera-Basis, Features+Art)';         Url='https://knulli.org/' },
+            @{ Label='Batocera.linux (PC/Pi/Handheld, USB-boot)';          Url='https://batocera.org/' },
+            @{ Label='RetroPie (Raspberry-Pi-Klassiker)';                  Url='https://retropie.org.uk/' },
+            @{ Label='symbuzzer: H700-Firmware-Vergleich (Pros/Cons)';     Url='https://github.com/symbuzzer/anbernic-h700-fw-comparing' },
+            @{ Label='Retro Game Corps: RG35XX-Familien-Guide';            Url='https://retrogamecorps.com/2024/06/07/anbernic-rg35xx-family-starter-guide/' },
+            @{ Label='mantalk: Firmware-Vergleich muOS/Knulli/ArkOS';      Url='https://mantalk.me/blog/retro-handheld-custom-firmware-guide/' },
+            @{ Label='ScreenScraper (Boxart/Metadaten fuer Frontends)';    Url='https://screenscraper.fr/' }
+        )}
+        'r36s' { return @(
+            @{ Label='handhelds.wiki: R36S Custom Firmware (Ueberblick)';  Url='https://handhelds.wiki/R36S_Custom_Firmware' },
+            @{ Label='XNL: ArkOS/dArkOS installieren + updaten';          Url='https://www.teamxnl.com/installing-or-updating-arkos-r36s-r36h/' },
+            @{ Label='XNL: gueniges WiFi fuer R36S/R36H einbauen';         Url='https://www.teamxnl.com/installing-cheap-wifi-on-your-r36s-or-r36h/' },
+            @{ Label='XNL: RTL8188FTV WiFi-Treiber (R36-WiFi-Karten)';     Url='https://www.teamxnl.com/product/r36-rtl8188ftv-driver/' },
+            @{ Label='GitHub: ArkOS-R3XS (Community-Image R33S-R46H)';     Url='https://github.com/AeolusUX/ArkOS-R3XS' },
+            @{ Label='christianhaitian/arkos Releases (ArkOS v2)';         Url='https://github.com/christianhaitian/arkos/releases' },
+            @{ Label='USBImager (Images auf SD/USB schreiben)';            Url='https://bztsrc.gitlab.io/usbimager/' },
+            @{ Label='Win32 Disk Imager (Alternative)';                    Url='https://win32diskimager.org/' },
+            @{ Label='Paragon ExtFS (ext4-Partition unter Windows)';        Url='https://www.paragon-software.com/business/extfs-for-windows/' },
+            @{ Label='r36sgamelist Wiki: ArkOS-Download & Setup';          Url='https://r36sgamelist.com/wiki/arkos-r36s-download' }
+        )}
+        'roms' { return @(
+            @{ Label='Recalbox Wiki: 100% legale ROM-Quellen';              Url='https://wiki.recalbox.com/en/tutorials/games/generalities/where-to-find-100-legal-roms' },
+            @{ Label='SBC Gaming Wiki: Game Sources (legal)';              Url='https://sbcgaming.wikidot.com/wiki:game-sources' },
+            @{ Label='archive.org (Homebrew-Sammlungen, Public Domain)';    Url='https://archive.org/details/retro-pie-homebrew-collection' },
+            @{ Label='Planet Emulation (ROM-Community + Datenbank)';       Url='https://www.planetemu.net/' },
+            @{ Label='RetroMania.gg (Browser-Emulation, online)';          Url='https://retromania.gg/' },
+            @{ Label='RetroX (Browser-Retro-Plattform)';                   Url='https://retrox.tv/' },
+            @{ Label='Arcade Punks (Pi-Images + ROM-Sets mit Media)';      Url='https://www.arcadepunks.com/arcade-punks-arcade-building-modding-and-gaming-forum/topic/rom-sets-with-media-files-for-recalbox-batocera-retropie-pc/' },
+            @{ Label='ArcadeSystems (Hyperspin/Batocera Downloads)';       Url='https://arcadesystems.co.uk/' },
+            @{ Label='MAME Free ROMs (lizenzierte Arcade-ROMs)';           Url='https://www.mamedev.org/' },
+            @{ Label='itch.io Homebrew ( indie-ROMs & Demos)';             Url='https://itch.io/games/tag-homebrew' }
+        )}
+        default { return @() }
+    }
+}
+
+function Show-SysPilotGuideLinks {
+    <# Generischer Anleitungs-Dialog wie Metasploit-'links':
+       kuratierte Web- + PDF-Links, Enter = Browser. #>
+    param(
+        [Parameter(Mandatory)][string]$Title,
+        [Parameter(Mandatory)][string]$Topic
+    )
+    $links = @(Get-SysPilotGuideLinks -Topic $Topic)
+    if ($links.Count -eq 0) {
+        Write-Host "  [!] Keine Links fuer Thema '$Topic' konfiguriert." -ForegroundColor Yellow
+        return
+    }
+    $lm = foreach ($l in $links) { @{ Label=$l.Label; Color='Cyan'; Tag=$l.Url } }
+    $lm += @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
+    $u = Show-SysPilotArrowMenu -Items $lm -Title $Title `
+        -Footer 'Enter = im Browser oeffnen, Esc = zurueck'
+    if ($u) { Open-SysPilotTarget $u }
+}
+
+function Show-SysPilotAnleitungenMenu {
+    <# Wissens-Hub: alle Guide-Bereiche an einem Ort
+       (Kali, Enigma2, Android-Flash, Sideload, Vibe-Coding,
+        Netzwerk, PowerShell, Git, Medien). #>
+    while ($true) {
+        $items = @(
+            @{ Label='Kali Linux (Docs, WSL, Tools, Wargames)';            Color='Green';  Tag='kali' }
+            @{ Label='Enigma2 (Images, Flash, EPG, Foren)';               Color='Green';  Tag='enigma2' }
+            @{ Label='Android flashen (Platform-Tools, TWRP, ROMs)';      Color='Green';  Tag='androidflash' }
+            @{ Label='Sideload & Apps (F-Droid, Obtainium, APKMirror, iOS)'; Color='Green'; Tag='sideload' }
+            @{ Label='Vibe-Coding (Copilot, Cline, Cursor, Ollama)';      Color='Magenta'; Tag='vibecoding' }
+            @{ Label='Netzwerk & Router (OpenWrt, GL.iNet, Pi-hole, WG)';  Color='Cyan';   Tag='netzwerk' }
+            @{ Label='PowerShell (Microsoft Learn, PS101, Referenzen)';   Color='Cyan';   Tag='powershell' }
+            @{ Label='Git (Pro Git, Branching, Cheat-Sheet-PDF)';          Color='Cyan';   Tag='git' }
+            @{ Label='Medien & Streaming (Jellyfin, Plex, Kodi, ffmpeg)'; Color='Cyan';   Tag='medien' }
+            @{ Label='Diablo Cam WiFi (CI+ Modul, CCcam, UW)';             Color='Magenta'; Tag='camci' }
+            @{ Label='Retro-Handhelds (muOS, Knulli, Batocera, Wiki)';     Color='Yellow'; Tag='retro' }
+            @{ Label='R36S / R36H (ArkOS, dArkOS, WiFi, SD-Tools)';        Color='Yellow'; Tag='r36s' }
+            @{ Label='Retro-ROMs & Quellen (legal + Community)';           Color='Yellow'; Tag='roms' }
+            @{ Label='Zurueck';                                            Color='DarkGray'; Tag='back' }
+        )
+        $sel = Show-SysPilotArrowMenu -Items $items -Title 'Wissen & Anleitungen' `
+            -Footer 'Pfeiltasten, Enter = Thema oeffnen, Esc = zurueck'
+        if (-not $sel -or $sel -eq 'back') { return }
+        switch ($sel) {
+            'kali'         { Show-SysPilotGuideLinks -Title 'Kali Linux - Anleitungen'         -Topic 'kali' }
+            'enigma2'      { Show-SysPilotGuideLinks -Title 'Enigma2 - Anleitungen & Foren'   -Topic 'enigma2' }
+            'androidflash' { Show-SysPilotGuideLinks -Title 'Android-Flash - Anleitungen'     -Topic 'androidflash' }
+            'sideload'     { Show-SysPilotGuideLinks -Title 'Sideload & Apps - Quellen'       -Topic 'sideload' }
+            'vibecoding'   { Show-SysPilotGuideLinks -Title 'Vibe-Coding - Anleitungen'       -Topic 'vibecoding' }
+            'netzwerk'     { Show-SysPilotGuideLinks -Title 'Netzwerk & Router - Anleitungen' -Topic 'netzwerk' }
+            'powershell'   { Show-SysPilotGuideLinks -Title 'PowerShell - Anleitungen'        -Topic 'powershell' }
+            'git'          { Show-SysPilotGuideLinks -Title 'Git - Anleitungen'               -Topic 'git' }
+            'medien'       { Show-SysPilotGuideLinks -Title 'Medien & Streaming - Anleitungen'-Topic 'medien' }
+            'camci'        { Show-SysPilotGuideLinks -Title 'Diablo Cam WiFi - Anleitungen & Foren' -Topic 'camci' }
+            'retro'        { Show-SysPilotGuideLinks -Title 'Retro-Handhelds - Firmware & Guides' -Topic 'retro' }
+            'r36s'         { Show-SysPilotGuideLinks -Title 'R36S/R36H - Setup, Firmware & Tools' -Topic 'r36s' }
+            'roms'         { Show-SysPilotGuideLinks -Title 'Retro-ROMs - Quellen & Tools'       -Topic 'roms' }
+        }
+    }
+}
+
 function Show-SysPilotAndroidFlashMenu {
     <# Android-Flash-Assistent: Smartphones + TV-Boxen.
        Guided Guides pro Geraetklasse, Tool-Downloads, ROM-Quellen,
@@ -15483,6 +15721,7 @@ function Show-SysPilotAndroidFlashMenu {
             @{ Label='ROM-/Firmware-Quellen-Katalog (Stock + Custom)';          Color='Green'; Tag='roms' }
             @{ Label='Backup & Decrypt: Daten von gesperrtem/defektem Geraet'; Color='Magenta'; Tag='backup' }
             @{ Label='ADB-/Fastboot-Befehle Referenz';                         Color='DarkGray'; Tag='cmds' }
+            @{ Label='Anleitungen & Quellen (XDA, TWRP, Lineage, Tools)';     Color='Yellow'; Tag='links' }
             @{ Label='Zurueck';                                                Color='DarkGray'; Tag='back' }
         )
         $sel = Show-SysPilotArrowMenu -Items $items -Title 'Android-Flash' -Footer 'Pfeiltasten, Enter = auswaehlen, Esc = zurueck'
@@ -15674,6 +15913,10 @@ function Show-SysPilotAndroidFlashMenu {
                 Write-Host "  PROBLEME: 'unauthorized' = RSA-Dialog am Handy bestaetigen; 'no devices' = Treiber!" -ForegroundColor Yellow
                 Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
             }
+            'links' {
+                Show-SysPilotGuideLinks -Title 'Android-Flash - Anleitungen & Quellen' -Topic 'androidflash'
+                Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            }
         }
     }
 }
@@ -15702,6 +15945,7 @@ function Show-SysPilotEnigma2Menu {
             @{ Label='Tools + Foren (linuxsat-support, dreamboxbeginner, hdfreaks)'; Color='Green'; Tag='tools' }
             @{ Label='Cardsharing: OSCam/CCcam/C-Line + Diablo-Wireless-CAMs';     Color='Magenta'; Tag='cs' }
             @{ Label='Recht & Risiken: Cardsharing/IPTV in Deutschland';           Color='Red';    Tag='legal' }
+            @{ Label='Anleitungen & Foren-Links (Wikis, Guides, Downloads)';      Color='Yellow'; Tag='links' }
             @{ Label='Zurueck';                                                    Color='DarkGray'; Tag='back' }
         )
         $sel = Show-SysPilotArrowMenu -Items $items -Title 'Enigma2' -Footer 'Pfeiltasten, Enter = auswaehlen, Esc = zurueck'
@@ -15839,6 +16083,10 @@ function Show-SysPilotEnigma2Menu {
                 Write-Host "`n  EMPFEHLUNG: nur eigene Abos (Sky, DAZN, HD+) oder Free-to-Air." -ForegroundColor Green
                 Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
             }
+            'links' {
+                Show-SysPilotGuideLinks -Title 'Enigma2 - Anleitungen & Foren' -Topic 'enigma2'
+                Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
+            }
         }
     }
 }
@@ -15852,6 +16100,7 @@ function Show-SysPilotMobileSideload {
             @{ Label='Android (Phone/Tablet): ADB + APK installieren'; Color='Green'; Tag='android' },
             @{ Label='iPhone/iPad: Sideload-Guide (AltStore PAL/SideStore)'; Color='Cyan'; Tag='ios' },
             @{ Label='App-Quellen-Katalog (F-Droid, Obtainium, Aurora, APKMirror ...)'; Color='DarkCyan'; Tag='apps' },
+            @{ Label='Anleitungen & App-Quellen (F-Droid, Obtainium, iOS)'; Color='Yellow'; Tag='links' },
             @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
         )
         $sel = Show-SysPilotArrowMenu -Items $items -Title 'Smartphone/Tablet Sideload' -Footer 'Enter = Aktion, Esc = zurueck'
@@ -15903,6 +16152,11 @@ function Show-SysPilotMobileSideload {
                     'open' { Open-SysPilotTarget $(if($ap.Url){$ap.Url}else{$ap.Page}) }
                     'qr'    { Show-SysPilotQrCode -Data $(if($u){$u}else{$ap.Page}) -Title $ap.Name }
                 }
+                continue
+            }
+            'links' {
+                Show-SysPilotGuideLinks -Title 'Sideload & Apps - Anleitungen & Quellen' -Topic 'sideload'
+                Read-SysPilotChoice 'Weiter mit Enter' | Out-Null
                 continue
             }
         }
@@ -19961,6 +20215,7 @@ Export-ModuleMember -Function `
     Show-SysPilotKnowledgeMenu, Show-SysPilotKnowledgeJoinWizard, Show-SysPilotKnowledgeOwnerSetup, `
     Get-SysPilotPromptBibliothek, Get-SysPilotImportedPrompts, Get-SysPilotPromptQuellen, Show-SysPilotPromptBibliothek, Show-SysPilotPromptQuellen, Show-SysPilotPromptPickerWpf, `
     Get-SysPilotMetasploitStatus, Show-SysPilotMetasploitMenu, `
+    Get-SysPilotGuideLinks, Show-SysPilotGuideLinks, Show-SysPilotAnleitungenMenu, `
     Get-SysPilotAndroidFlashTools, Show-SysPilotAndroidFlashMenu, `
     Show-SysPilotEnigma2Menu, `
     ConvertTo-SysPilotGithubRepo, Invoke-SysPilotGithubApi, Get-SysPilotKnowledgeOwnFileName, `
