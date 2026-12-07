@@ -839,6 +839,30 @@ Programmierer — aber das Steuer darf man nicht aus der Hand geben.
 SysPilot ist das Ergebnis von genau dieser Arbeit: analysieren,
 implementieren, live testen, korrigieren — Version für Version.
 
+### Ein Wort zum Hobby — Vibe Coding mit KI
+
+Vibe Coding mit KI ist mein neues Hobby — und es ist spannend.
+Man lernt viel, es hilft beim strukturierten Denken. Es ist nicht
+so, dass man einmal furzt und dreimal auf die Tastatur haut und
+man bekäme etwas Wundervolles — man muss sich schon Gedanken machen
+und etwas Hintergrundwissen mitbringen und auch mal recherchieren,
+damit etwas Gutes dabei entsteht kann. Bin teils noch dran am
+Arbeiten, alles im Alpha/Beta-Stadium.
+
+Ich dachte, ich mache **Donateware / Donationware**: wer mag, darf
+gerne was spenden — unaufdringlicher Hinweis dazu. Es wäre toll,
+wenn ich die KI-Nutzung oder zumindest Kaffee und evtl.
+L-Theanin mit Spenden begleichen könnte — aber wahrscheinlich
+kommt eher nix dabei rum. Natürlich ist auch eine Systemsuite mit
+KI-Tool bei meinen Werken, was mir und evtl. auch anderen eine
+günstige, wenn nicht sogar evtl. kostenlose KI-Nutzung ermöglichen
+soll — das ist das Ziel dabei.
+
+Ich hoffe, meine Werke gefallen. Ist immer auch noch in Arbeit —
+bitte seid nachsichtig mit mir: Ich hatte wirklich noch nie einen
+KI-Manager-Kurs oder sowas vom Jobcenter, nur mal den ECDL
+absolviert.
+
 ## 💬 Nutzerstimme & Projekt-Story
 
 SysPilot ist ein reales Vibe-Coding-Projekt — gebaut mit Devin
