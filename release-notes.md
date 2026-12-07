@@ -1,3 +1,45 @@
+# SysPilot 0.9.6.5 beta
+
+## Herbert kennt die TV-Apps: Cumiland + Rumbland
+
+### Neuer Wissensblock „TV-APPS CUMILAND + RUMBLAND"
+
+Herbert kennt jetzt die beiden selbstgebauten Android-TV-Apps
+des Users vollständig:
+
+- **Was sie sind**: Cumiland (496 Tube-Quellen, Search69-API,
+  ExoPlayer, Proxy/OVPN/Opal) und Rumbland (Rumble-Client mit
+  Login/Follow/HLS-Qualität/adaptivem Bitrate) — eigene
+  Vibe-Coding-Projekte, Java + manuelles Build ohne Gradle
+- **Pfade & Packages**: `C:\Users\haber\Cumiland`
+  (com.cumiland), `C:\Users\haber\Rumbland` (com.rumbland),
+  Zielgerät Sony-Bravia (adb 192.168.8.120:5555, Android 12)
+- **Build**: `build.ps1` pro Ordner (aapt2 → javac → d8 →
+  zipalign → debug-sign)
+- **Deploy**: `adb install -r` + `am force-stop` + Neustart —
+  sonst läuft die alte Version weiter; TV-Fallen dokumentiert
+  (ADB droppt bei Schlaf, uiautomator → /data/local/tmp)
+- **Release-Flow**: versionCode/Name hochzählen → README →
+  commit+push → Tag → `gh release create` mit APK-Asset;
+  Repos sind public
+- **Self-Update** (seit Rumbland 0.1.8 / Cumiland 0.1.9): Apps
+  prüfen GitHub-Releases beim Start selbst, Download+Install
+  in der App — Herbert weiß, dass Updates meist nur App-Start
+  brauchen
+- **Verbindliche Regel**: vor Änderungen an den Apps deren
+  AGENTS.md lesen
+
+### 3 neue KiActions
+
+| Action | Was |
+|---|---|
+| `tv-apps-status` | Installierte TV-Versionen (adb dumpsys) vs. neueste GitHub-Releases vergleichen |
+| `rumbland-deploy` | Rumbland bauen (build.ps1) + adb-Install + Neustart |
+| `cumiland-deploy` | Cumiland bauen (build.ps1) + adb-Install + Neustart |
+
+`tv-apps-status` live verifiziert: `Cumiland: TV=0.1.9 |
+GitHub=v0.1.9` / `Rumbland: TV=0.1.8 | GitHub=v0.1.8`.
+
 # SysPilot 0.9.6.4 beta
 
 ## Sat/DVB-S2 + Starlink + Kauf-/Test-/Preis-Links in allen Themen

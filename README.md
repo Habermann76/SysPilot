@@ -1,4 +1,4 @@
-# SysPilot 0.9.6.4 beta — Dein intelligenter PC-Autopilot
+# SysPilot 0.9.6.5 beta — Dein intelligenter PC-Autopilot
 
 Kostenlose, offene Alternative zu Camomile Pro — aber cleverer und mit mehr Funktionen.
 Reines PowerShell, bewusst keine Electron-App: klein und schlank, ohne Telemetrie,
@@ -146,6 +146,28 @@ diese Seite hier der richtige Einstieg; die Notes sind für alle,
 die den Fortschritt von Version zu Version verfolgen wollen.
 
 ---
+
+## Version 0.9.6.5 beta
+
+### Was ist neu? (Herbert kennt die TV-Apps: Cumiland + Rumbland)
+
+- **Herbert-Wissensblock „TV-Apps"**: Der Assistent kennt jetzt
+  die beiden eigenen Android-TV-Apps des Users — was sie sind,
+  wo der Code liegt (`C:\Users\haber\Cumiland`,
+  `C:\Users\haber\Rumbland`), wie gebaut (`build.ps1`,
+  aapt2→javac→d8→sign), auf den Sony-Bravia deployt wird
+  (adb 192.168.8.120:5555, force-stop + Neustart-Pflicht),
+  wie Releases geschnitten werden (Version→README→Tag→
+  `gh release create` mit APK) und dass beide Apps seit
+  0.1.8/0.1.9 **Self-Update** gegen GitHub-Releases haben.
+- **3 neue KiActions** (klickbar im Chat):
+  - `tv-apps-status` — installierte TV-Versionen vs.
+    neueste GitHub-Releases vergleichen
+  - `rumbland-deploy` — Rumbland bauen + per adb auf dem TV
+    installieren + neu starten
+  - `cumiland-deploy` — dasselbe für Cumiland
+- Verbindlicher Hinweis im Wissen: vor Änderungen an den Apps
+  deren `AGENTS.md` lesen (API-Fallen, TV-Fallen, Konventionen)
 
 ## Version 0.9.6.4 beta
 

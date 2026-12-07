@@ -1,5 +1,15 @@
 # SysPilot — Roadmap
 
+## Version 0.9.6.5
+
+- ✅ **Herbert-Wissen „TV-Apps"**: Cumiland + Rumbland komplett
+  bekannt (Pfade, Build, Deploy, Release-Flow, Self-Update,
+  AGENTS.md-Pflicht)
+- ✅ **KiActions**: `tv-apps-status`, `rumbland-deploy`,
+  `cumiland-deploy` (Build+Install+Neustart per adb)
+- ✅ `tv-apps-status` live verifiziert
+- ✅ `version.txt` = 0.9.6.5
+
 ## Version 0.9.6.4
 
 - ✅ **Sat/DVB-S2 + Starlink**: neues Guide-Links-Thema

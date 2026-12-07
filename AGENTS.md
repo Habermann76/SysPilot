@@ -97,7 +97,11 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
 - Nicht verwenden: Simultanes $args +=-Füllen
 
 ## Aktuelle Version
-- **0.9.6.4** ist der aktuelle Stand (neu: **Sat/DVB-S2 +
+- **0.9.6.5** ist der aktuelle Stand (neu: **Herbert-Wissen
+  TV-Apps** — Cumiland/Rumbland Build+Deploy+Release+Self-
+  Update, KiActions tv-apps-status/rumbland-deploy/
+  cumiland-deploy);
+- **0.9.6.4** ist der bisherige Stand (neu: **Sat/DVB-S2 +
   Starlink**-Thema, EINKAUF/TEST/PREIS/FORUM-Links in
   allen Guide-Themen, KiAction 'sat-guides');
 - **0.9.6.3** ist der bisherige Stand (Wissen &

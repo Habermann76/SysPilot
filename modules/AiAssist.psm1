@@ -3238,6 +3238,48 @@ function Get-SysPilotKiActions {
         @{ Id='sat-guides'; Label='Sat-Schluessel/DVB-S2 + Starlink: Montage, Tests, Kauf'; Risk='low'; NeedsAdmin=$false
            Desc='Kuratierte Links: Schuessel selbst montieren+ausrichten (ADHS-Anleitungen), Torodial/WaveFrontier T90-Tests, TechniSat Multytenne-Test, sat4all-Forum, Starlink DE-Anleitungen (PDF), idealo-Preisvergleich.'
            Run={ Show-SysPilotGuideLinks -Title 'Sat/DVB-S2 + Starlink - Anleitungen & Tests' -Topic 'sat'; 'Sat-Guides beendet.' } }
+        @{ Id='tv-apps-status'; Label='TV-Apps Status (Cumiland/Rumbland: installiert vs. GitHub-Release)'; Risk='low'; NeedsAdmin=$false
+           Desc='Prueft per adb die installierten Versionen von com.cumiland/com.rumbland auf dem Sony-Bravia (192.168.8.120:5555) und vergleicht mit den neuesten GitHub-Releases.'
+           Run={
+               $out = @()
+               $adb = Get-Command adb -ErrorAction SilentlyContinue
+               if (-not $adb) { return 'adb nicht gefunden (Android Platform Tools noetig).' }
+               & adb devices 2>&1 | Out-Null
+               foreach ($app in @(@{n='Cumiland';p='com.cumiland'}, @{n='Rumbland';p='com.rumbland'})) {
+                   $vn = (& adb -s 192.168.8.120:5555 shell "dumpsys package $($app.p) | grep versionName" 2>&1 | Select-Object -First 1)
+                   if (-not $vn) { $out += "$($app.n): nicht installiert/adb offline"; continue }
+                   $rel = ''
+                   try { $rel = (& gh release view -R "Habermann76/$($app.n)" --json tagName -q .tagName 2>$null) } catch {}
+                   $out += "$($app.n): TV=$([string]$vn -replace '.*=','' -replace '\s','') | GitHub=$(if($rel){$rel}else{'?'})"
+               }
+               $out -join "`n"
+           } }
+        @{ Id='rumbland-deploy'; Label='Rumbland: Build + auf TV installieren'; Risk='medium'; NeedsAdmin=$false
+           Desc='Baut Rumbland (build.ps1) und installiert die APK per adb auf den Sony-Bravia + Neustart. TV muss per adb 192.168.8.120:5555 erreichbar sein.'
+           Run={
+               Push-Location 'C:\Users\haber\Rumbland'
+               try {
+                   & powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1 *>&1 | Select-Object -Last 3 | Out-String
+                   if (-not (Test-Path .\Rumbland.apk)) { return 'Build fehlgeschlagen - keine Rumbland.apk erzeugt.' }
+                   & adb -s 192.168.8.120:5555 install -r .\Rumbland.apk 2>&1 | Select-Object -Last 1 | Out-String
+                   & adb -s 192.168.8.120:5555 shell am force-stop com.rumbland 2>&1 | Out-Null
+                   & adb -s 192.168.8.120:5555 shell am start -n com.rumbland/.MainActivity 2>&1 | Select-Object -Last 1 | Out-String
+                   'Rumbland gebaut, installiert und gestartet.'
+               } finally { Pop-Location }
+           } }
+        @{ Id='cumiland-deploy'; Label='Cumiland: Build + auf TV installieren'; Risk='medium'; NeedsAdmin=$false
+           Desc='Baut Cumiland (build.ps1) und installiert die APK per adb auf den Sony-Bravia + Neustart. TV muss per adb 192.168.8.120:5555 erreichbar sein.'
+           Run={
+               Push-Location 'C:\Users\haber\Cumiland'
+               try {
+                   & powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1 *>&1 | Select-Object -Last 3 | Out-String
+                   if (-not (Test-Path .\Cumiland.apk)) { return 'Build fehlgeschlagen - keine Cumiland.apk erzeugt.' }
+                   & adb -s 192.168.8.120:5555 install -r .\Cumiland.apk 2>&1 | Select-Object -Last 1 | Out-String
+                   & adb -s 192.168.8.120:5555 shell am force-stop com.cumiland 2>&1 | Out-Null
+                   & adb -s 192.168.8.120:5555 shell am start -n com.cumiland/.MainActivity 2>&1 | Select-Object -Last 1 | Out-String
+                   'Cumiland gebaut, installiert und gestartet.'
+               } finally { Pop-Location }
+           } }
         @{ Id='tv-setup'; Label='TV/Mobil-Setup (Android TV/Fire TV/Smartphone/Tablet: Debloat, Sideload, Apps)'; Risk='medium'; NeedsAdmin=$false
            Desc='ADB-Verbindung (IP/Pairing/Port 5555), CleanYourTV-aehnlicher Debloat via pm disable-user (reversibel + Backup), APK-Sideload, KodiRoll/VYPN/SquiffNet/StreamFlix-Katalog, Launcher, Fire-TV-Downloader-Codes, TroyPoint/F-Droid/Obtainium/Aurora/APKMirror-Quellen. Smartphone/Tablet: Android via ADB identisch; iOS nur ueber AltStore PAL/SideStore moeglich (Apple-Signatur 7 Tage, kein direktes APK).'
            Run={ Show-SysPilotTvSetup; 'TV/Mobil-Setup geoeffnet.' } }
@@ -3754,6 +3796,16 @@ RETRO-HANDHELDS / R36S / ROMs / DIABLO-CAM / SAT (Wissensgebiet, Stand 2026-12):
 - ROMs / BEZUGSQUELLEN: Ehrlich bleiben - kommerzielle ROM-Downloads sind urheberrechtlich geschuetzt; SysPilot listet LEGALE Quellen: Homebrew/Public-Domain (itch.io homebrew, archive.org-Sammlungen, MAME Free ROMs), kommerzielle Sammlungen aus legalen Shop-Kaeufen (Recalbox-Wiki-Liste: Steam-Sammlungen enthalten Original-ROMs). EIGENE Dumps aus eigenen Modulen/Discs sind legal. Emulatoren selbst sind legal - nur die ROM-Dateien sind das Problem. Community-Quellen wie Planet Emulation/RetroMania existieren, aber der User entscheidet selbst; nicht aktiv bewerben.
 - DIABLO-CAM-WIFI (CI+-Modul fuer Sat-Receiver, 2x Smartcard-Leser + WLAN): Ist HARDWARE fuer Enigma2-Receiver - keine Game-Sache. Funktion: CAM-Modul das ECM-Anfragen an einen CCcam/OSCam-Cardserver weiterleitet -> nur fuer EIGENE Bezahlkarten/Homesharing sinnvoll. Cardsharing (fremde Keys) ist rechtlich heikel -> bei Cardsharing-Fragen klar auf Risiken hinweisen. Setup-Tools: CAS Studio / OSCam, Underworld-Firmware (nur wenn Modul es erfordert - Aenderung kann Garantie gefaehrden), WiFi-Config laeuft ueber CAS Studio oder FTP (Dateisystem des Moduls per FTP erreichbar). Foren: Multimediaforum + Digital Eliteboard (Threads zu Ersteinrichtung, CCcam-Client an Oscam).
 - Rote Fäden die IMMER gelten: ALLE diese Firmware-Quellen sind community-getrieben und churnen schnell - vor Flash-Anleitungen das Datum/Versions-Label pruefen; nie blind ein fremdes Image flashen; erst SD-Karte sichern (Image der Original-Karte via USBImager/Rufus auf File ablegen).
+'@
+        @'
+TV-APPS CUMILAND + RUMBLAND (eigene Android-TV-Apps des Users, Stand 2026-12):
+- WAS SIND DAS: ZWEI selbstgebaute Android-TV-Apps des Users (Vibe-Coding, Java + manuelles Build ohne Gradle). CUMILAND (C:\Users\haber\Cumiland, Package com.cumiland, ~496 Tube-Quellen via Kodi-Addon-Liste + Search69-API, ExoPlayer, Proxy-Rotation, OpenVPN/Opal-Anbindung) und RUMBLAND (C:\Users\haber\Rumbland, Package com.rumbland, Rumble-Client: Browse/Login/Player/Follow/WatchLater, HLS-Qualitaet, adaptive Bitrate, Proxy/OVPN/Opal). Beide repos public auf GitHub (Habermann76/Cumiland, Habermann76/Rumbland), Debug-signiert, sideloaded auf Sony-Bravia (adb 192.168.8.120:5555, Android 12, armeabi-v7a).
+- BUILD: powershell -File build.ps1 im jeweiligen Ordner (aapt2 -> javac -> d8 -> zipalign -> debug-sign; KEIN Gradle). Ergebnis <App>.apk im Repo-Root. Classpath: android.jar + app\libs\*.aar-extrahiert + media3-all.jar (+okhttp bei Rumbland).
+- DEPLOY: adb -s 192.168.8.120:5555 install -r <App>.apk; danach IMMER am force-stop + am start -n com.<app>/.MainActivity (sonst laeuft die alte Version weiter). TV-Fallen: ADB droppt bei Schlaf -> KEYCODE_WAKEUP; adb push scheitert bei >~300KB; uiautomator dump nach /data/local/tmp/ui.xml (NICHT /sdcard).
+- RELEASE-FLOW (bewährt): Version in app\AndroidManifest.xml (versionCode+versionName) hochzaehlen, README aktualisieren, commit+push, git tag v<X.Y.Z> + push, dann gh release create mit der APK als Asset. Releases sind public -> die Apps koennen sich selbst updaten.
+- SELF-UPDATE (seit 0.1.8/0.1.9): Beide Apps haben UpdateChecker+UpdateProvider - Check gegen api.github.com/releases/latest beim Start + Settings-Button, Download in cacheDir, Install via eigenem ContentProvider + REQUEST_INSTALL_PACKAGES. Wenn User 'App aktualisieren' will: erst GitHub-Release pruefen, dann EITHER App-interner Update-Dialog nutzen ODER adb install -r der neuen APK.
+- KANN ICH (KiActions): 'tv-apps-status' (geraete + Versionen vs. GitHub-Releases vergleichen), 'rumbland-deploy' / 'cumiland-deploy' (build.ps1 + adb install + Neustart, Risk medium wegen TV-Zugriff). Wenn User an den Apps etwas aendern will: Code liegt in den oben genannten Ordnern, Konventionen in deren AGENTS.md lesen (verbindlich!).
+- ACHTUNG: Beide AGENTS.md enthalten verbindliche Regeln (z.B. Rumbland: Video-Details IMMER api=7-HLS-Pfad, Cookie-Jar Pflicht, TLS-Fingerprint-Faelle). Vor Aenderungen IMMER die jeweilige AGENTS.md lesen.
 '@
         @'
 ALLGEMEIN (ADHS-gerechte Erklaerart):
