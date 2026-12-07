@@ -147,14 +147,17 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
   `Show-SysPilotGuideLinks` / `Show-SysPilotAnleitungenMenu`):
   kuratierte Web+PDF-Anleitungen pro Thema (kali, enigma2,
   androidflash, sideload, vibecoding, netzwerk, powershell,
-  git, medien, camci, retro, r36s, roms) — gleiches Prinzip
+  git, medien, camci, retro, r36s, roms, sat) — gleiches Prinzip
+  wie Metasploit-'links'. EINKAUF/TEST/PREIS/FORUM-Links sind
+  mit Label-Praefix markiert; idealo nur als /Suche/Preise/
+  -URL (Kategorie-IDs veralten).
   wie Metasploit-'links'.
   camci/retro/r36s/roms aus User-Bookmarks + Web-Recherche
   (Stand 2026-12); ROM-Liste bewusst legal-lastig.
   Neue Links NUR in `Get-SysPilotGuideLinks` ergaenzen.
   Herbert: Wissensblock in Get-SysPilotHerbertKnowledge +
   KiActions 'anleitungen'/'retro-guides'/'r36s-guides'/
-  'roms-guides'/'camci-guides' (öffnen die Link-Dialoge).
+  'roms-guides'/'camci-guides'/'sat-guides' (öffnen die Link-Dialoge).
   Verlinkt in SecLab (kalilinks), Enigma2Menu, AndroidFlashMenu,
   MobileSideload + eigener Hub `anleitungen` (3 Oberflaechen).
 - **0.9.5.12** ist der bisherige Stand (neu: **Metasploit-

@@ -3235,6 +3235,9 @@ function Get-SysPilotKiActions {
         @{ Id='camci-guides'; Label='Diablo Cam WiFi / CI+ (Anleitungen & Foren)'; Risk='low'; NeedsAdmin=$false
            Desc='Kuratierte Links zum Diablo Cam WiFi CI+-Modul (2x Smartcard-Leser + WLAN): Shop, Einsteiger-FAQ, CCcam/Oscam-Setup-Threads, Hardware-Fakten.'
            Run={ Show-SysPilotGuideLinks -Title 'Diablo Cam WiFi - Anleitungen & Foren' -Topic 'camci'; 'Cam-CI-Guides beendet.' } }
+        @{ Id='sat-guides'; Label='Sat-Schluessel/DVB-S2 + Starlink: Montage, Tests, Kauf'; Risk='low'; NeedsAdmin=$false
+           Desc='Kuratierte Links: Schuessel selbst montieren+ausrichten (ADHS-Anleitungen), Torodial/WaveFrontier T90-Tests, TechniSat Multytenne-Test, sat4all-Forum, Starlink DE-Anleitungen (PDF), idealo-Preisvergleich.'
+           Run={ Show-SysPilotGuideLinks -Title 'Sat/DVB-S2 + Starlink - Anleitungen & Tests' -Topic 'sat'; 'Sat-Guides beendet.' } }
         @{ Id='tv-setup'; Label='TV/Mobil-Setup (Android TV/Fire TV/Smartphone/Tablet: Debloat, Sideload, Apps)'; Risk='medium'; NeedsAdmin=$false
            Desc='ADB-Verbindung (IP/Pairing/Port 5555), CleanYourTV-aehnlicher Debloat via pm disable-user (reversibel + Backup), APK-Sideload, KodiRoll/VYPN/SquiffNet/StreamFlix-Katalog, Launcher, Fire-TV-Downloader-Codes, TroyPoint/F-Droid/Obtainium/Aurora/APKMirror-Quellen. Smartphone/Tablet: Android via ADB identisch; iOS nur ueber AltStore PAL/SideStore moeglich (Apple-Signatur 7 Tage, kein direktes APK).'
            Run={ Show-SysPilotTvSetup; 'TV/Mobil-Setup geoeffnet.' } }
@@ -3742,8 +3745,10 @@ SYS-PILOT-ENTWICKLUNGSMETHODEN (bewaehrte Patterns, ab 0.9.5.3):
 - KI-CHAT-TEMPO (Latenz-Auto + Health-Sweep): Herbert lernt Antwortzeiten pro Provider (ai-latency.json) - schnelle Provider werden in der Auto-Kette bevorzugt (kosten-gewichtet), bekannte langsame (>15s/>30s) bekommen kuerzere Timeouts (60s/40s), '/models'-Fehler werden 3min gecacht. Zusaetzlich testet ein Hintergrund-Sweep (beim GUI-Start + alle 30 Min, Konsolen-Chat Start + 30 Min, Provider-Menue > [H]) ALLE aktiven Provider per /models und schreibt ai-health.json - im letzten 6h-Test kranke Provider wandern ans Ende der Auto-Kette. Der PING-SWEEP (GUI alle 60 Min, Chat zufaellig) schickt zusaetzlich eine Mini-Chat-Anfrage ('ping', 5 Token) pro Free/Guenstig-Provider und misst ECHTE Chat-Latenz - ai-latency.json lernt so auch ohne User-Chats. Live sichtbar: 'Denke nach ...' zeigt den letzten 4 Ereignissen-Trail (Provider/Modell, Timeout, Rate-Limit-Modellwechsel, FAIL mit Dauer+Grund, uebersprungene) + 'Antwort via Provider/Modell (x,xs)'. Provider-Ueberblick zeigt 'Gemessene Antwortzeiten'. QUOTA-AUTOMATIK: Bei 429/Rate-Limit rotiert Herbert automatisch durch bis zu 8 alternative Modelle desselben Providers (Freikontingent ist pro Modell), jedes quotierte Modell bekommt 15min Cooldown (ai-model-cooldowns.json). Sind ALLE Modelle eines Providers quotiert, wird der ganze Provider 30min in Cooldown gesetzt (ai-provider-cooldowns.json) und die Kette ueberspringt ihn automatisch - nach Ablauf wird automatisch wieder getestet. Cloud-Provider OHNE ApiKey stehen automatisch hinten in der Kette (401-Vermeidung). KEIN Key noetig: Pollinations ist keyless. Wenn der User 'zu langsam/keine Antwort' meldet: Latenz-Tabelle [S] + Health [H] zeigen die Ursachen; Groq/Gemini Free-Tiers haben Tageskontingente - 429 ist dann normal und selbstheilend.
 '@
         @'
-RETRO-HANDHELDS / R36S / ROMs / DIABLO-CAM (Wissensgebiet, Stand 2026-12):
-- WOZU DIE LINKS DA SIND: SysPilot > 'Wissen & Anleitungen' (KiAction 'anleitungen') enthaelt kuratierte Web-Links pro Thema. Bei Fragen zu diesen Themen verweise auf die passenden Links UND biete die passende KiAction an: 'anleitungen' (Hub), 'retro-guides', 'r36s-guides', 'roms-guides', 'camci-guides' - als <<<AKTION:ID>>>-Marker.
+RETRO-HANDHELDS / R36S / ROMs / DIABLO-CAM / SAT (Wissensgebiet, Stand 2026-12):
+- WOZU DIE LINKS DA SIND: SysPilot > 'Wissen & Anleitungen' (KiAction 'anleitungen') enthaelt kuratierte Web-Links pro Thema. Bei Fragen zu diesen Themen verweise auf die passenden Links UND biete die passende KiAction an: 'anleitungen' (Hub), 'retro-guides', 'r36s-guides', 'roms-guides', 'camci-guides', 'sat-guides' - als <<<AKTION:ID>>>-Marker. Die Link-Listen enthalten auch EINKAUF-/TEST-/PREIS-/FORUM-Eintraege (idealo-Suche, Testsieger, Hersteller-Foren) - bei Kauffragen zuerst Test+Preis, dann Forum.
+- SAT-SCHUESSEL / DVB-S2 (Selbstmontage, ADHS-tauglich): Reihenfolge IMMER: 1) Standort mit freier Sued-Sicht waehlen (>=30° Elevation, Hindernisse = Sendeschluss), 2) Mast SENKRECHT montieren (Wasserwaage in 2 Richtungen - schiefer Mast = unmoegliche Ausrichtung, haeufigster Fehler), 3) Schuessel grob auf Azimut+Elevation, 4) LNB/Kabel, 5) Feinjustierung mit Receiver-Signalanzeige oder Satfinder. Empfohlene Anleitungen: satfinder.app (10 Schritte), satking.de, meinhausshop-Magazin, ASTRA-DIY. Motor-Drehanlage: erst DiSEqC-Motor + senkrechter Mast, dann Schuessel - Digital-Fernsehen-Workshop. TESTS/Produkte: Wave-Frontier-Torodial (T90-Nachfolger, Multi-Sat-Spiegel, testberichte.de 'gut'), TechniSat Multytenne (4 Positionen, 45cm, satvision-Test), Multi-Beam-Tests sat4all-PDF. Forum: community.sat4all.com. PREIS: idealo-Suche 'satellitenschüssel'.
+- STARLINK (KEIN DVB-S2 - eigener Topic!): Aktuelle Kits (V4/Mini) haben KEINEN Motor - einmalig von Hand ausrichten via App (Störungs-Tool zeigt Ausrichtungsbedarf, ~5° genau, Wind kann verrutschen). Reihenfolge: App laden -> Platz mit freier Himmelssicht (App-Tool prueft) -> Ständer aufstellen -> Kabel (Verriegelung OBEN in Antenne, Kraft-Zug loest) -> Netzteil/Router -> App -> Ausrichtung. Offizielle DE-PDFs: starlink.com/public-files/installation_guide_*. Hilfestellung: orbitmeter.com/de-de/starlink-einrichten. NICHT mit SAT-Equipment mischen - komplett anderes System, kein Receiver noetig.
 - RETRO-HANDHELDS (Anbernic RG35XX/40XX, TrimUI, GPD, Powkiddy, Miyoo u.a.): Die Firmware liegt komplett auf der microSD - Firmwarewechsel = Karte tauschen, Geraet bleibt unberuehrt. Drei Haupt-Firmwares: muOS (schnell, schlank, RetroArch-basiert, H700-Anbernic-Standard), KNULLI (Batocera-Basis, EmulationStation-Frontend, Boxart/RetroAchievements/OTA-Updates), ArkOS/dArkOS (ESP32/Clone-Devices wie R36S). Empfehlung: Anfaenger -> Stock-OS oder muOS, Feature-Fan -> KNULLI. Vergleichstabellen: handhelds.wiki + symbuzzer/anbernic-h700-fw-comparing auf GitHub.
 - R36S / R36H (guenstige RK3326-Clone-Handhelds): KEIN offizieller Hersteller-Support - Community baut auf ArkOS auf. Aktuell gepflegt: dArkOS/dArkOSen, ArkOS-R3XS (AeolusUX, Multi-Panel-Image fuer R33S-R46H), ArkOS4Clone. WICHTIG: neuere Geraete haben andere Display-Panels (Panel 0/4/5) - falsche DTB-Datei = schwarzes Display, es gibt Panel-Picker/DTB-Tools. Die mitgelieferte SD-Karte ist meist muellwertig -> sofort durch Samsung Evo Plus o.ae. ersetzen (>=128GB). Windows kann ext4 NICHT lesen -> Paragon ExtFS oder unter Linux/WSL arbeiten; Images schreiben mit USBImager/Rufus/ApplePi-Baker (NICHT balenaEtcher!). WiFi nachruesten: guenige RTL8188-basierten USB-WiFi-Sticks, Anleitung + Treiber bei teamxnl.com.
 - ROMs / BEZUGSQUELLEN: Ehrlich bleiben - kommerzielle ROM-Downloads sind urheberrechtlich geschuetzt; SysPilot listet LEGALE Quellen: Homebrew/Public-Domain (itch.io homebrew, archive.org-Sammlungen, MAME Free ROMs), kommerzielle Sammlungen aus legalen Shop-Kaeufen (Recalbox-Wiki-Liste: Steam-Sammlungen enthalten Original-ROMs). EIGENE Dumps aus eigenen Modulen/Discs sind legal. Emulatoren selbst sind legal - nur die ROM-Dateien sind das Problem. Community-Quellen wie Planet Emulation/RetroMania existieren, aber der User entscheidet selbst; nicht aktiv bewerben.
@@ -15512,7 +15517,12 @@ function Get-SysPilotGuideLinks {
             @{ Label='HDFreaks (Videos, Guides, Tools)';                 Url='https://www.hdfreaks.com/' },
             @{ Label='EPGshare01 (EPG-Quellen)';                         Url='https://www.epgshare01.online/' },
             @{ Label='GitHub: OpenPLi (Source+Issues)';                  Url='https://github.com/OpenPLi' },
-            @{ Label='GitHub: TuxComm (aeltere Images)';                 Url='https://github.com/TuxComm' }
+            @{ Label='GitHub: TuxComm (aeltere Images)';                 Url='https://github.com/TuxComm' },
+            @{ Label='EINKAUF: Enigma2-Receiver (GigaBlue/VU+/Zgemma)';   Url='https://www.gigablue.de/' },
+            @{ Label='EINKAUF: Receiver gebraucht (eBay Kleinanzeigen)';  Url='https://www.kleinanzeigen.de/s-enigma2-receiver/k0' },
+            @{ Label='PREIS: Enigma2-Receiver (idealo)';                  Url='https://www.idealo.de/preisvergleich/Suche/Preise/enigma2%20receiver.html' },
+            @{ Label='FORUM: sat4all (DVB/Enigma2-Community DE)';         Url='https://community.sat4all.com/' },
+            @{ Label='TESTS: Receiver im Vergleich (satvision)';          Url='https://satvision.de/' }
         )}
         'androidflash' { return @(
             @{ Label='Android Platform-Tools (offiziell, adb/fastboot)'; Url='https://developer.android.com/tools/releases/platform-tools' },
@@ -15559,7 +15569,12 @@ function Get-SysPilotGuideLinks {
             @{ Label='WireGuard Whitepaper (PDF)';                       Url='https://www.wireguard.com/papers/wireguard.pdf' },
             @{ Label='OPNsense Docs (Firewall/Router)';                  Url='https://docs.opnsense.org/' },
             @{ Label='DNS-Grundlagen (HowTo-Geek, verstaendlich)';       Url='https://www.howtogeek.com/164981/' },
-            @{ Label='IPv6-Leitfaden (heise)';                           Url='https://www.heise.de/ipv6/' }
+            @{ Label='IPv6-Leitfaden (heise)';                           Url='https://www.heise.de/ipv6/' },
+            @{ Label='EINKAUF: Router (idealo Preisvergleich)';           Url='https://www.idealo.de/preisvergleich/ProductCategory/3099F4991670.html' },
+            @{ Label='EINKAUF: GL.iNet Opal/Flint (gl-inet.com)';         Url='https://www.gl-inet.com/de/' },
+            @{ Label='TESTS: Router im Test (chip.de)';                   Url='https://www.chip.de/thema/router/' },
+            @{ Label='TESTS: WLAN-Router Testsieger (pcwelt)';            Url='https://www.pcwelt.de/thema/wlan-router/' },
+            @{ Label='PREIS: Access Points/Switche (idealo)';             Url='https://www.idealo.de/preisvergleich/Suche/Preise/network%20switch.html' }
         )}
         'powershell' { return @(
             @{ Label='PowerShell Docs (Microsoft Learn, offiziell)';      Url='https://learn.microsoft.com/en-us/powershell/' },
@@ -15584,7 +15599,11 @@ function Get-SysPilotGuideLinks {
             @{ Label='Emby (Media-Server Alternative)';                  Url='https://www.emby.media/' },
             @{ Label='Kodi Wiki (Media-Center, Addons)';                 Url='https://kodi.wiki/' },
             @{ Label='ffmpeg Docs (Video/Audio-Verarbeitung)';           Url='https://ffmpeg.org/documentation.html' },
-            @{ Label='HandBrake (Video-Konvertierung, gratis)';          Url='https://handbrake.fr/' }
+            @{ Label='HandBrake (Video-Konvertierung, gratis)';          Url='https://handbrake.fr/' },
+            @{ Label='EINKAUF: NAS (Synology/QNAP/UGreen) - idealo';     Url='https://www.idealo.de/preisvergleich/Suche/Preise/nas%20speicher.html' },
+            @{ Label='EINKAUF: Fire TV / Android TV Stick (idealo)';     Url='https://www.idealo.de/preisvergleich/Suche/Preise/fire%20tv%20stick.html' },
+            @{ Label='TESTS: Streaming-Sticks im Vergleich (chip.de)';    Url='https://www.chip.de/thema/streaming-stick/' },
+            @{ Label='FORUM: Kodi-Forum (deutsch)';                      Url='https://forum.kodi-official.de/' }
         )}
         'camci' { return @(
             @{ Label='Diablo Cam WiFi bei willisat (Modul-Versionen/Neu)'; Url='https://www.willisat.de/sat-empfang/ci-module/diablo-cam-wifi-modul-2x-smartcard-reader-version-2-5-neu_118420_7113' },
@@ -15592,7 +15611,10 @@ function Get-SysPilotGuideLinks {
             @{ Label='Digital Eliteboard: Cam2 als CCcam-Client (Vu+/VuUno)'; Url='https://www.digital-eliteboard.com/threads/diablo-cam2-wifi-als-cccam-client-an-oscam-server-vu-duo2.349766/' },
             @{ Label='Digital Eliteboard: Facts zu Diablo WiFi + FTP';     Url='https://www.digital-eliteboard.com/threads/facts-zur-diablo-wifi-und-ftp-verbindung.226619/' },
             @{ Label='Multimediaforum: Kaufberatung Diablo vs. WiFi';     Url='https://www.multimediaforum.de/threads/187226-kaufberatung-zum-diablo/' },
-            @{ Label='Wikipedia: CAM/CI-Modul (Grundlagen)';              Url='https://de.wikipedia.org/wiki/Conditional_Access_Module' }
+            @{ Label='Wikipedia: CAM/CI-Modul (Grundlagen)';              Url='https://de.wikipedia.org/wiki/Conditional_Access_Module' },
+            @{ Label='EINKAUF: CI-Module/Diablo Cam (willisat Shop)';      Url='https://www.willisat.de/sat-empfang/ci-module/' },
+            @{ Label='EINKAUF: CI+-Module uebersicht (Amazon)';            Url='https://www.amazon.de/s?k=ci%2B+modul+enigma2' },
+            @{ Label='PREIS: CI-Module (idealo)';                          Url='https://www.idealo.de/preisvergleich/Suche/Preise/ci%20modul%20enigma2.html' }
         )}
         'retro' { return @(
             @{ Label='Handhelds Wiki: Firmware-Vergleich (alle Geraete)';  Url='https://handhelds.wiki/' },
@@ -15604,7 +15626,13 @@ function Get-SysPilotGuideLinks {
             @{ Label='symbuzzer: H700-Firmware-Vergleich (Pros/Cons)';     Url='https://github.com/symbuzzer/anbernic-h700-fw-comparing' },
             @{ Label='Retro Game Corps: RG35XX-Familien-Guide';            Url='https://retrogamecorps.com/2024/06/07/anbernic-rg35xx-family-starter-guide/' },
             @{ Label='mantalk: Firmware-Vergleich muOS/Knulli/ArkOS';      Url='https://mantalk.me/blog/retro-handheld-custom-firmware-guide/' },
-            @{ Label='ScreenScraper (Boxart/Metadaten fuer Frontends)';    Url='https://screenscraper.fr/' }
+            @{ Label='ScreenScraper (Boxart/Metadaten fuer Frontends)';    Url='https://screenscraper.fr/' },
+            @{ Label='EINKAUF: Anbernic-Store (offiziell, RG-Serien)';     Url='https://anbernic.com/' },
+            @{ Label='EINKAUF: AliExpress R36S/R35S (Clone-Deals)';        Url='https://de.aliexpress.com/wholesale?SearchText=r36s+handheld' },
+            @{ Label='TESTS: Retro Handhelds News/Tests (r36sgamelist)';   Url='https://r36sgamelist.com/' },
+            @{ Label='PREIS: Samsung Evo Plus microSD (idealo)';           Url='https://www.idealo.de/preisvergleich/Liste/122724100/samsung-256gb-evo-plus.html' },
+            @{ Label='FORUM: r/SBCGaming (Retro-Handhelds EN)';            Url='https://www.reddit.com/r/SBCGaming/' },
+            @{ Label='FORUM: RetroHandhelds Discord-Community (ueber Wiki verlinkt)'; Url='https://handhelds.wiki/' }
         )}
         'r36s' { return @(
             @{ Label='handhelds.wiki: R36S Custom Firmware (Ueberblick)';  Url='https://handhelds.wiki/R36S_Custom_Firmware' },
@@ -15616,7 +15644,13 @@ function Get-SysPilotGuideLinks {
             @{ Label='USBImager (Images auf SD/USB schreiben)';            Url='https://bztsrc.gitlab.io/usbimager/' },
             @{ Label='Win32 Disk Imager (Alternative)';                    Url='https://win32diskimager.org/' },
             @{ Label='Paragon ExtFS (ext4-Partition unter Windows)';        Url='https://www.paragon-software.com/business/extfs-for-windows/' },
-            @{ Label='r36sgamelist Wiki: ArkOS-Download & Setup';          Url='https://r36sgamelist.com/wiki/arkos-r36s-download' }
+            @{ Label='r36sgamelist Wiki: ArkOS-Download & Setup';          Url='https://r36sgamelist.com/wiki/arkos-r36s-download' },
+            @{ Label='EINKAUF: R36S/R36H aktuell (AliExpress Suche)';      Url='https://de.aliexpress.com/wholesale?SearchText=r36s+console' },
+            @{ Label='EINKAUF: R36S Plus/R46H (Banggood/OtherClones)';    Url='https://www.banggood.com/cell-phones/R36S.html' },
+            @{ Label='TESTS: R36S Game List & Compatibility';              Url='https://r36sgamelist.com/' },
+            @{ Label='PREIS: microSD 256GB Samsung Evo Plus (idealo)';     Url='https://www.idealo.de/preisvergleich/Liste/122724100/samsung-256gb-evo-plus.html' },
+            @{ Label='PREIS: USB-WiFi-Adapter RTL8188 (idealo)';           Url='https://www.idealo.de/preisvergleich/Liste/108436843/usb-wlan-adapter.html' },
+            @{ Label='FORUM: r36s Discord (Link auf teamxnl/wiki)';        Url='https://handhelds.wiki/R36S_Custom_Firmware' }
         )}
         'roms' { return @(
             @{ Label='Recalbox Wiki: 100% legale ROM-Quellen';              Url='https://wiki.recalbox.com/en/tutorials/games/generalities/where-to-find-100-legal-roms' },
@@ -15629,6 +15663,24 @@ function Get-SysPilotGuideLinks {
             @{ Label='ArcadeSystems (Hyperspin/Batocera Downloads)';       Url='https://arcadesystems.co.uk/' },
             @{ Label='MAME Free ROMs (lizenzierte Arcade-ROMs)';           Url='https://www.mamedev.org/' },
             @{ Label='itch.io Homebrew ( indie-ROMs & Demos)';             Url='https://itch.io/games/tag-homebrew' }
+        )}
+        'sat' { return @(
+            @{ Label='satfinder.app: Schuessel ausrichten in 10 Schritten (ADHS-tauglich)'; Url='https://satfinder.app/de/anleitung/satellitenschuessel-ausrichten' },
+            @{ Label='satking.de: Schuessel ausrichten - 5-Schritte-Anleitung';               Url='https://www.satking.de/satellitenschuessel-ausrichten' },
+            @{ Label='MeinHausShop: Schuessel montieren + in Betrieb nehmen';                 Url='https://www.meinhausshop.de/magazin/satellitenschuessel-montieren/' },
+            @{ Label='ASTRA/DTH: DIY-Installation (offizielle Anleitung)';                     Url='https://wowi.astra.de/service-installation/installation/do-it-yourself' },
+            @{ Label='Digital Fernsehen: Drehanlage/Motor richtig aufbauen';                  Url='https://www.digitalfernsehen.de/ratgeber/digital-tv/workshop-drehanlage-richtig-aufbauen-555898/' },
+            @{ Label='netzwelt SAT-Guide Teil 1: Anforderungen & Vorbereitung';               Url='https://www.netzwelt.de/dvb/dvb-s2/sat-guide-teil-1.html' },
+            @{ Label='TEST: Wave Frontier Toroidal T90 (Torodial-Nachfolger)';                Url='https://www.testberichte.de/p/wave-torodial-tests/t-90-testbericht.html' },
+            @{ Label='SATVISION: TechniSat Multytenne QuattroSat Twin im Test';                Url='https://satvision.de/tests/technisat-multytenne-quattrosat-twin-im-test-3236/' },
+            @{ Label='sat4all-Community: Multi-Beam-Antennen-Tests (PDF)';                      Url='https://community.sat4all.com/uploads/short-url/uMku9okTZk7n5StKRjruACzjOHP.pdf' },
+            @{ Label='satellite-board.de: T90/Wavefrontier Test-Thread';                        Url='http://www.satellite-board.de/board/viewtopic.php?f=20&t=8760' },
+            @{ Label='Starlink DE: Montageanleitung Standard-Kit (PDF)';                        Url='https://starlink.com/public-files/installation_guide_standard_kit_de-DE.pdf' },
+            @{ Label='Starlink DE: Mini-Kit Einrichtungsanleitung (PDF)';                       Url='https://starlink.com/public-files/installation_guide_mini_kit_de-DE.pdf' },
+            @{ Label='orbitmeter: Starlink einrichten + ausrichten Schritt fuer Schritt';      Url='https://orbitmeter.com/de-de/starlink-einrichten/' },
+            @{ Label='Starlink Hilfe-Center (DE)';                                              Url='https://starlink.com/de/support' },
+            @{ Label='sat4all Forum (DVB-S/S2 Community)';                                       Url='https://community.sat4all.com/' },
+            @{ Label='idealo: Sat-Schluessel Preisvergleich';                                   Url='https://www.idealo.de/preisvergleich/Suche/Preise/satellitensch%C3%BCssel.html' }
         )}
         default { return @() }
     }
@@ -15672,6 +15724,7 @@ function Show-SysPilotAnleitungenMenu {
             @{ Label='Retro-Handhelds (muOS, Knulli, Batocera, Wiki)';     Color='Yellow'; Tag='retro' }
             @{ Label='R36S / R36H (ArkOS, dArkOS, WiFi, SD-Tools)';        Color='Yellow'; Tag='r36s' }
             @{ Label='Retro-ROMs & Quellen (legal + Community)';           Color='Yellow'; Tag='roms' }
+            @{ Label='Sat-Schuessel/DVB-S2 + Starlink (Montage, T90, Multytenne)'; Color='Green'; Tag='sat' }
             @{ Label='Zurueck';                                            Color='DarkGray'; Tag='back' }
         )
         $sel = Show-SysPilotArrowMenu -Items $items -Title 'Wissen & Anleitungen' `
@@ -15691,6 +15744,7 @@ function Show-SysPilotAnleitungenMenu {
             'retro'        { Show-SysPilotGuideLinks -Title 'Retro-Handhelds - Firmware & Guides' -Topic 'retro' }
             'r36s'         { Show-SysPilotGuideLinks -Title 'R36S/R36H - Setup, Firmware & Tools' -Topic 'r36s' }
             'roms'         { Show-SysPilotGuideLinks -Title 'Retro-ROMs - Quellen & Tools'       -Topic 'roms' }
+            'sat'          { Show-SysPilotGuideLinks -Title 'Sat/DVB-S2 + Starlink - Anleitungen & Tests' -Topic 'sat' }
         }
     }
 }
