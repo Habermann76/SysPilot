@@ -213,7 +213,8 @@ function Get-SysPilotAiFreeTierSuggestions {
         @{ Name='OpenRouter';                BaseUrl='https://openrouter.ai/api/v1';                               Model='';                            Signup='https://openrouter.ai/keys';              Note='Viele :free-Modelle, ein Key fuer alles' },
         @{ Name='GitHub Models';             BaseUrl='https://models.github.ai/inference';                         Model='gpt-4o-mini';                  Signup='https://github.com/marketplace/models';   Note='GPT-Modelle mit GitHub-Account/PAT' },
         @{ Name='Mistral La Plateforme';     BaseUrl='https://api.mistral.ai/v1';                                   Model='mistral-small-latest';        Signup='https://console.mistral.ai/';              Note='Freikontingent vorhanden' },
-        @{ Name='Cerebras';                  BaseUrl='https://api.cerebras.ai/v1';                                  Model='llama-3.3-70b';                Signup='https://cloud.cerebras.ai/';              Note='Extrem schnell, Freikontingent' }
+        @{ Name='Cerebras';                  BaseUrl='https://api.cerebras.ai/v1';                                  Model='llama-3.3-70b';                Signup='https://cloud.cerebras.ai/';              Note='Extrem schnell, Freikontingent' },
+        @{ Name='OneAIAPIKey';               BaseUrl='https://api.oneaiapikey.com/v1';                              Model='';                            Signup='https://oneaiapikey.com/console/sign-in'; Note='Free: 3M Token+100 Req/Tag; $5-Plan: 10Mio Token/Tag grosse Modelle; Uncensored :free quasi unbegrenzt (GLM/DeepSeek/Qwen); OpenAI-kompatibel' }
     )
 }
 
@@ -253,6 +254,7 @@ function Get-SysPilotAiProviderIntel {
         @{ Match='Kaggle Models';          Cost='kostenlos';  Content='unzensiert'; Note='Kein Chat-Endpoint - Models-API + 30h/Woche Gratis-Compute (GPU/TPU). Unzensiert via eigene Modelle in Kernels' },
         @{ Match='Kilo Gateway';           Cost='kostenlos';  Content='unzensiert'; Note='KEYLESS - kein Key noetig, OpenAI-kompatibel' },
         @{ Match='OVH AI Endpoints';       Cost='kostenlos';  Content='unzensiert'; Note='KEYLESS - anonym ~2 req/min' },
+        @{ Match='OneAIAPIKey';            Cost='kostenlos';  Content='unzensiert'; Note='Free-Key 3M Token+100 Req/Tag + $5-Plan 10Mio/Tag; 8 Uncensored-Modelle :free (qwen3.8-27b-uncensored, qwen4-35b-abliterated, dealignai-glm-5.3-*, laguna-xs-2.1-uncensored, nemotron-3-ultra-550b-uncensored, k2-horizon-375b-uncensored)' },
         @{ Match='LLM7';                   Cost='kostenlos';  Content='gemischt';   Note='Kostenlose Modelle, teils unzensierte' },
         @{ Match='Agnes AI';               Cost='kostenlos';  Content='gemischt';   Note='Kostenlose Chat-Modelle' },
         @{ Match='Aion Labs';              Cost='kostenlos';  Content='gemischt';   Note='Kostenlose Inference-Modelme' },
@@ -731,6 +733,9 @@ function Show-SysPilotAiVideoTips {
         if ($cat -eq 'keys' -or $cat -eq 'local' -or $cat -eq 'news') {
             Write-Host "  Lade Video-Vorschlaege ($cat) ..." -ForegroundColor Cyan
             $vids = @(Get-SysPilotAiVideoTips -Category $cat)
+            if ($cat -eq 'keys') {
+                $vids = @([pscustomobject]@{ Title='ONE AI API KEY - 3 unzensierte Modelle, Free API Key, OpenCode-Setup (BuildWithAI)'; Url='https://www.youtube.com/watch?v=IkOYdDwIjB4'; Duration=0 }) + @($vids)
+            }
             if ($vids.Count -eq 0) { Write-Host '  Keine Videos gefunden (yt-dlp fehlt oder offline).' -ForegroundColor Yellow; Read-SysPilotChoice 'Weiter' | Out-Null; continue }
             $vitems = foreach ($v in $vids) {
                 $d = if ($v.Duration -and $v.Duration -gt 0) { "[{0}m{1:D2}s] " -f [int]($v.Duration/60), ($v.Duration%60) } else { '' }
@@ -916,6 +921,7 @@ function Get-SysPilotAiProviderCatalog {
         @{ Name='Mancer';                BaseUrl='https://api.mancer.tech/v1';                       Model='';                   Signup='https://mancer.tech/';                       Note='Unzensierte Modelle, guenstig' },
         @{ Name='Numes';                BaseUrl='https://api.numes.ai/api/v1';                      Model='';                   Signup='https://numes.ai/';                           Note='OpenAI-kompatibler Gateway, :free-Varianten, Routing-Steuerung' },
         @{ Name='SandBase';              BaseUrl='https://api.sandbase.ai/v1';                       Model='deepseek/deepseek-v4.1-flash:free'; Signup='https://www.sandbase.ai/login?redirect=%2Fconsole%2Fkeys'; Note='Ein Key fuer LLMs+Daten-APIs+Sandbox; 100 Calls/Tag frei, kein Credit Card noetig' },
+        @{ Name='OneAIAPIKey';           BaseUrl='https://api.oneaiapikey.com/v1';                   Model='';                   Signup='https://oneaiapikey.com/console/sign-in';     Note='Free-Key: 3M Token+100 Req/Tag, $10 Startguthaben; $5-Plan = 10Mio Token/Tag grosse Modelle; Uncensored-Modelle :free (GLM 5.3/DeepSeek V4.1 Flash/Qwen3.8-27B, 1M Kontext); OpenAI-kompatibel, Anthropic-Endpoint https://api.oneaiapikey.com' },
         @{ Name='Kaggle Models';         BaseUrl='https://www.kaggle.com/api/v1';                     Model='';                   Signup='https://www.kaggle.com/settings/api';      Note='Kein Chat-Endpunkt - Models-API + 30h/Woche Gratis-GPU fuer eigene Modelle' },
         @{ Name='SambaNova';             BaseUrl='https://api.sambanova.ai/v1';                      Model='';                   Signup='https://cloud.sambanova.ai/apis';          Note='Kostenloses Kontingent' },
         @{ Name='Chutes.ai';             BaseUrl='https://llm.chutes.ai/v1';                          Model='';                   Signup='https://chutes.ai/app/settings';           Note='Dezentral, guenstig' },
@@ -3280,6 +3286,68 @@ function Get-SysPilotKiActions {
                    'Cumiland gebaut, installiert und gestartet.'
                } finally { Pop-Location }
            } }
+        @{ Id='windows-guides'; Label='Windows-Tipps & HowTos (Repair, Treiber, Tweaks, Boot-USB, Tools)'; Risk='low'; NeedsAdmin=$false
+           Desc='Kuratierte Links: Windows-Repair (DISM/sfc), Tweaking-Tools, Treiber (SDI/DDU/DriverStoreExplorer), DNS/Hosts, Firewall, winget-GUIs, Download-Manager, Ventoy/Rufus/Hirens/MediCat, PuTTY/WinSCP, Cloud-Mounts, Passwort-Tools, Sysinternals.'
+           Run={ Show-SysPilotGuideLinks -Title 'Windows-Tipps & HowTos' -Topic 'windows'; 'Windows-Guides beendet.' } }
+        @{ Id='oneai-opencode-setup'; Label='OneAIAPIKey: OpenCode-Setup (Uncensored-Modelle)'; Risk='medium'; NeedsAdmin=$false
+           Desc='Richtet den OneAIAPIKey-Provider in OpenCode ein (~/.config/opencode/opencode.json, alle Uncensored-Modelle, reasoning:false-Fix gegen "Effort is not supported"), prueft die API-Key-Env-Variable und oeffnet die Key-Seite.'
+           Run={
+               $cfgDir = Join-Path $env:USERPROFILE '.config\opencode'
+               $cfgPath = Join-Path $cfgDir 'opencode.json'
+               $models = [ordered]@{
+                   'nvidia-deepseek-v4-1-flash:free' = @{ name='DeepSeek V4.1 Flash (free)'; reasoning=$false }
+                   'deepseek-v4-flash-0731-1:free' = @{ name='DeepSeek V4 Flash (free)'; reasoning=$false }
+                   'glm-4.7-flash:free' = @{ name='GLM 4.7 Flash (free)'; reasoning=$false }
+                   'glm-4.6v-flash:free' = @{ name='GLM 4.6V Flash (free)'; reasoning=$false }
+                   'qwen3.8-27b-uncensored:free' = @{ name='Qwen3.8 27B Uncensored (free)'; reasoning=$false }
+                   'qwen4-35b-abliterated:free' = @{ name='Qwen4 35B Abliterated (free)'; reasoning=$false }
+                   'dealignai-deepseek-v4.1-flash-uncensored-fp8:free' = @{ name='DeepSeek V4.1 Flash Uncensored (free)'; reasoning=$false }
+                   'dealignai-glm-5.3-flash-uncensored-fp8:free' = @{ name='GLM 5.3 Flash Uncensored (free)'; reasoning=$false }
+                   'dealignai-glm-5.3-uncensored-fp8:free' = @{ name='GLM 5.3 Uncensored (free)'; reasoning=$false }
+                   'laguna-xs-2.1-uncensored:free' = @{ name='Laguna XS 2.1 Uncensored (free)'; reasoning=$false }
+                   'nemotron-3-ultra-550b-a55b-uncensored:free' = @{ name='Nemotron 3 Ultra 550B Uncensored (free)'; reasoning=$false }
+                   'k2-horizon-375b-a23b-uncensored:free' = @{ name='K2 Horizon 375B Uncensored (free)'; reasoning=$false }
+                   'qwen-qwen3.8-27b:free' = @{ name='Qwen3.8 27B (free)'; reasoning=$false }
+                   'gpt-6-luna:free' = @{ name='GPT-6 Luna (free)'; reasoning=$false }
+                   'nvidia-nemotron-3-ultra-550b-a55b-1:free' = @{ name='Nemotron 3 Ultra 550B (free)'; reasoning=$false }
+                   'redhatai-kimi-k3-nvfp4:free' = @{ name='Kimi K3 NVFP4 (free)'; reasoning=$false }
+                   'minimaxai-minimax-m3-1-flash:free' = @{ name='MiniMax M3.1 Flash (free)'; reasoning=$false }
+                   'auto:best' = @{ name='Auto Best (free)'; reasoning=$false }
+                   'auto:cheap' = @{ name='Auto Cheap (free)'; reasoning=$false }
+               }
+               $block = @{
+                   npm = '@ai-sdk/openai-compatible'
+                   name = 'OneAIAPIKey'
+                   options = @{ baseURL = 'https://api.oneaiapikey.com/v1'; apiKey = '{env:ONEAIAPIKEY_API_KEY}' }
+                   models = $models
+               }
+               $cfg = $null
+               if (Test-Path $cfgPath) { try { $cfg = Get-Content $cfgPath -Raw -Encoding UTF8 | ConvertFrom-Json } catch { $cfg = $null } }
+               if (-not $cfg) { $cfg = [pscustomobject]@{} }
+               if (-not $cfg.PSObject.Properties['provider']) { $cfg | Add-Member -NotePropertyName provider -NotePropertyValue ([pscustomobject]@{}) }
+               if (-not $cfg.provider.PSObject.Properties['oneaiapikey']) {
+                   $cfg.provider | Add-Member -NotePropertyName oneaiapikey -NotePropertyValue ([pscustomobject]$block)
+               } else {
+                   $cfg.provider.oneaiapikey = [pscustomobject]$block
+               }
+               if (-not $cfg.PSObject.Properties['model']) { $cfg | Add-Member -NotePropertyName model -NotePropertyValue 'oneaiapikey/nvidia-deepseek-v4-1-flash:free' }
+               if (-not (Test-Path $cfgDir)) { New-Item $cfgDir -ItemType Directory -Force | Out-Null }
+               if (Test-Path $cfgPath) { Copy-Item $cfgPath "$cfgPath.bak-oneai" -Force }
+               [IO.File]::WriteAllText($cfgPath, ($cfg | ConvertTo-Json -Depth 10), (New-Object System.Text.UTF8Encoding($false)))
+               $hasKey = [bool][Environment]::GetEnvironmentVariable('ONEAIAPIKEY_API_KEY','User')
+               $msg = @()
+               $msg += "OpenCode-Config geschrieben: $cfgPath (Provider oneaiapikey, $($models.Count) Modelle, reasoning:false-Fix aktiv. Backup: .bak-oneai)"
+               if ($hasKey) {
+                   $msg += 'API-Key-Env-Variable ONEAIAPIKEY_API_KEY ist gesetzt - alles bereit.'
+               } else {
+                   try { Start-Process 'https://oneaiapikey.com/console/keys' } catch {}
+                   $msg += 'KEIN API-Key gefunden - Key-Seite wurde im Browser geoeffnet.'
+                   $msg += 'ADHS-Schritte: 1) Auf der Seite einloggen/Key anlegen (sk-...). 2) Key an Herbert schicken ODER selbst ausfuehren:'
+                   $msg += '   [Environment]::SetEnvironmentVariable(''ONEAIAPIKEY_API_KEY'',''sk-DEIN-KEY'',''User'')'
+                   $msg += '3) opencode neu starten - Modellwahl z.B. opencode run --model oneaiapikey/qwen3.8-27b-uncensored:free'
+               }
+               $msg -join "`n"
+           } }
         @{ Id='tv-setup'; Label='TV/Mobil-Setup (Android TV/Fire TV/Smartphone/Tablet: Debloat, Sideload, Apps)'; Risk='medium'; NeedsAdmin=$false
            Desc='ADB-Verbindung (IP/Pairing/Port 5555), CleanYourTV-aehnlicher Debloat via pm disable-user (reversibel + Backup), APK-Sideload, KodiRoll/VYPN/SquiffNet/StreamFlix-Katalog, Launcher, Fire-TV-Downloader-Codes, TroyPoint/F-Droid/Obtainium/Aurora/APKMirror-Quellen. Smartphone/Tablet: Android via ADB identisch; iOS nur ueber AltStore PAL/SideStore moeglich (Apple-Signatur 7 Tage, kein direktes APK).'
            Run={ Show-SysPilotTvSetup; 'TV/Mobil-Setup geoeffnet.' } }
@@ -3701,11 +3769,12 @@ KI-PROVIDER / HERBERT:
         @'
 API-KEYS / PROVIDER-SETUP (PROAKTIV - Herbert schlaegt das von selbst vor):
 - Wenn der Chat nicht funktioniert, kein Provider konfiguriert ist oder der Nutzer nach 'KI-Schluessel', 'API-Key', 'Provider einrichten' oder 'kostenloses KI-Modell' fragt: SCHLAGE AKTIV vor, GEMEINSAM einen kostenlosen Key anzulegen - nicht nur erklaeren. Konkreter naechster Schritt statt Theorie.
-- EMPFOHLENE Einsteiger (kostenlos, Stand 2026): Groq (sehr schnell, console.groq.com/keys), Google Gemini AI Studio (grosszuegiges Freikontingent, aistudio.google.com/apikey), OpenRouter (ein Key fuer viele :free-Modelle), GitHub Models (GitHub-Account), Mistral, Cerebras. Pollinations braucht GAR KEINEN Key (laeuft automatisch als Fallback).
+- EMPFOHLENE Einsteiger (kostenlos, Stand 2026): Groq (sehr schnell, console.groq.com/keys), Google Gemini AI Studio (grosszuegiges Freikontingent, aistudio.google.com/apikey), OpenRouter (ein Key fuer viele :free-Modelle), GitHub Models (GitHub-Account), Mistral, Cerebras. Unzensiert+kostenlos: OneAIAPIKey (oneaiapikey.com, 3M Token+100 Req/Tag, GLM/DeepSeek/Qwen unzensored). Pollinations braucht GAR KEINEN Key (laeuft automatisch als Fallback).
 - Ablauf: Signup-Link oeffnen -> User erstellt Account/Key -> Key in SysPilot einfuegen -> SysPilot testet automatisch. Keys werden DPAPI-verschluesselt in der SysPilot-Config gespeichert UND als .txt-Backup in Dokumente\api keys\ abgelegt (OneDrive-Dokumente!) - SysPilot findet sie dort beim naechsten Start automatisch wieder (Auto-Import).
 - Bei neuen/Trend-Providern (z.B. in YouTube-Videos oder News erwaehnt): erst pruefen ob ein OpenAI-kompatibler /v1-Endpoint existiert, dann ueber QuickKeySetup 'Eigener Endpoint' eintragen. Nie Keys erfinden - nur echte, gepruefte Endpunkte.
 - YOUTUBE-VIDEO mit API-Key-Anleitung (User postet z.B. 'Free X API Key Setup'-Link): Transkript holen (Get-SysPilotYoutubeTranscript), Provider-Name + Base-URL + Model-ID + Signup-Link extrahieren, Signup-Seite oeffnen, Provider in ai-assist.json eintragen (Save-SysPilotAiProviderEntry) und danach auf den Key warten - Key eintragen sobald vorhanden. Beispiel umgesetzt: SandBase (deepseek-v4.1-flash:free, 100 Calls/Tag gratis) aus Video g-BKrnaNDE8.
 - VIDEO-TIPPS (immer Platzen frei lassen!): Zu drei Themen gibt es kuratierte YouTube-Vorschlaege via 'ki-video-tips' bzw. KI-News & Intel-Menue > [V]: (1) 'keys' = Anleitungen wie man KOSTENLOSE API-Keys fuer Provider bekommt (Groq, Gemini, OpenRouter u.a.), (2) 'local' = wie man KI-Modelle lokal laufen laesst (Ollama, GGUF, llama.cpp), (3) 'news' = KI-News-Videos. HALTE IMMER EINEN VORSCHLAGS-PLATZ FREI: wenn der User nach API-Keys, Providers, lokalen Modellen oder KI-News fragt (oder wenn ein Key-Setup ansteht), schlage passendes Video-Tutorial als naechsten Schritt vor - als <<<VORSCHLAG ki-video-tips>>>-Aktion. Videos sind 24h gecacht, Aufruf ist schnell. Nach einem Video kann der Key direkt hier in SysPilot eingetragen werden.
+- ONEAIAPIKEY + OPENCODE (Setup ist bei diesem User BEREITS erledigt - nur referenzieren/aendern, nicht doppelt einrichten): oneaiapikey.com, OpenAI-kompatibel https://api.oneaiapikey.com/v1 (Anthropic: https://api.oneaiapikey.com). Key anlegen unter https://oneaiapikey.com/console/keys (Login noetig). DEAL-BEWERTUNG des Users: $5-Plan = 10 Mio Token/Tag fuer grosse Modelle + Uncensored-Modelle :free quasi unbegrenzt - zu diesen Konditionen ein richtig guter Deal, diesen Deal erwaehnen wenn's um guenstige/unzensierte KI geht. Free-Tier: 3M Token+100 Req/Tag, $10 Startguthaben, Reset 05:30 IST. UN-CENSORED-MODELLE (:free): qwen3.8-27b-uncensored, qwen4-35b-abliterated, dealignai-deepseek-v4.1-flash-uncensored-fp8, dealignai-glm-5.3-flash-uncensored-fp8, dealignai-glm-5.3-uncensored-fp8, laguna-xs-2.1-uncensored, nemotron-3-ultra-550b-a55b-uncensored, k2-horizon-375b-a23b-uncensored. OPENCODE-EINRICHTUNG (ADHS-Kurzanleitung fuer den User): 1) opencode installieren (winget install Anomaly.OpenCode ODER npm i -g opencode-ai; Desktop: Anomaly.OpenCode.Desktop), 2) API-Key als User-Env-Variable setzen: [Environment]::SetEnvironmentVariable('ONEAIAPIKEY_API_KEY','sk-...','User'), 3) ~/.config/opencode/opencode.json: provider 'oneaiapikey' mit npm '@ai-sdk/openai-compatible', options.baseURL + apiKey '{env:ONEAIAPIKEY_API_KEY}', models-Map, 4) WICHTIG reasoning:false auf jedem Modell - sonst schickt OpenCode reasoning_effort mit und das Gateway wirft 'Effort is not supported', 5) opencode run --model oneaiapikey/<modell>. KiAction 'oneai-opencode-setup' schreibt die komplette Config automatisch (mit allen Uncensored-Modellen) und oeffnet die Key-Seite falls kein Key da ist - DIESE ACTION bei Setup-Wuenschen anbieten. OpenCode-Installation selbst: KI-Tools-Katalog (ki-apps) bietet 'OpenCode' per winget (Anomaly.OpenCode); nach erfolgreicher Installation fragt das Menu automatisch, ob der OneAIAPIKey-Provider eingerichtet werden soll - also bei 'installier mir opencode' einfach auf ki-apps verweisen. Der Key liegt zusaetzlich als .txt in Dokumente\api keys\OneAIAPIKey.txt (OneDrive) und als DPAPI-Provider in ai-assist.json - nie im Chat wiederholen.
 - Hilfs-Aktionen: 'ki-setup' (kompletter Assistent), 'ki-keys-import' (Key-Dateien suchen+importieren), 'ki-key-setup' (direkte Key-Eingabe), 'ki-video-tips' (YouTube-Tutorial-Vorschlaege).
 '@
         @'
@@ -3788,7 +3857,7 @@ SYS-PILOT-ENTWICKLUNGSMETHODEN (bewaehrte Patterns, ab 0.9.5.3):
 '@
         @'
 RETRO-HANDHELDS / R36S / ROMs / DIABLO-CAM / SAT (Wissensgebiet, Stand 2026-12):
-- WOZU DIE LINKS DA SIND: SysPilot > 'Wissen & Anleitungen' (KiAction 'anleitungen') enthaelt kuratierte Web-Links pro Thema. Bei Fragen zu diesen Themen verweise auf die passenden Links UND biete die passende KiAction an: 'anleitungen' (Hub), 'retro-guides', 'r36s-guides', 'roms-guides', 'camci-guides', 'sat-guides' - als <<<AKTION:ID>>>-Marker. Die Link-Listen enthalten auch EINKAUF-/TEST-/PREIS-/FORUM-Eintraege (idealo-Suche, Testsieger, Hersteller-Foren) - bei Kauffragen zuerst Test+Preis, dann Forum.
+- WOZU DIE LINKS DA SIND: SysPilot > 'Wissen & Anleitungen' (KiAction 'anleitungen') enthaelt kuratierte Web-Links pro Thema. Bei Fragen zu diesen Themen verweise auf die passenden Links UND biete die passende KiAction an: 'anleitungen' (Hub), 'retro-guides', 'r36s-guides', 'roms-guides', 'camci-guides', 'sat-guides', 'windows-guides' - als <<<AKTION:ID>>>-Marker. Die Link-Listen enthalten auch EINKAUF-/TEST-/PREIS-/FORUM-Eintraege (idealo-Suche, Testsieger, Hersteller-Foren) - bei Kauffragen zuerst Test+Preis, dann Forum.
 - SAT-SCHUESSEL / DVB-S2 (Selbstmontage, ADHS-tauglich): Reihenfolge IMMER: 1) Standort mit freier Sued-Sicht waehlen (>=30° Elevation, Hindernisse = Sendeschluss), 2) Mast SENKRECHT montieren (Wasserwaage in 2 Richtungen - schiefer Mast = unmoegliche Ausrichtung, haeufigster Fehler), 3) Schuessel grob auf Azimut+Elevation, 4) LNB/Kabel, 5) Feinjustierung mit Receiver-Signalanzeige oder Satfinder. Empfohlene Anleitungen: satfinder.app (10 Schritte), satking.de, meinhausshop-Magazin, ASTRA-DIY. Motor-Drehanlage: erst DiSEqC-Motor + senkrechter Mast, dann Schuessel - Digital-Fernsehen-Workshop. TESTS/Produkte: Wave-Frontier-Torodial (T90-Nachfolger, Multi-Sat-Spiegel, testberichte.de 'gut'), TechniSat Multytenne (4 Positionen, 45cm, satvision-Test), Multi-Beam-Tests sat4all-PDF. Forum: community.sat4all.com. PREIS: idealo-Suche 'satellitenschüssel'.
 - STARLINK (KEIN DVB-S2 - eigener Topic!): Aktuelle Kits (V4/Mini) haben KEINEN Motor - einmalig von Hand ausrichten via App (Störungs-Tool zeigt Ausrichtungsbedarf, ~5° genau, Wind kann verrutschen). Reihenfolge: App laden -> Platz mit freier Himmelssicht (App-Tool prueft) -> Ständer aufstellen -> Kabel (Verriegelung OBEN in Antenne, Kraft-Zug loest) -> Netzteil/Router -> App -> Ausrichtung. Offizielle DE-PDFs: starlink.com/public-files/installation_guide_*. Hilfestellung: orbitmeter.com/de-de/starlink-einrichten. NICHT mit SAT-Equipment mischen - komplett anderes System, kein Receiver noetig.
 - RETRO-HANDHELDS (Anbernic RG35XX/40XX, TrimUI, GPD, Powkiddy, Miyoo u.a.): Die Firmware liegt komplett auf der microSD - Firmwarewechsel = Karte tauschen, Geraet bleibt unberuehrt. Drei Haupt-Firmwares: muOS (schnell, schlank, RetroArch-basiert, H700-Anbernic-Standard), KNULLI (Batocera-Basis, EmulationStation-Frontend, Boxart/RetroAchievements/OTA-Updates), ArkOS/dArkOS (ESP32/Clone-Devices wie R36S). Empfehlung: Anfaenger -> Stock-OS oder muOS, Feature-Fan -> KNULLI. Vergleichstabellen: handhelds.wiki + symbuzzer/anbernic-h700-fw-comparing auf GitHub.
@@ -3806,6 +3875,23 @@ TV-APPS CUMILAND + RUMBLAND (eigene Android-TV-Apps des Users, Stand 2026-12):
 - SELF-UPDATE (seit 0.1.8/0.1.9): Beide Apps haben UpdateChecker+UpdateProvider - Check gegen api.github.com/releases/latest beim Start + Settings-Button, Download in cacheDir, Install via eigenem ContentProvider + REQUEST_INSTALL_PACKAGES. Wenn User 'App aktualisieren' will: erst GitHub-Release pruefen, dann EITHER App-interner Update-Dialog nutzen ODER adb install -r der neuen APK.
 - KANN ICH (KiActions): 'tv-apps-status' (geraete + Versionen vs. GitHub-Releases vergleichen), 'rumbland-deploy' / 'cumiland-deploy' (build.ps1 + adb install + Neustart, Risk medium wegen TV-Zugriff). Wenn User an den Apps etwas aendern will: Code liegt in den oben genannten Ordnern, Konventionen in deren AGENTS.md lesen (verbindlich!).
 - ACHTUNG: Beide AGENTS.md enthalten verbindliche Regeln (z.B. Rumbland: Video-Details IMMER api=7-HLS-Pfad, Cookie-Jar Pflicht, TLS-Fingerprint-Faelle). Vor Aenderungen IMMER die jeweilige AGENTS.md lesen.
+'@
+        @'
+WINDOWS-TIPPS & HOWTOS (Problem -> Loesung, ADHS-tauglich, Stand 2026-12):
+- GRUNDREGEL ADHS: Erst das PROBLEM benennen, dann DREI bis fuenf nummerierte Schritte, je Schritt EIN Werkzeug/eine Aktion. Nie mehr als noetig erklaeren. Bei Unsicherheit den naechsten Diagnose-Schritt geben statt raten. Bei 'kaputter PC' IMMER zuerst fragen: Windows-Problem, Hardware, oder Installer/Download?
+- ERST SYSPILOT-EIGENES (vor externen Tools!): SysPilot hat bereits Module fuer die haeufigsten Windows-Faelle - System-Reparatur, Netzwerk-Reparatur (14 Fixes: Winsock/DNS/IP-Reset/Proxy-Reset wie Complete Internet Repair), Hosts-Editor, DNS-Manager, Smart Drivers, Power Plans, Cleanup/Storage, Bloatware-Entferner, TweakStudio/SystemTuning, Software-Update-Center, Paketmanager (UniGetUI/Komistore), Portable Tools, VirusTotal-Scan, WizTree, Prozess-Manager, Deinstallations-Manager, PrivacyFix. Bei passenden Problemen DIESE zuerst vorschlagen (Toolbox/GUI erreichbar) - spart Download+Bloatware-Risiko.
+- REPARATUR (Windows kaputt/langsam): Reihenfolge 1) DISM /Online /Cleanup-Image /RestoreHealth (Admin-CMD), 2) sfc /scannow, 3) chkdsk. Erst danach Tools. Externe Helfer: Microsoft PC Manager (Store, offizielle MS-App), Windows Repair (tweaking.com), Hiren's BootCD PE + MediCat USB (bootfaehige Rettung, Ventoy/Rufus zum Beschreiben). MSI/Installations-Probleme -> Windows-ISO von microsoft.com/software-download/windows11 (nie inoffizielle ISOs).
+- TREIBER: IMMER Herstellerseite oder Windows Update zuerst. Nur wenn's gar nicht anders geht: Snappy Driver Installer (offline!), DriversCloud (nach Hardware-ID), Driver Store Explorer (alte Treiber aufraeumen). GPU-Treiberwechsel: DDU (Display Driver Uninstaller) im Safe Mode. Vorsicht bei 'Driver Booster/IObit'-Artigen Auto-Updatern - oft Paywall+Bundware, rarely noetig.
+- TWEAKS/CLEANER: Simple System Tweaker + Winaero Tweaker (Startmenue/Taskleiste/Explorer) + Ultimate Windows Tweaker 5 sind die seriösen Kostenlosen. 'Registry-Cleaner' und 'PC-Boost-Optimizer' sind zu 95% unnötig bis Schaeden machend - lieber Autostart aufraeumen (Autoruns), Startup-Apps pruefen, Storage-Cleanup. Nie 'Optimierer' installieren die registry 'saeubern' - das ist Querei.
+- DNS/NETZWERK: DNS-Changer (Zaczero, Open Source) fuer schnelles Umstellen Cloudflare/Google/etc. DNS-Hopf-Test bei 'Seite lädt nicht': nslookup <domain> + ping. Hosts-Datei: SysPilot-HostsEditor oder HostsMan (mit Backups!) oder PowerToys Hosts File Editor. Firewall: simplewall (Open Source, Rule-Editor) oder Windows-Firewall-Control; DefenderUI macht den Defender wie Security Center. 'Internet funktioniert nicht': erst NetworkRepair-Modul (14 Fixes) probieren.
+- PACKETE INSTALLIEREN: winget ist Standard (winget install <id>, winget upgrade --all). GUIs: UniGetUI (winget+scoop+choco), HandyWinGet (einfach). Chocolatey fuer APT-artige Skripte. Portable Tools: SysPilot-PortableTools + PortableApps.com.
+- DOWNLOADS: Free Download Manager (Segment-Downloads, Browser-Integration) oder aria2 (SysPilot nutzt es). JDownloader2 fuer Filehoster/Usenet-artige Quellen.
+- BOOT-USB/RETTUNG: Ventoy (ISO einfach auf FAT32-USB kopieren, Multi-ISO) > Rufus (einzelne ISO) > YUMI. Rettungs-ISOs: Hiren's BootCD PE (Windows-Tools), MediCat USB (Linux-Multiboot), KNOPPIX, Easy2Boot für PE-Sammlungen. Secure-Boot-Falle: Ventoy ab 1.0.76 laeuft mit Secure Boot, aeltere Versionen nicht.
+- PASSWOERTER/ZUGANG: Vergessenes Windows-Passwort -> Kon-boot (Boot-USB, offline) oder Ophcrack (Hash). WLAN-Passwort anzeigen: netsh wlan show profile name=<ssid> key=clear. Passwort-Manager: KeePass (offline, DB-Datei) oder Bitwarden (Sync). Windows Hello-Probleme: erst Webcam-Treiber (HP TrueVision o.ae.), dann Windows Hello neu einrichten.
+- SSH/REMOTE: PuTTY (SSH/Telnet), WinSCP (SFTP-Dateien), SuperPuTTY (mehrere Sessions+Tabs), mintty (besseres Terminal), TightVNC für Screen-Sharing. FileZilla fuer FTP.
+- CLOUD-LAUFWEKE: RaiDrive (GUI, OneDrive/Google/Dropbox/Dropbox/etc als Laufwerk), rclone (Konsolen-Monster, WebDAV/Mount/S3), Visual Subst fuer Ordner->Laufwerk ohne Admin. OneDrive als Netzlaufwerk: WebDAV (siehe giga-Anleitung im Link-Topic).
+- AUTOSTART/DEEP-DIVE: Sysinternals (Microsoft, gratis): Autoruns = ALLE Autostarts, Process Explorer = Task-Manager auf Steroiden, Process Monitor = Dateizugriffe, TCPView = Verbindungen. UninstallView/BCUninstaller fuer gruendliche Deinstallation. WizTree = schnellster Datentraeger-Scan.
+- WICHTIG ADHS: Bei 'PC langsam' nicht sofort Tools installieren - erst Autostart+Startup pruefen (SysPilot Startup-Modul), dann Storage-Cleanup, dann Tweak-Tool NUR wenn noetig. Bei 'Treiber-Problem' IMMER Hersteller/Windows Update zuerst, dann DriversCloud. Bei 'Installationsfehler' zuerst Admin-Rechte + DISM/sfc pruefen. Bei 'kein Internet' NetworkRepair (14 Fixes) + DNS umstellen (Cloudflare 1.1.1.1).
 '@
         @'
 ALLGEMEIN (ADHS-gerechte Erklaerart):
@@ -5530,6 +5616,7 @@ function Get-SysPilotAiAppsCatalog {
         @{ Name='text-generation-webui'; Winget='';                     Url='https://github.com/oobabooga/text-generation-webui'; Port='5000'; Desc='Flexibler lokaler Server (git clone + start)' }
         @{ Name='Layla (PapaKoftes)'; Winget='';                        Url='https://github.com/PapaKoftes/Layla'; Port='8000'; Desc='Lokaler persoenlicher AI-Assistent (Python, Web-UI localhost:8000/ui), Approval-Tools + Retrieval-Memory'; Repo='PapaKoftes/Layla'; InstallScript='install\bootstrap.ps1'; UiUrl='http://127.0.0.1:8000/ui' }
         @{ Name='Open WebUI';        Winget='';                         Url='https://github.com/open-webui/open-webui'; Port='3000'; Desc='ChatGPT-artige Web-UI fuer Ollama & OpenAI-APIs'; Repo='open-webui/open-webui'; InstallScript=''; UiUrl='http://localhost:3000' }
+        @{ Name='OpenCode';          Winget='Anomaly.OpenCode';        Url='https://opencode.ai';           Port='';     Desc='Terminal-KI-Coding-Agent (TUI); Provider in ~/.config/opencode/opencode.json - OneAIAPIKey/Uncensored-Modelle fertig konfigurierbar'; Repo='anomalyco/opencode' }
     )
 }
 
@@ -5725,6 +5812,13 @@ function Show-SysPilotAiAppsInstall {
     if ($sel -eq 'models') { Show-SysPilotAiModelFinder; return }
     $r = Install-SysPilotAiApp -App $sel
     Write-Host "  $($r.Message)" -ForegroundColor $(if($r.Ok){'Green'}else{'Red'})
+    if ($sel.Name -eq 'OpenCode' -and $r.Ok) {
+        Write-Host '  OpenCode installiert - OneAIAPIKey-Provider (Uncensored-Modelle) jetzt einrichten?' -ForegroundColor Cyan
+        if (Confirm-SysPilot 'OneAIAPIKey-Provider in OpenCode einrichten?') {
+            $act = @(Get-SysPilotKiActions) | Where-Object { $_.Id -eq 'oneai-opencode-setup' } | Select-Object -First 1
+            if ($act) { try { & $act.Run | ForEach-Object { Write-Host "  $_" -ForegroundColor DarkGray } } catch { Write-Host "  Setup-Fehler: $($_.Exception.Message)" -ForegroundColor Red } }
+        }
+    }
     if ($sel.Port) {
         Write-Host "  Tipp: nach dem Start erscheint '$($sel.Name)' automatisch in den KI-Providern (Port $($sel.Port) wird erkannt)." -ForegroundColor DarkCyan
     }
@@ -15734,6 +15828,41 @@ function Get-SysPilotGuideLinks {
             @{ Label='sat4all Forum (DVB-S/S2 Community)';                                       Url='https://community.sat4all.com/' },
             @{ Label='idealo: Sat-Schluessel Preisvergleich';                                   Url='https://www.idealo.de/preisvergleich/Suche/Preise/satellitensch%C3%BCssel.html' }
         )}
+        'windows' { return @(
+            @{ Label='Windows 11 ISO offiziell (Microsoft Download)';                    Url='https://www.microsoft.com/software-download/windows11' },
+            @{ Label='Windows 11 reparieren (DISM, sfc, Board-Mittel) - giga';            Url='https://www.giga.de/artikel/windows-11-reparieren-so-gehts/' },
+            @{ Label='Windows reparieren mit DISM + sfc (deskmodder Wiki)';               Url='https://www.deskmodder.de/wiki/index.php?title=Windows_11_reparieren_mit_DISM,_sfc_und_anderen_M%C3%B6glichkeiten' },
+            @{ Label='Simple System Tweaker (tweaking.com, Registry-Tweaks)';             Url='https://www.tweaking.com/features/simple-system-tweaker/' },
+            @{ Label='Winaero Tweaker (Startmenue/Taskleiste/Explorer)';                  Url='https://winaero.com/winaero-tweaker/#download' },
+            @{ Label='Ultimate Windows Tweaker 5 (thewindowsclub)';                       Url='https://www.thewindowsclub.com/ultimate-windows-tweaker-5-for-windows-11' },
+            @{ Label='Microsoft PC Manager (Store, offizieller Optimierer)';                    Url='https://apps.microsoft.com/detail/9PM931Z6JQ3' },
+            @{ Label='Snappy Driver Installer (offline Treiber-Installation)';             Url='https://sdi-tool.org/' },
+            @{ Label='Driver Store Explorer (Treiber-Verwaltung GUI)';                    Url='https://github.com/lostindark/DriverStoreExplorer' },
+            @{ Label='DDU Display Driver Uninstaller (grafikkarten-Treiber sauber)';      Url='https://www.computerbase.de/downloads/treiber/grafikkarten/display-driver-uninstaller-ddu/' },
+            @{ Label='DriversCloud (Treiber nach Hardware-ID finden)';                    Url='https://www.driverscloud.com/' },
+            @{ Label='Zaczero DNS Changer (DNS-Switcher Windows)';                        Url='https://github.com/Zaczero/DNSChanger' },
+            @{ Label='HostsMan (Hosts-Datei Editor mit Backups)';                         Url='https://www.abelhadigital.com/hostsman/' },
+            @{ Label='simplewall (Windows-Firewall-Regeln, Open Source)';                  Url='https://github.com/henrypp/simplewall' },
+            @{ Label='DefenderUI (Defender vollstaendig wie Security Center)';             Url='https://www.defenderui.com/' },
+            @{ Label='UniGetUI (GUI fuer winget/scoop/choco)';                             Url='https://github.com/Devolutions/UniGetUI' },
+            @{ Label='HandyWinGet (einfache winget-GUI)';                                  Url='https://github.com/HandyOrg/HandyWinGet' },
+            @{ Label='Free Download Manager (Download-Beschleuniger)';                     Url='https://www.freedownloadmanager.org/de/' },
+            @{ Label='Ventoy (Multi-ISO-Boot-USB, nur ISO kopieren)';                      Url='https://www.ventoy.net/en/download.html' },
+            @{ Label='Rufus (Bootable USB aus ISO)';                                       Url='https://rufus.ie/en/' },
+            @{ Label='Hirens BootCD PE (Rettungs-Windows mit Tools)';                      Url='https://www.hirensbootcd.org/download/' },
+            @{ Label='MediCat USB (Multiboot-Linux-Rettungsstick)';                        Url='https://gbatemp.net/threads/medicat-usb-a-multiboot-linux-usb-for-pc-repair.361577/' },
+            @{ Label='PuTTY (SSH-Client)';                                                Url='https://www.chiark.greenend.org.uk/~sgtatham/putty/latest.html' },
+            @{ Label='WinSCP (SFTP/SCP-Dateitransfer)';                                    Url='https://winscp.net/eng/download.php' },
+            @{ Label='SuperPuTTY (Putty-Verwaltung, Tabs)';                                Url='https://github.com/jimradford/superputty' },
+            @{ Label='RaiDrive (Clouds als Laufwerk: OneDrive/Google/Dropbox)';            Url='https://www.raidrive.com/' },
+            @{ Label='rclone (Cloud-Sync/Konsolen-Mount)';                                 Url='https://rclone.org/' },
+            @{ Label='kon-boot (Passwort-Reset offline via Boot-USB)';                    Url='https://kon-boot.com/de' },
+            @{ Label='Ophcrack (LM/NTLM-Hash-Cracker, offline)';                            Url='https://ophcrack.sourceforge.io/' },
+            @{ Label='Sysinternals Process Explorer (Prozess-Tiefblick)';                  Url='https://learn.microsoft.com/en-us/sysinternals/downloads/process-explorer' },
+            @{ Label='Sysinternals Autoruns (Autostart-Analyse)';                          Url='https://learn.microsoft.com/en-us/sysinternals/downloads/autoruns' },
+            @{ Label='PowerToys (Microsoft-Official: Hosts-Editor, FancyZones uvm.)';      Url='https://learn.microsoft.com/en-us/windows/powertoys/' },
+            @{ Label='PREIS: PC-Reinigung/Tuning-Tools im Vergleich (idealo)';             Url='https://www.idealo.de/preisvergleich/Suche/Preise/pc%20tuning%20software.html' }
+        )}
         default { return @() }
     }
 }
@@ -15777,6 +15906,7 @@ function Show-SysPilotAnleitungenMenu {
             @{ Label='R36S / R36H (ArkOS, dArkOS, WiFi, SD-Tools)';        Color='Yellow'; Tag='r36s' }
             @{ Label='Retro-ROMs & Quellen (legal + Community)';           Color='Yellow'; Tag='roms' }
             @{ Label='Sat-Schuessel/DVB-S2 + Starlink (Montage, T90, Multytenne)'; Color='Green'; Tag='sat' }
+            @{ Label='Windows-Tipps & HowTos (Repair, Treiber, Tweaks, Tools)';     Color='Cyan';   Tag='windows' }
             @{ Label='Zurueck';                                            Color='DarkGray'; Tag='back' }
         )
         $sel = Show-SysPilotArrowMenu -Items $items -Title 'Wissen & Anleitungen' `
@@ -15797,6 +15927,7 @@ function Show-SysPilotAnleitungenMenu {
             'r36s'         { Show-SysPilotGuideLinks -Title 'R36S/R36H - Setup, Firmware & Tools' -Topic 'r36s' }
             'roms'         { Show-SysPilotGuideLinks -Title 'Retro-ROMs - Quellen & Tools'       -Topic 'roms' }
             'sat'          { Show-SysPilotGuideLinks -Title 'Sat/DVB-S2 + Starlink - Anleitungen & Tests' -Topic 'sat' }
+            'windows'      { Show-SysPilotGuideLinks -Title 'Windows-Tipps & HowTos'                -Topic 'windows' }
         }
     }
 }
