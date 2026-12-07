@@ -1,3 +1,119 @@
+# SysPilot 0.9.6.6 beta
+
+## OneAIAPIKey + OpenCode und Windows-Tipps & HowTos
+
+### OneAIAPIKey: Provider überall + OpenCode-Setup per Klick
+
+Der OneAIAPIKey-Provider (oneaiapikey.com, OpenAI-kompatibel,
+3 Mio. Token + 100 Requests/Tag gratis, $5-Plan mit 10 Mio.
+Token/Tag für große Modelle, **8 unzensierte :free-Modelle**)
+ist jetzt in allen KI-Oberflächen eingetragen:
+
+- **OpenCode**: `~/.config/opencode/opencode.json` mit 19
+  Modellen — darunter alle Uncensored-Modelle
+  (qwen3.8-27b-uncensored, qwen4-35b-abliterated,
+  dealignai-glm-5.3-uncensored-fp8,
+  dealignai-deepseek-v4.1-flash-uncensored-fp8,
+  dealignai-glm-5.3-flash-uncensored-fp8,
+  laguna-xs-2.1-uncensored,
+  nemotron-3-ultra-550b-a55b-uncensored,
+  k2-horizon-375b-a23b-uncensored)
+- **`reasoning:false`-Fix**: verhindert den Fehler
+  „Effort is not supported" — OpenCode sendet keine
+  reasoning_effort-Parameter mehr
+- **API-Key** als User-Env-Variable `ONEAIAPIKEY_API_KEY`
+  (persistent, kein Klartext in der Config)
+- **FreeLLMAPI**: api_keys-Eintrag (key_id 92, AES-256-GCM
+  wie die anderen syspilot-sync-Provider) + 21 Modelle
+- **OmniRoute**: provider_nodes + provider_connections
+  (`syspilot/OneAIAPIKey`, `enc:v1:`-AES-256-GCM wie die
+  übrigen Einträge, scrypt-Key-Ableitung aus
+  STORAGE_ENCRYPTION_KEY)
+- **SysPilot-Provider-Katalog**: 3 Einträge aktualisiert
+  (Deal-Bewertung, Anthropic-Endpoint, Uncensored-Liste)
+
+### KiAction `oneai-opencode-setup`
+
+Herbert kann den kompletten OpenCode-Provider per Klick
+einrichten:
+
+1. Schreibt `opencode.json` automatisch (idempotent,
+   Backup `.bak-oneai`, **UTF-8 ohne BOM** — BOM hätte die
+   JSON-Config für opencode unlesbar gemacht)
+2. Alle 19 Modelle mit `reasoning:false`
+3. Prüft `ONEAIAPIKEY_API_KEY` — fehlt sie, öffnet
+   `oneaiapikey.com/console/keys` und gibt eine
+   ADHS-5-Schritte-Anleitung aus
+4. Live verifiziert: Config geschrieben, opencode
+   `run`-Aufrufe auf zwei Uncensored-Modellen → OK
+
+### OpenCode im KI-Tool-Katalog
+
+`ki-apps` / „KI-Tools installieren" bietet jetzt **OpenCode**
+(`winget install Anomaly.OpenCode`). Nach erfolgreicher
+Installation fragt das Menü automatisch, ob der
+OneAIAPIKey-Provider eingerichtet werden soll — direkt
+durchklickbar.
+
+### Video-Tipps: OneAIAPIKey-Tutorial gepinnt
+
+Das BuildWithAI-YouTube-Video „3 Uncensored AI Models with
+FREE API Key | OpenCode" (`IkOYdDwIjB4`) ist der erste
+Eintrag in der Kategorie „Free API Keys".
+
+### Neues Guide-Thema: Windows-Tipps & HowTos (33 Links)
+
+Ausgewertet wurden die eigenen Browser-Lesezeichen
+(Chrome + Edge, ~10.000 Einträge, 4.945 unique) — darunter
+der dedizierte Ordner „WINDOWS HOWTO" mit 1.113 Links.
+Kuratiert wurden 33 Links in 10 Bereichen:
+
+- **Reparatur**: DISM/sfc-Anleitungen, Microsoft PC Manager,
+  Hirens BootCD PE, MediCat USB, offizielle Windows-11-ISO
+- **Treiber**: Snappy Driver Installer, Driver Store
+  Explorer, DDU, DriversCloud
+- **Tweaks**: Simple System Tweaker, Winaero Tweaker,
+  Ultimate Windows Tweaker 5
+- **DNS/Hosts**: Zaczero DNS Changer, HostsMan,
+  PowerToys Hosts File Editor
+- **Firewall**: simplewall, DefenderUI
+- **Pakete**: UniGetUI, HandyWinGet, Chocolatey
+- **Downloads**: Free Download Manager
+- **Boot/USB**: Ventoy, Rufus, Easy2Boot
+- **SSH/Remote**: PuTTY, WinSCP, SuperPuTTY, mintty
+- **Cloud/Passwort/Analyse**: RaiDrive, rclone,
+  kon-boot, Ophcrack, Sysinternals (Autoruns, Process
+  Explorer), Everything, PowerToys
+
+### KiAction `windows-guides` + Hub = 15 Themen
+
+Der Wissens-Hub „Anleitungen" hat jetzt **15 Themen** —
+neu: Windows-Tipps & HowTos. Herbert bietet die Links per
+Klick-Button an (`<<<AKTION:windows-guides>>>`).
+
+### Herbert-Wissensblock „Windows-Tipps & HowTos"
+
+Neuer Wissensbereich für typische Windows-Probleme:
+
+- **ADHS-Grundregel**: Problem benennen → 3–5 nummerierte
+  Schritte → ein Werkzeug pro Schritt
+- **Erst SysPilot-eigenes**: Querverweis auf ~20 passende
+  Module (System-Reparatur, Netzwerk-Reparatur mit 14
+  Fixes, Hosts-Editor, DNS-Manager, Smart Drivers,
+  Power Plans, Cleanup, TweakStudio, Software-Update-
+  Center, Paketmanager, Portable Tools, VirusTotal,
+  WizTree, Startup, PrivacyFix u.a.)
+- **Problem→Tool-Mapping**: Repair-Reihenfolge
+  (DISM→sfc→chkdsk), Treiber-Hierarchie (Hersteller →
+  Windows Update → DriversCloud → SDI → DDU nur Safe Mode),
+  DNS/Hosts/Firewall, Paketmanager, Downloads, Boot-USB
+  (Ventoy > Rufus, Secure-Boot-Falle), Passwort-Reset,
+  SSH-Remote, Cloud-Laufwerke, Autostart-Tiefblick
+- **Ehrlichkeits-Regeln**: Registry-Cleaner und
+  „PC-Boost"-Optimizer meist unnötig bis schädlich;
+  Driver-Updater (IObit & Co.) = Paywall + Bundware;
+  „PC langsam" → erst Autostart + Storage prüfen
+
 # SysPilot 0.9.6.5 beta
 
 ## Herbert kennt die TV-Apps: Cumiland + Rumbland

@@ -1,5 +1,24 @@
 # SysPilot — Roadmap
 
+## Version 0.9.6.6
+
+- ✅ **OneAIAPIKey überall**: OpenCode (19 Modelle, 8
+  Uncensored, reasoning:false-Fix), FreeLLMAPI (key_id 92,
+  21 Modelle), OmniRoute (provider_node + connection,
+  enc:v1:-Verschlüsselung), SysPilot-Katalog aktualisiert
+- ✅ **KiAction `oneai-opencode-setup`**: schreibt opencode.json
+  automatisch (BOM-frei, Backup), Key-Check + Key-Seite,
+  ADHS-Anleitung — live verifiziert
+- ✅ **OpenCode im ki-apps-Katalog** (Anomaly.OpenCode) +
+  Post-Install-Setup-Frage
+- ✅ **Video-Tipps**: BuildWithAI-OneAIAPIKey-Video gepinnt
+- ✅ **Windows-Tipps & HowTos**: Guide-Topic `windows`
+  (33 Links aus Browser-Bookmarks), Hub = 15 Themen
+- ✅ **KiAction `windows-guides`** + Herbert-Wissensblock
+  (Problem→Tool-Mapping, SysPilot-Modul-Querverweise,
+  Ehrlichkeits-Regeln)
+- ✅ `version.txt` = 0.9.6.6
+
 ## Version 0.9.6.5
 
 - ✅ **Herbert-Wissen „TV-Apps"**: Cumiland + Rumbland komplett

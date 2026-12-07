@@ -1,4 +1,4 @@
-# SysPilot 0.9.6.5 beta — Dein intelligenter PC-Autopilot
+# SysPilot 0.9.6.6 beta — Dein intelligenter PC-Autopilot
 
 Kostenlose, offene Alternative zu Camomile Pro — aber cleverer und mit mehr Funktionen.
 Reines PowerShell, bewusst keine Electron-App: klein und schlank, ohne Telemetrie,
@@ -146,6 +146,63 @@ diese Seite hier der richtige Einstieg; die Notes sind für alle,
 die den Fortschritt von Version zu Version verfolgen wollen.
 
 ---
+
+## Version 0.9.6.6 beta
+
+### Was ist neu? (OneAIAPIKey + OpenCode, Windows-Tipps & HowTos)
+
+- **OneAIAPIKey komplett eingerichtet**: Der Provider ist jetzt
+  in **OpenCode**, **FreeLLMAPI**, **OmniRoute** und im
+  SysPilot-Provider-Katalog drin — mit allen **8 unzensierten
+  Modellen** (Qwen3.8-27B Uncensored, Qwen4-35B Abliterated,
+  GLM-5.3/DeepSeek-V4.1 Uncensored, K2-Horizon-375B,
+  Nemotron-3-Ultra-550B Uncensored u.a.). Kostenlose 3-Mio-
+  Token/Tag-Modelle plus der stark empfohlene $5-Plan mit
+  10 Mio Token/Tag für die großen Modelle — zu diesen Konditionen
+  ein echtes Schnäppchen.
+- **KiAction `oneai-opencode-setup`**: Herbert richtet den
+  kompletten OpenCode-Provider per Klick ein — schreibt
+  `opencode.json` mit allen 19 Modellen, baut den
+  `reasoning:false`-Fix gegen den „Effort is not supported"-
+  Fehler ein (BOM-frei!), prüft die API-Key-Umgebungsvariable
+  und öffnet die Key-Seite, falls noch kein Key vorhanden ist.
+  Dazu gibt es eine klare ADHS-Schritt-für-Schritt-Anleitung.
+- **OpenCode im KI-Tool-Katalog**: `ki-apps` bietet OpenCode
+  jetzt per winget (`Anomaly.OpenCode`) an — und direkt nach der
+  Installation fragt SysPilot, ob der OneAIAPIKey-Provider
+  eingerichtet werden soll.
+- **Neues Wissensgebiet „Windows-Tipps & HowTos"** (33 kuratierte
+  Links aus der eigenen Lesezeichen-Sammlung): Windows-Reparatur
+  (DISM/sfc-Anleitungen), Treiber-Werkzeuge (Snappy Driver
+  Installer, Driver Store Explorer, DDU), Tweaking-Tools
+  (Simple System Tweaker, Winaero, Ultimate Windows Tweaker),
+  DNS/Hosts (Zaczero DNS Changer, HostsMan), Firewall
+  (simplewall, DefenderUI), Paketmanager-GUIs (UniGetUI,
+  HandyWinGet), Download-Manager (Free Download Manager),
+  Boot-USB/Rettung (Ventoy, Rufus, Hirens BootCD PE, MediCat USB),
+  SSH/Remote (PuTTY, WinSCP, SuperPuTTY), Cloud-Laufwerke
+  (RaiDrive, rclone), Passwort-Tools (kon-boot, Ophcrack),
+  Sysinternals (Autoruns, Process Explorer) und mehr.
+- **Herbert-Wissensblock „Windows-Tipps & HowTos"**: Der Assistent
+  kennt jetzt die ADHS-gerechte Regel „Problem benennen →
+  3–5 Schritte → ein Werkzeug pro Schritt" und mappt typische
+  Probleme auf die **richtige Software** — inklusive Querverweis
+  auf die ~20 passenden SysPilot-eigenen Module (System-Reparatur,
+  Netzwerk-Reparatur mit 14 Fixes, Hosts-Editor, DNS-Manager,
+  Smart Drivers, Power Plans, Cleanup, TweakStudio,
+  Software-Update-Center, Paketmanager, Portable Tools,
+  VirusTotal, WizTree u.v.m.). Eingebaut sind auch die
+  Ehrlichkeits-Regeln: Registry-Cleaner und „PC-Boost"-
+  Optimierer sind meist unnötig bis schädlich, Driver-Updater
+  wie IObit sind Paywall-Bundware — lieber Herstellerseite oder
+  Windows Update.
+- **KiAction `windows-guides`**: Herbert bietet die Windows-
+  Anleitungen per Klick-Button an. Der Wissens-Hub umfasst
+  jetzt **15 Themen**.
+- **Video-Tipps**: Das BuildWithAI-YouTube-Tutorial zu
+  OneAIAPIKey (3 unzensierte Modelle, Free-Key, OpenCode-Setup)
+  ist jetzt der gepinnte erste Eintrag in der Kategorie
+  „Free API Keys".
 
 ## Version 0.9.6.5 beta
 
