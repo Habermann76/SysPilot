@@ -1,5 +1,19 @@
 # SysPilot — Roadmap
 
+## Version 0.9.6.3
+
+- ✅ **Wissen & Anleitungen**: Guide-Links-System
+  (`Get-SysPilotGuideLinks`/`Show-SysPilotGuideLinks`) +
+  Hub `Show-SysPilotAnleitungenMenu` in allen 3 Oberflächen
+- ✅ 13 Themen: Bestands-Links (kali, enigma2, androidflash,
+  sideload, netzwerk, powershell, git, medien) + neu
+  vibecoding, camci (Diablo Cam WiFi), retro, r36s, roms
+- ✅ Herbert-Wissensblock (Retro/R36S/ROMs/Diablo-Cam) +
+  5 KiActions (anleitungen, retro-guides, r36s-guides,
+  roms-guides, camci-guides)
+- ✅ Quellen: Browser-Bookmarks + Web-Recherche
+- ✅ `version.txt` = 0.9.6.3
+
 ## Version 0.9.6.2
 
 - ✅ **Team-Wissen direkt erreichbar**: Hauptmenuepunkt

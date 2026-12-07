@@ -1,4 +1,4 @@
-# SysPilot 0.9.6.2 beta — Dein intelligenter PC-Autopilot
+# SysPilot 0.9.6.3 beta — Dein intelligenter PC-Autopilot
 
 Kostenlose, offene Alternative zu Camomile Pro — aber cleverer und mit mehr Funktionen.
 Reines PowerShell, bewusst keine Electron-App: klein und schlank, ohne Telemetrie,
@@ -146,6 +146,31 @@ diese Seite hier der richtige Einstieg; die Notes sind für alle,
 die den Fortschritt von Version zu Version verfolgen wollen.
 
 ---
+
+## Version 0.9.6.3 beta
+
+### Was ist neu? (Wissen & Anleitungen — Guide-Links + Herbert)
+
+- **Neuer Wissens-Hub „Anleitungen"**: 13 Wissensgebiete mit
+  kuratierten Web-Links (gleiches Prinzip wie die
+  Metasploit-Anleitungen): Kali Linux, Enigma2, Android-Flash,
+  Sideload/Apps, Vibe-Coding, Netzwerk/Router, PowerShell,
+  Git, Medien/Streaming — plus neu **Diablo Cam WiFi (CI+)**,
+  **Retro-Handhelds** (muOS/KNULLI/Batocera), **R36S/R36H**
+  (ArkOS/dArkOS, WiFi, SD-Tools) und **Retro-ROM-Quellen**
+  (legale + Community-Quellen)
+- **Drei Oberflächen**: Vollmenü, GUI und Toolbox zeigen den
+  Hub — dazu Verlinkungen aus SecLab, Enigma2-, Android-Flash-
+  und Mobile-Sideload-Menüs
+- **Herbert weiß Bescheid**: neuer Wissensblock mit den
+  wichtigsten Fakten (Firmware auf SD-Karte, R36S-Panel-Falle,
+  ROM-Rechtshinweise, Cardsharing-Risiken) — und bietet die
+  passenden Link-Dialoge per Klick-Button an
+- **5 neue KiActions**: `anleitungen`, `retro-guides`,
+  `r36s-guides`, `roms-guides`, `camci-guides`
+- Quellen: eigene Browser-Bookmarks + gezielte Recherche;
+  ROM-Liste bewusst legal-lastig (Homebrew, Public Domain,
+  eigene Dumps, legale Shop-Sammlungen)
 
 ## Version 0.9.6.2 beta
 

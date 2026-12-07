@@ -97,7 +97,11 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
 - Nicht verwenden: Simultanes $args +=-Füllen
 
 ## Aktuelle Version
-- **0.9.6.2** ist der aktuelle Stand (Team-Wissen/Discord-Bot
+- **0.9.6.3** ist der aktuelle Stand (neu: **Wissen &
+  Anleitungen** — Guide-Links-System + Hub in allen 3
+  Oberflächen, 13 Themen inkl. camci/retro/r36s/roms,
+  Herbert-Wissensblock + 5 KiActions);
+- **0.9.6.2** ist der bisherige Stand (Team-Wissen/Discord-Bot
   direkt erreichbar: Hauptmenue + KI-Menue + `-Tool wissen`);
 - **0.9.6.1** ist der bisherige Stand (neu: **Discord-Bot-
   Setup-Assistent** — Repo+devcontainer per GitHub-API,
@@ -139,6 +143,20 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
   `android-flash`/`enigma2`, ROM-/Image-Quellen, Tools,
   Cardsharing-Info inkl. Rechtshinweise; 10 Herbert-
   Wissenseintraege);
+- **Guide-Links-System** (`Get-SysPilotGuideLinks` /
+  `Show-SysPilotGuideLinks` / `Show-SysPilotAnleitungenMenu`):
+  kuratierte Web+PDF-Anleitungen pro Thema (kali, enigma2,
+  androidflash, sideload, vibecoding, netzwerk, powershell,
+  git, medien, camci, retro, r36s, roms) — gleiches Prinzip
+  wie Metasploit-'links'.
+  camci/retro/r36s/roms aus User-Bookmarks + Web-Recherche
+  (Stand 2026-12); ROM-Liste bewusst legal-lastig.
+  Neue Links NUR in `Get-SysPilotGuideLinks` ergaenzen.
+  Herbert: Wissensblock in Get-SysPilotHerbertKnowledge +
+  KiActions 'anleitungen'/'retro-guides'/'r36s-guides'/
+  'roms-guides'/'camci-guides' (öffnen die Link-Dialoge).
+  Verlinkt in SecLab (kalilinks), Enigma2Menu, AndroidFlashMenu,
+  MobileSideload + eigener Hub `anleitungen` (3 Oberflaechen).
 - **0.9.5.12** ist der bisherige Stand (neu: **Metasploit-
   Manager** — `Show-SysPilotMetasploitMenu` mit Install
   (Win-Installer/Kali-WSL/Docker), msfconsole-Start,

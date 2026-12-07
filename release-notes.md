@@ -1,3 +1,53 @@
+# SysPilot 0.9.6.3 beta
+
+## Wissen & Anleitungen: Guide-Links-System + Herbert-Integration
+
+### Neuer Wissens-Hub „Anleitungen"
+
+- `Get-SysPilotGuideLinks` / `Show-SysPilotGuideLinks`:
+  kuratierte Web-Link-Listen pro Thema - gleiches bewährtes
+  Prinzip wie die Metaskript-Anleitungen (Eintrag = Label +
+  URL, Enter öffnet Browser)
+- `Show-SysPilotAnleitungenMenu`: zentraler Hub über alle
+  Wissensgebiete, erreichbar in **allen drei Oberflächen**
+  (Vollmenü, GUI, Toolbox) plus Querverweise aus den Menüs
+  SecLab, Enigma2, Android-Flash und Mobile-Sideload
+
+### 13 Wissensgebiete
+
+- **Technik**: Kali Linux (Docs, WSL, Wargames), Enigma2
+  (Images, Flash, EPG, Foren), Android-Flash (Platform-Tools,
+  TWRP, ROMs), Sideload & Apps (F-Droid, Obtainium,
+  APKMirror, iOS-Seite), Netzwerk & Router (OpenWrt,
+  GL.iNet, Pi-hole, WireGuard), PowerShell, Git,
+  Medien & Streaming (Jellyfin, Kodi, ffmpeg)
+- **Neu — Vibe-Coding**: Crash-Kurs-Ressourcen, Copilot/Cline/
+  Cursor/Ollama, lokale Modelle
+- **Neu — Retro & Games** (aus Browser-Bookmarks + Recherche):
+  - **Diablo Cam WiFi / CI+**: Shop, Einsteiger-FAQ,
+    CCcam/Oscam-Setup-Threads, Hardware-Fakten
+  - **Retro-Handhelds**: handhelds.wiki, muOS, KNULLI,
+    Batocera, RetroPie, Firmware-Vergleiche, ScreenScraper
+  - **R36S/R36H**: XNL-Anleitungen (ArkOS/dArkOS, günstiges
+    WiFi, RTL8188FTV-Treiber), ArkOS-R3XS, USBImager,
+    Win32 Disk Imager, Paragon ExtFS
+  - **Retro-ROMs**: legal-lastige Quellen (Recalbox-Wiki,
+    archive.org Homebrew, MAME Free ROMs, itch.io) +
+    Community-Quellen (Planet Emulation, RetroMania, RetroX,
+    Arcade Punks)
+
+### Herbert: Rat und Tat
+
+- Neuer Wissensblock „RETRO-HANDHELDS / R36S / ROMs /
+  DIABLO-CAM": Firmware-auf-SD-Prinzip, R36S-Panel-Falle
+  (falsche DTB = schwarzes Display), SD-Karten-Qualität,
+  ext4/Windows-Falle, USBImager statt balenaEtcher,
+  ROM-Rechtshinweise (nur legale Quellen bewerben),
+  Cardsharing-Risiken beim Diablo Cam
+- **5 neue KiActions** (per Chat als Klick-Button anbietbar):
+  `anleitungen` (Hub), `retro-guides`, `r36s-guides`,
+  `roms-guides`, `camci-guides`
+
 # SysPilot 0.9.6.2 beta
 
 ## Team-Wissen + Discord-Bot direkt erreichbar
