@@ -97,8 +97,11 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
 - Nicht verwenden: Simultanes $args +=-Füllen
 
 ## Aktuelle Version
-- **0.9.6.3** ist der aktuelle Stand (neu: **Wissen &
-  Anleitungen** — Guide-Links-System + Hub in allen 3
+- **0.9.6.4** ist der aktuelle Stand (neu: **Sat/DVB-S2 +
+  Starlink**-Thema, EINKAUF/TEST/PREIS/FORUM-Links in
+  allen Guide-Themen, KiAction 'sat-guides');
+- **0.9.6.3** ist der bisherige Stand (Wissen &
+  Anleitungen — Guide-Links-System + Hub in allen 3
   Oberflächen, 13 Themen inkl. camci/retro/r36s/roms,
   Herbert-Wissensblock + 5 KiActions);
 - **0.9.6.2** ist der bisherige Stand (Team-Wissen/Discord-Bot

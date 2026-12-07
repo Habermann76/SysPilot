@@ -1,3 +1,57 @@
+# SysPilot 0.9.6.4 beta
+
+## Sat/DVB-S2 + Starlink + Kauf-/Test-/Preis-Links in allen Themen
+
+### Neues Wissensgebiet: Sat-Schüssel / DVB-S2 + Starlink (16 Links)
+
+- **Montage & Ausrichtung (ADHS-tauglich)**: satfinder.app
+  (10-Schritte mit Materialliste + häufigste Fehler),
+  satking.de (5 Schritte), meinhausshop (komplette
+  Inbetriebnahme), ASTRA-DIY (offiziell), Digital-Fernsehen
+  Workshop „Drehanlage richtig aufbauen" (DiSEqC-Motor),
+  netzwelt SAT-Guide Teil 1
+- **Produkte & Tests**: Wave-Frontier-Torodial T90
+  (testberichte.de „gut" — Multi-Sat-Spiegel), TechniSat
+  Multytenne QuattroSat (SATVISION-Test, 4 Positionen
+  auf 45 cm), sat4all Multi-Beam-Test-PDF,
+  satellite-board.de Test-Thread
+- **Starlink (kein DVB-S2!)**: offizielle DE-Montage-PDFs
+  für Standard- und Mini-Kit, orbitmeter Schritt-für-
+  Schritt, Starlink Hilfe-Center — klar getrennt, da
+  Starlink keine Schüssel/Ausrichtung/Receiver im
+  klassischen Sinn hat (App-gesteuerte Feinjustierung)
+- **Forum & Preis**: sat4all-Community, idealo-Suche
+  „satellitenschüssel"
+
+### Kauf-, Test-, Preis- und Forum-Links in allen Themen
+
+- **Retro-Handhelds**: Anbernic-Store, AliExpress-Suche,
+  r36sgamelist-Tests, idealo microSD, r/SBCGaming
+- **R36S/R36H**: AliExpress/Banggood-Suche,
+  Game-Kompatibilität, idealo microSD + USB-WiFi,
+  handhelds.wiki-Forum
+- **Enigma2**: GigaBlue-Shop, eBay Kleinanzeigen,
+  idealo-Receiver-Suche, sat4all, satvision-Tests
+- **Netzwerk**: idealo Router-Kategorie, GL.iNet-Shop,
+  chip.de/pcwelt Router-Tests, idealo Switches
+- **Medien**: idealo NAS + Fire-TV-Sticks, chip.de
+  Streaming-Tests, Kodi-Forum
+- **Diablo-Cam/CI+**: willisat CI-Modul-Abteilung,
+  Amazon-Suche, idealo-Preissuche
+- **Konvention**: Links tragen Label-Prefixe `EINKAUF:`/
+  `TESTS:`/`PREIS:`/`FORUM:`; idealo nur als stabile
+  `/preisvergleich/Suche/Preise/...`-URLs
+
+### Herbert
+
+- Wissensblock erweitert: **Sat-Montage-Reihenfolge**
+  (Standort → senkrechter Mast → grob → LNB → Fein-
+  justierung; schiefer Mast = häufigster Fehler) und
+  **Starlink** (kein DVB-S2, keine Motor-Antenne, einmalig
+  per App ausrichten, ~5° Genauigkeit)
+- Neue KiAction `sat-guides`; Wissens-Hub jetzt **14
+  Themen**
+
 # SysPilot 0.9.6.3 beta
 
 ## Wissen & Anleitungen: Guide-Links-System + Herbert-Integration

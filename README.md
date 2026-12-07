@@ -1,4 +1,4 @@
-# SysPilot 0.9.6.3 beta — Dein intelligenter PC-Autopilot
+# SysPilot 0.9.6.4 beta — Dein intelligenter PC-Autopilot
 
 Kostenlose, offene Alternative zu Camomile Pro — aber cleverer und mit mehr Funktionen.
 Reines PowerShell, bewusst keine Electron-App: klein und schlank, ohne Telemetrie,
@@ -146,6 +146,34 @@ diese Seite hier der richtige Einstieg; die Notes sind für alle,
 die den Fortschritt von Version zu Version verfolgen wollen.
 
 ---
+
+## Version 0.9.6.4 beta
+
+### Was ist neu? (Sat/DVB-S2 + Starlink, Kauf- & Test-Links)
+
+- **Neues Wissensgebiet „Sat / DVB-S2 + Starlink"** (16 Links):
+  Satellitenschüssel selbst montieren und ausrichten —
+  ADHS-taugliche Schritt-für-Schritt-Anleitungen
+  (satfinder.app, satking.de, meinhausshop, ASTRA-DIY,
+  Digital-Fernsehen-Drehanlage-Workshop)
+- **Produkt-Tests & Foren**: Wave-Frontier-Torodial
+  (T90-Nachfolger, Multi-Sat), TechniSat Multytenne
+  (4 Orbitalpositionen auf 45 cm), sat4all-Community,
+  satellite-board-Test-Thread
+- **Starlink**: offizielle deutsche Montage-Anleitungen
+  (Standard + Mini als PDF), Schritt-für-Schritt-Guide,
+  Hilfe-Center — klar als eigenes System neben DVB-S2
+- **Preisvergleich**: idealo-Suche „satellitenschüssel"
+- **Einkauf-, Test-, Preis- und Forum-Links** auch in den
+  übrigen Themen ergänzt: Retro-Handhelds (Anbernic-Store,
+  AliExpress, r/SBCGaming), R36S (Shops, Kompatibilität,
+  Zubehör-Preise), Enigma2 (GigaBlue-Shop, Kleinanzeigen,
+  satvision-Tests), Netzwerk (idealo Router/Switches,
+  chip.de/pcwelt Tests), Medien (NAS, Streaming-Sticks,
+  Kodi-Forum), Diablo-Cam (CI-Modul-Shops)
+- **KiAction `sat-guides`** — der Assistent bietet die
+  Sat-Anleitungen per Klick-Button an; der Wissens-Hub
+  umfasst jetzt **14 Themen**
 
 ## Version 0.9.6.3 beta
 

@@ -1,5 +1,17 @@
 # SysPilot — Roadmap
 
+## Version 0.9.6.4
+
+- ✅ **Sat/DVB-S2 + Starlink**: neues Guide-Links-Thema
+  (16 Links): Montage/Ausrichtung (ADHS-Anleitungen),
+  T90/Torodial- + Multytenne-Tests, Starlink DE-PDFs,
+  sat4all-Forum, idealo-Preis
+- ✅ **EINKAUF/TEST/PREIS/FORUM-Links** in allen Themen
+  (retro, r36s, enigma2, netzwerk, medien, camci)
+- ✅ KiAction `sat-guides`, Hub = 14 Themen
+- ✅ Herbert-Wissen: Sat-Montage-Reihenfolge + Starlink
+- ✅ `version.txt` = 0.9.6.4
+
 ## Version 0.9.6.3
 
 - ✅ **Wissen & Anleitungen**: Guide-Links-System
