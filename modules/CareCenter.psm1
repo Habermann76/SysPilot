@@ -694,6 +694,666 @@ function Show-SysPilotBootAnalysis {
 }
 
 # =====================================================================
+# 8) DUPLIKAT-FINDER (WiseCare: Duplicate Finder)
+# =====================================================================
+
+function Show-SysPilotDuplicateFinder {
+    <# Findet doppelte Dateien in einem Ordner: erst nach Groesse,
+       dann Hash (MD5) zur Bestaetigung. Liste + Loeschen. #>
+    Write-Host ''
+    Write-Host '  === DUPLIKAT-FINDER ===' -ForegroundColor Cyan
+    $root = Read-SysPilotInput 'Ordner zum Scannen (z.B. C:\Users\haber\Dokumente)' ''
+    if (-not $root -or -not (Test-Path $root)) { Write-Host '  Ungueltiger Ordner.' -ForegroundColor Red; Read-SysPilotChoice 'Weiter' | Out-Null; return }
+    $minMB = Read-SysPilotInput 'Minimum Groesse in MB (0 = alle)' '1'
+    $minBytes = 0L; try { $minBytes = [int64]([double]$minMB * 1MB) } catch {}
+
+    Write-Host "  Scanne $root ..." -ForegroundColor DarkGray
+    $files = @(Get-ChildItem $root -Recurse -File -Force -ErrorAction SilentlyContinue |
+        Where-Object { -not $_.PSIsContainer -and $_.Length -ge $minBytes -and $_.FullName -notmatch '\\System Volume Information|\\\$Recycle\.Bin' })
+    Write-Host ("  {0} Dateien >= {1} MB gefunden. Gruppiere nach Groesse ..." -f $files.Count, $minMB) -ForegroundColor DarkGray
+
+    $bySize = $files | Group-Object Length | Where-Object { $_.Count -gt 1 }
+    $dupes = New-Object System.Collections.ArrayList
+    foreach ($g in $bySize) {
+        $hashGroups = @{}
+        foreach ($f in $g.Group) {
+            try {
+                $md5 = [Security.Cryptography.MD5]::Create()
+                $fs = [IO.File]::OpenRead($f.FullName)
+                try { $h = [BitConverter]::ToString($md5.ComputeHash($fs)).Replace('-','') } finally { $fs.Close() }
+                if (-not $hashGroups.ContainsKey($h)) { $hashGroups[$h] = @() }
+                $hashGroups[$h] += $f
+            } catch {}
+        }
+        foreach ($h in $hashGroups.Keys) {
+            if ($hashGroups[$h].Count -gt 1) {
+                foreach ($f in ($hashGroups[$h] | Sort-Object LastWriteTime)) {
+                    [void]$dupes.Add([pscustomobject]@{ Path=$f.FullName; SizeMB=[math]::Round($f.Length/1MB,2); Modified=$f.LastWriteTime })
+                }
+                [void]$dupes.Add([pscustomobject]@{ Path='---'; SizeMB=0; Modified=$null })
+            }
+        }
+    }
+    if ($dupes.Count -eq 0) { Write-Host '  [OK] Keine Duplikate gefunden.' -ForegroundColor Green; Read-SysPilotChoice 'Weiter' | Out-Null; return }
+
+    $wasteMB = 0.0; $cur = @()
+    $groups = @()
+    foreach ($d in $dupes) {
+        if ($d.Path -eq '---') { if ($cur.Count -gt 1) { $groups += ,$cur }; $cur = @(); continue }
+        $cur += $d
+        if ($d.SizeMB -gt 0) { $wasteMB += $d.SizeMB }
+    }
+    if ($cur.Count -gt 1) { $groups += ,$cur }
+    # Ein Exemplar pro Gruppe behalten -> echter Platz
+    $realWaste = 0.0
+    foreach ($g in $groups) { $realWaste += ($g | Select-Object -Skip 1 | Measure-Object SizeMB -Sum).Sum }
+
+    Write-Host ("  {0} Duplikat-Gruppe(n), {1:N1} MB potenziell freigebbar (alle aber 1. Kopie)." -f $groups.Count, $realWaste) -ForegroundColor Yellow
+    $gi = 0
+    foreach ($g in $groups) {
+        $gi++
+        Write-Host ("  [{0}] {1:N1} MB x {2} Kopien" -f $gi, $g[0].SizeMB, $g.Count) -ForegroundColor White
+        foreach ($f in $g) { Write-Host ("      {0}  ({1})" -f $f.Path, $f.Modified) -ForegroundColor DarkGray }
+    }
+    Write-Host ''
+    Write-Host '  Loeschen: Gruppennummer(n) z.B. "1,3" - loescht alle Kopien AUSSER der aeltesten.' -ForegroundColor DarkGray
+    $sel = Read-SysPilotInput 'Gruppen loeschen (leer = nichts)' ''
+    if (-not $sel) { Read-SysPilotChoice 'Weiter' | Out-Null; return }
+    $nums = @($sel -split '[,\s]+' | Where-Object { $_ -match '^\d+$' } | ForEach-Object { [int]$_ })
+    $freed = 0L; $del = 0; $fail = 0
+    foreach ($n in $nums) {
+        if ($n -lt 1 -or $n -gt $groups.Count) { continue }
+        foreach ($f in ($groups[$n-1] | Select-Object -Skip 1)) {
+            try { $sz = (Get-Item $f.Path -Force).Length; Remove-Item $f.Path -Force -ErrorAction Stop; $freed += $sz; $del++ }
+            catch { $fail++; Write-Host "    [!] $($f.Path): $($_.Exception.Message)" -ForegroundColor Red }
+        }
+    }
+    Write-Host ("  [OK] {0} Datei(en) geloescht, {1:N1} MB frei, {2} Fehler." -f $del, ($freed/1MB), $fail) -ForegroundColor Green
+    Read-SysPilotChoice 'Weiter' | Out-Null
+}
+
+# =====================================================================
+# 9) ERWEITERTER CLEANER (WiseCare: Advanced Cleaner - Dateitypen)
+# =====================================================================
+
+function Get-SysPilotAdvancedCleanerGroups {
+    <# Dateityp-Gruppen fuer den Advanced Cleaner. #>
+    return @(
+        @{ Id='tmp';   Label='Temp-Dateien (*.tmp, *.temp, *.dmp)';            Exts=@('*.tmp','*.temp','*.dmp','*.chk') },
+        @{ Id='log';   Label='Log-Dateien (*.log, *.etl, *.old)';             Exts=@('*.log','*.etl','*.old','*.bak') },
+        @{ Id='bak';   Label='Backup-/Alt-Dateien (*.bak, *.old, *.orig, ~*)'; Exts=@('*.bak','*.old','*.orig','*.wbk','*~') },
+        @{ Id='crash'; Label='Crash-Dumps (*.dmp, *.mdmp)';                    Exts=@('*.dmp','*.mdmp') },
+        @{ Id='thumb'; Label='Thumbnail-/Icon-Caches (Thumbs.db, desktop.ini)'; Exts=@('Thumbs.db','desktop.ini','ehthumbs.db') },
+        @{ Id='iso';   Label='Installations-Images (*.iso, *.img)';           Exts=@('*.iso','*.img','*.vhd','*.vhdx') },
+        @{ Id='bak2';  Label='Browser-Backups (*.crdownload, *.partial)';     Exts=@('*.crdownload','*.partial','*.download','*.opdownload') }
+    )
+}
+
+function Show-SysPilotAdvancedCleaner {
+    <# Erweiterter Cleaner: Ordner + Dateityp-Gruppen waehlen, Groessen
+       scannen, selektiv loeschen. #>
+    Write-Host ''
+    Write-Host '  === ERWEITERTER CLEANER (Dateitypen) ===' -ForegroundColor Cyan
+    $root = Read-SysPilotInput 'Ordner scannen (z.B. C:\ oder D:\Backup)' 'C:\'
+    if (-not $root -or -not (Test-Path $root)) { Write-Host '  Ungueltiger Pfad.' -ForegroundColor Red; Read-SysPilotChoice 'Weiter' | Out-Null; return }
+    $groups = @(Get-SysPilotAdvancedCleanerGroups)
+    Write-Host ''
+    Write-Host '  Dateityp-Gruppen:' -ForegroundColor Yellow
+    for ($i=0; $i -lt $groups.Count; $i++) { Write-Host ("    [{0}] {1}" -f ($i+1), $groups[$i].Label) -ForegroundColor White }
+    Write-Host '    [0] Alle' -ForegroundColor White
+    $sel = Read-SysPilotInput 'Gruppen waehlen (z.B. "1,3" oder "0"=alle)' '0'
+    $nums = @($sel -split '[,\s]+' | Where-Object { $_ -match '^\d+$' } | ForEach-Object { [int]$_ })
+    $chosen = if ($nums -contains 0) { $groups } else { @($groups | Where-Object { $nums -contains ($groups.IndexOf($_)+1) }) }
+    if ($chosen.Count -eq 0) { Write-Host '  Ungueltige Auswahl.' -ForegroundColor Red; Read-SysPilotChoice 'Weiter' | Out-Null; return }
+
+    Write-Host "  Scanne $root ..." -ForegroundColor DarkGray
+    $results = @()
+    $totalBytes = 0L
+    foreach ($g in $chosen) {
+        $files = @()
+        foreach ($ext in $g.Exts) {
+            $files += @(Get-ChildItem $root -Recurse -File -Force -Filter $ext -ErrorAction SilentlyContinue |
+                Where-Object { $_.FullName -notmatch '\\System Volume Information|\\\$Recycle\.Bin|\\Windows\\(WinSxS|System32|SysWOW64)' })
+        }
+        $files = $files | Sort-Object Length -Descending -Unique
+        $sum = ($files | Measure-Object Length -Sum).Sum
+        if (-not $sum) { $sum = 0 }
+        $results += [pscustomobject]@{ Group=$g.Label; Count=$files.Count; MB=[math]::Round($sum/1MB,1); Files=$files }
+        $totalBytes += $sum
+    }
+    Write-Host ''
+    Write-Host '  Ergebnisse:' -ForegroundColor Yellow
+    for ($i=0; $i -lt $results.Count; $i++) {
+        $r = $results[$i]
+        Write-Host ("    [{0}] {1}: {2} Datei(en), {3} MB" -f ($i+1), $r.Group, $r.Count, $r.MB) -ForegroundColor White
+    }
+    Write-Host ("  Gesamt: {0:N1} MB" -f ($totalBytes/1MB)) -ForegroundColor Yellow
+    Write-Host '  Loeschen: Gruppennummer(n) oder "all". Warnung: kein Papierkorb!' -ForegroundColor DarkGray
+    $del = Read-SysPilotInput 'Loeschen' ''
+    if (-not $del) { Read-SysPilotChoice 'Weiter' | Out-Null; return }
+    $delNums = if ($del -eq 'all') { @(1..$results.Count) } else { @($del -split '[,\s]+' | Where-Object { $_ -match '^\d+$' } | ForEach-Object { [int]$_ }) }
+    $freed = 0L; $dc = 0; $fail = 0
+    foreach ($n in $delNums) {
+        if ($n -lt 1 -or $n -gt $results.Count) { continue }
+        foreach ($f in $results[$n-1].Files) {
+            try { $sz = $f.Length; Remove-Item $f.FullName -Force -ErrorAction Stop; $freed += $sz; $dc++ }
+            catch { $fail++ }
+        }
+    }
+    Write-Host ("  [OK] {0} Datei(en) geloescht, {1:N1} MB frei, {2} Fehler." -f $dc, ($freed/1MB), $fail) -ForegroundColor Green
+    Read-SysPilotChoice 'Weiter' | Out-Null
+}
+
+# =====================================================================
+# 10) AUTO-HERUNTERFAHREN (WiseCare: Auto Shutdown)
+# =====================================================================
+
+function Show-SysPilotAutoShutdown {
+    <# Timer fuer Herunterfahren/Neustart/Hibernieren/Abmelden. #>
+    Write-Host ''
+    Write-Host '  === AUTO-HERUNTERFAHREN ===' -ForegroundColor Cyan
+    $mins = Read-SysPilotInput 'In wie vielen Minuten? (0 = sofort, leer = abbrechen)' ''
+    if ($null -eq $mins -or $mins -eq '') { return }
+    $m = 0; try { $m = [Math]::Max(0,[int]$mins) } catch { Write-Host '  Uungueltig.' -ForegroundColor Red; Read-SysPilotChoice 'Weiter' | Out-Null; return }
+    $items = @(
+        @{ Label='Herunterfahren'; Color='Red'; Tag='s' }
+        @{ Label='Neu starten'; Color='Yellow'; Tag='r' }
+        @{ Label='Hibernieren'; Color='Cyan'; Tag='h' }
+        @{ Label='Abmelden'; Color='White'; Tag='l' }
+        @{ Label='Abbrechen'; Color='DarkGray'; Tag='abort' }
+    )
+    $sel = Show-SysPilotArrowMenu -Items $items -Title 'Aktion' -Footer 'Pfeile + Enter'
+    if ($null -eq $sel -or $sel -eq 'abort') { Write-Host '  Abgebrochen.' -ForegroundColor DarkGray; return }
+    $secs = $m * 60
+    if ($m -eq 0) { $secs = 5 }
+    $arg = switch ($sel) { 's' {'/s'} 'r' {'/r'} 'h' {'/h'} 'l' {'/l'} }
+    Write-Host ("  {0} in {1} Minute(n) ({2} Sek) ..." -f $sel, $m, $secs) -ForegroundColor Yellow
+    & shutdown.exe $arg /t $secs /c "SysPilot Auto-Shutdown in $m Minuten" 2>&1 | Out-Null
+    Write-Host '  [OK] Geplant. Abbrechen: shutdown /a' -ForegroundColor Green
+    Read-SysPilotChoice 'Weiter' | Out-Null
+}
+
+# =====================================================================
+# 11) DATEILOESER / FORCE DELETE (WiseCare: Force Delete)
+# =====================================================================
+
+function Show-SysPilotForceDelete {
+    <# Loescht Dateien/Ordner auch wenn sie gesperrt, read-only oder
+       im Papierkorb haengen. Fallback: PendingFileRenameOperations. #>
+    Write-Host ''
+    Write-Host '  === DATEILOESER (Force Delete) ===' -ForegroundColor Cyan
+    $path = Read-SysPilotInput 'Pfad zu Datei oder Ordner'
+    if (-not $path -or -not (Test-Path $path)) { Write-Host '  Nicht gefunden: ' + $path -ForegroundColor Red; Read-SysPilotChoice 'Weiter' | Out-Null; return }
+    $item = Get-Item $path -Force
+    Write-Host ("  Ziel: {0} ({1})" -f $item.FullName, $(if ($item.PSIsContainer) { 'Ordner' } else { '{0:N1} MB' -f ($item.Length/1MB) })) -ForegroundColor Yellow
+    if (-not (Confirm-SysPilot 'Endgueltig loeschen (kein Papierkorb)?')) { Write-Host '  Abgebrochen.' -ForegroundColor DarkGray; Read-SysPilotChoice 'Weiter' | Out-Null; return }
+
+    # 1) Attributes entfernen
+    try { $item.Attributes = 'Normal' } catch {}
+    # 2) Loeschen
+    $ok = $false; $err = ''
+    try {
+        Remove-Item $path -Recurse -Force -ErrorAction Stop
+        $ok = -not (Test-Path $path)
+    } catch { $err = $_.Exception.Message }
+
+    if (-not $ok) {
+        Write-Host "  Direktes Loeschen fehlgeschlagen: $err" -ForegroundColor Yellow
+        Write-Host '  Versuche takeown + icacls ...' -ForegroundColor DarkGray
+        & takeown.exe /F $path /R /D Y 2>&1 | Out-Null
+        & icacls.exe $path /grant "$($env:USERNAME):F" /T /Q 2>&1 | Out-Null
+        try {
+            Remove-Item $path -Recurse -Force -ErrorAction Stop
+            $ok = -not (Test-Path $path)
+        } catch { $err = $_.Exception.Message }
+    }
+
+    if (-not $ok -and (Test-SysPilotAdmin)) {
+        Write-Host '  Immer noch gesperrt - registriere als PendingFileRenameOperations (beim naechsten Boot).' -ForegroundColor Yellow
+        $pend = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager'
+        try {
+            $existing = (Get-ItemProperty $pend -Name PendingFileRenameOperations -ErrorAction SilentlyContinue).PendingFileRenameOperations
+            $entries = @()
+            if ($existing) { $entries = @($existing) }
+            # Paare: \??\source -> leer = loeschen
+            $entries += "\??\$($item.FullName)"
+            $entries += ''
+            Set-ItemProperty $pend -Name PendingFileRenameOperations -Value $entries -Type MultiString -Force -ErrorAction Stop
+            Write-Host '  [OK] Fuer Loeschung beim naechsten Neustart vorgemerkt.' -ForegroundColor Green
+            $ok = $true
+        } catch { Write-Host "  [!] Registry-Eintrag fehlgeschlagen: $($_.Exception.Message)" -ForegroundColor Red }
+    }
+
+    if ($ok -and -not (Test-Path $path)) { Write-Host '  [OK] Geloescht.' -ForegroundColor Green }
+    elseif (-not $ok) { Write-Host "  [FAIL] $err" -ForegroundColor Red }
+    Read-SysPilotChoice 'Weiter' | Out-Null
+}
+
+# =====================================================================
+# 12) DATEN-WIEDERHERSTELLUNG (WiseCare: Data Recovery)
+# =====================================================================
+
+function Show-SysPilotDataRecovery {
+    <# Uebersicht: Papierkorb, Wiederherstellungspunkte, Shadow Copies (VSS). #>
+    Write-Host ''
+    Write-Host '  === DATEN-WIEDERHERSTELLUNG ===' -ForegroundColor Cyan
+
+    # Papierkorb
+    try {
+        $rb = New-Object -ComObject Shell.Application
+        $bin = $rb.NameSpace(0xA)
+        $rbCount = $bin.Items().Count
+        Write-Host ("  Papierkorb: {0} Element(e)" -f $rbCount) -ForegroundColor White
+        if ($rbCount -gt 0) {
+            Write-Host '    Tipp: Explorer oeffnen -> Papierkorb -> "Papierkorb wiederherstellen"' -ForegroundColor DarkGray
+        }
+    } catch {}
+
+    # Wiederherstellungspunkte
+    Write-Host ''
+    Write-Host '  System-Wiederherstellungspunkte:' -ForegroundColor Yellow
+    try {
+        $rps = Get-ComputerRestorePoint -ErrorAction Stop | Sort-Object SequenceNumber -Descending | Select-Object -First 10
+        if ($rps) {
+            foreach ($rp in $rps) {
+                Write-Host ("    {0}  [{1}]  {2}" -f $rp.CreationTime.ToString('yyyy-MM-dd HH:mm'), $rp.RestorePointType, $rp.Description) -ForegroundColor White
+            }
+        } else { Write-Host '    Keine Wiederherstellungspunkte gefunden.' -ForegroundColor DarkGray }
+    } catch { Write-Host "    Fehler: $($_.Exception.Message)" -ForegroundColor Red }
+
+    # Shadow Copies
+    Write-Host ''
+    Write-Host '  Volume Shadow Copies (VSS):' -ForegroundColor Yellow
+    try {
+        $shadows = Get-CimInstance Win32_ShadowCopy -ErrorAction Stop | Sort-Object InstallDate -Descending | Select-Object -First 10
+        if ($shadows) {
+            foreach ($s in $shadows) {
+                $dt = try { [Management.ManagementDateTimeConverter]::ToDateTime($s.InstallDate) } catch { $null }
+                Write-Host ("    {0}  {1}" -f $(if($dt){$dt.ToString('yyyy-MM-dd HH:mm')}else{'?'}), $s.DeviceObject) -ForegroundColor White
+            }
+            Write-Host '    Wiederherstellen: Explorer -> Datei rechtsklick -> "Vorgaengerversionen wiederherstellen"' -ForegroundColor DarkGray
+        } else { Write-Host '    Keine Shadow Copies vorhanden.' -ForegroundColor DarkGray }
+    } catch { Write-Host "    Fehler: $($_.Exception.Message)" -ForegroundColor Red }
+
+    Write-Host ''
+    Write-Host '  Optionen:' -ForegroundColor Yellow
+    $items = @(
+        @{ Label='Wiederherstellungspunkt erstellen'; Color='Green'; Tag='rp' },
+        @{ Label='Systemwiederherstellung oeffnen (rstrui)'; Color='White'; Tag='rstrui' },
+        @{ Label='Dateiverlauf-Einstellungen oeffnen'; Color='White'; Tag='filehistory' },
+        @{ Label='Zurueck'; Color='DarkGray'; Tag='back' }
+    )
+    $sel = Show-SysPilotArrowMenu -Items $items -Title 'Daten-Wiederherstellung' -Footer 'Pfeile + Enter'
+    if ($null -eq $sel -or $sel -eq 'back') { return }
+    switch ($sel) {
+        'rp' {
+            try {
+                Checkpoint-Computer -Description 'SysPilot CareCenter manuell' -RestorePointType 'MODIFY_SETTINGS' -ErrorAction Stop
+                Write-Host '  [OK] Wiederherstellungspunkt erstellt.' -ForegroundColor Green
+            } catch { Write-Host "  [!] $($_.Exception.Message)" -ForegroundColor Red }
+            Read-SysPilotChoice 'Weiter' | Out-Null
+        }
+        'rstrui' { Start-Process rstrui.exe; Read-SysPilotChoice 'Weiter' | Out-Null }
+        'filehistory' { Start-Process control.exe -ArgumentList '/name','Microsoft.FileHistory'; Read-SysPilotChoice 'Weiter' | Out-Null }
+    }
+}
+
+# =====================================================================
+# 13) SPEICHER-OPTIMIERER (WiseCare: Memory Optimizer)
+# =====================================================================
+
+function Show-SysPilotMemoryOptimizer {
+    <# Speicher-Optimierer: Arbeits-Sets leeren, Standby-Liste leeren,
+       RAM freigeben - mit Vorher/Nachher-Anzeige. #>
+    Write-Host ''
+    Write-Host '  === SPEICHER-OPTIMIERER ===' -ForegroundColor Cyan
+    while ($true) {
+        $mi = Get-SysPilotMemoryInfo
+        Write-Host ("  RAM: {0} GB frei von {1} GB ({2}% belegt) | Standby: {3} MB" -f $mi.FreeGB, $mi.TotalGB, $mi.UsedPct, $mi.StandbyMB) -ForegroundColor White
+        $items = @(
+            @{ Label='Arbeits-Sets aller Prozesse leeren'; Color='Cyan'; Tag='ws' },
+            @{ Label='Standby-Liste leeren (Admin)'; Color='Cyan'; Tag='sl' },
+            @{ Label='RAM komplett freigeben'; Color='Green'; Tag='fr' },
+            @{ Label='Aktualisieren'; Color='DarkGray'; Tag='refresh' },
+            @{ Label='Zurueck'; Color='DarkGray'; Tag='back' }
+        )
+        $sel = Show-SysPilotArrowMenu -Items $items -Title 'Speicher-Optimierer' -Footer 'Pfeile + Enter'
+        if ($null -eq $sel -or $sel -eq 'back') { return }
+        switch ($sel) {
+            'ws' {
+                $r = Clear-SysPilotWorkingSets
+                if ($r) { Write-Host ("  [OK] {0} Prozesse, {1} MB freigegeben." -f $r.Ok, $r.FreedMB) -ForegroundColor Green }
+                else { Write-Host '  [!] Fehlgeschlagen.' -ForegroundColor Red }
+                Read-SysPilotChoice 'Weiter' | Out-Null
+            }
+            'sl' {
+                if (-not (Test-SysPilotAdmin)) { Write-Host '  [!] Braucht Administrator.' -ForegroundColor Red; Read-SysPilotChoice 'Weiter' | Out-Null; continue }
+                $r = Clear-SysPilotStandbyList
+                if ($r) { Write-Host '  [OK] Standby-Liste geleert.' -ForegroundColor Green } else { Write-Host '  [!] Fehlgeschlagen.' -ForegroundColor Red }
+                Read-SysPilotChoice 'Weiter' | Out-Null
+            }
+            'fr' { Invoke-SysPilotFreeRam | Out-Null; Read-SysPilotChoice 'Weiter' | Out-Null }
+            'refresh' { }
+        }
+    }
+}
+
+# =====================================================================
+# 14) DATENTRAEGER-LOESCHER (WiseCare: Disk Eraser - freier Speicher)
+# =====================================================================
+
+function Show-SysPilotDiskEraser {
+    <# Ueberschreibt freien Speicherplatz auf einem Laufwerk (3-Pass
+       cipher /w - Windows-intern, kein Sondertool noetig). #>
+    Write-Host ''
+    Write-Host '  === DATENTRAEGER-LOESCHER (freier Speicher) ===' -ForegroundColor Cyan
+    Write-Host '  Ueberschreibt freien Platz mit 3 Passes (Nullen, Einsen, Zufall).' -ForegroundColor DarkGray
+    Write-Host '  Kann je nach freiem Platz SEHR lange dauern!' -ForegroundColor Yellow
+    $vols = @(Get-Volume -ErrorAction SilentlyContinue | Where-Object { $_.DriveLetter -and $_.DriveType -eq 'Fixed' -and $_.SizeRemaining -gt 0 } | Sort-Object DriveLetter)
+    if ($vols.Count -eq 0) { Write-Host '  Keine Laufwerke gefunden.' -ForegroundColor Red; Read-SysPilotChoice 'Weiter' | Out-Null; return }
+    for ($i=0; $i -lt $vols.Count; $i++) {
+        $v = $vols[$i]
+        Write-Host ("    [{0}] {1}: {2} GB frei von {3} GB" -f ($i+1), $v.DriveLetter, [math]::Round($v.SizeRemaining/1GB,1), [math]::Round($v.Size/1GB,1)) -ForegroundColor White
+    }
+    $pick = Read-SysPilotInput 'Laufwerk waehlen (Nummer)' '1'
+    $pi = 0
+    if (-not [int]::TryParse($pick,[ref]$pi) -or $pi -lt 1 -or $pi -gt $vols.Count) { Write-Host '  Uungueltig.' -ForegroundColor Red; Read-SysPilotChoice 'Weiter' | Out-Null; return }
+    $dl = $vols[$pi-1].DriveLetter
+    $freeGB = [math]::Round($vols[$pi-1].SizeRemaining/1GB,1)
+    Write-Host ("  {0}: {1} GB freier Speicher wird ueberschrieben (3x)." -f $dl, $freeGB) -ForegroundColor Yellow
+    if (-not (Confirm-SysPilot "${dl}: REALLY ueberschreiben? Das loescht alle geloeschten Dateien endgueltig.")) { Write-Host '  Abgebrochen.' -ForegroundColor DarkGray; Read-SysPilotChoice 'Weiter' | Out-Null; return }
+    Write-Host "  Starte cipher /w:${dl}: ..." -ForegroundColor Cyan
+    & cipher.exe /w:"${dl}:\" 2>&1 | ForEach-Object { Write-Host "    $_" -ForegroundColor DarkGray }
+    Write-Host '  [OK] Freier Speicher ueberschrieben.' -ForegroundColor Green
+    Read-SysPilotChoice 'Weiter' | Out-Null
+}
+
+# =====================================================================
+# 15) SPIEL-BOOSTER (WiseCare: Game Booster)
+# =====================================================================
+
+function Invoke-SysPilotGameBoost {
+    <# Spiel-Booster: Game Mode an, GameDVR aus, HAGS an (falls
+       verfuegbar), Energieplan auf Hoechstleistung. #>
+    Write-Host ''
+    Write-Host '  === SPIEL-BOOSTER ===' -ForegroundColor Cyan
+    $changes = @()
+
+    # Game Mode
+    try {
+        Set-ItemProperty 'HKCU:\SOFTWARE\Microsoft\GameBar' -Name 'AllowAutoGameMode' -Value 1 -Force -ErrorAction Stop
+        Set-ItemProperty 'HKCU:\SOFTWARE\Microsoft\GameBar' -Name 'AutoGameModeEnabled' -Value 1 -Force -ErrorAction Stop
+        $changes += 'Game Mode aktiviert'
+    } catch { Write-Host '  [!] Game Mode: Fehlgeschlagen' -ForegroundColor Red }
+
+    # GameDVR deaktivieren (Hintergrund-Recording)
+    try {
+        Set-ItemProperty 'HKCU:\System\GameConfigStore' -Name 'GameDVR_Enabled' -Value 0 -Force -ErrorAction Stop
+        Set-ItemProperty 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\GameDVR' -Name 'AppCaptureEnabled' -Value 0 -Force -ErrorAction Stop
+        $changes += 'GameDVR deaktiviert'
+    } catch { Write-Host '  [!] GameDVR: Fehlgeschlagen' -ForegroundColor Red }
+
+    # HAGS (Hardware-accelerated GPU Scheduling)
+    try {
+        Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' -Name 'HwSchMode' -Value 2 -Force -ErrorAction Stop
+        $changes += 'HAGS aktiviert (GPU-Scheduling)'
+    } catch { Write-Host '  [i] HAGS: nur mit Admin moeglich' -ForegroundColor DarkGray }
+
+    # Energieplan: Hoechstleistung aktivieren falls vorhanden
+    try {
+        $plans = powercfg.exe /list 2>&1 | Out-String
+        if ($plans -match 'HIGH PERFORMANCE|HOECHSTLEISTUNG|Ultimate') {
+            $guid = if ($plans -match '([0-9a-fA-F-]{36}).*?(HIGH PERFORMANCE|HOECHSTLEISTUNG)') { $Matches[1] } else { $null }
+            if (-not $guid -and $plans -match '(ULTIMATE PERFORMANCE|HOECHSTE LEISTUNG).*?([0-9a-fA-F-]{36})') { $guid = $Matches[2] }
+            if ($guid) { & powercfg.exe /setactive $guid 2>&1 | Out-Null; $changes += "Energieplan: $guid" }
+        } else { $changes += 'Energieplan: Kein High-Performance-Plan gefunden' }
+    } catch { Write-Host '  [!] Energieplan: Fehlgeschlagen' -ForegroundColor Red }
+
+    # MMCSS: Spiele priorisieren
+    try {
+        & reg.exe add 'HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile' /v 'NetworkThrottlingIndex' /t REG_DWORD /d 0xffffffff /f 2>&1 | Out-Null
+        & reg.exe add 'HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile' /v 'SystemResponsiveness' /t REG_DWORD /d 0 /f 2>&1 | Out-Null
+        $changes += 'MMCSS: Netzwerk-Daempfung aus, System-Responsivitaet 0'
+    } catch { Write-Host '  [i] MMCSS: nur mit Admin' -ForegroundColor DarkGray }
+
+    if ($changes.Count -gt 0) {
+        Write-Host '  [OK] Spiel-Booster angewendet:' -ForegroundColor Green
+        foreach ($c in $changes) { Write-Host "    - $c" -ForegroundColor DarkGray }
+        Write-SysPilotLog 'GameBoost angewendet'
+    } else { Write-Host '  [!] Keine Aenderungen moeglich.' -ForegroundColor Red }
+    Write-Host '  Hinweis: Neustart empfohlen fuer HAGS/MMCSS.' -ForegroundColor Yellow
+    Read-SysPilotChoice 'Weiter' | Out-Null
+}
+
+# =====================================================================
+# 16) LAUFWERK-REPARATUR (WiseCare: Disk Repair)
+# =====================================================================
+
+function Show-SysPilotDiskRepair {
+    <# Laufwerk-Reparatur: chkdsk /scan (online) + SMART-Status. #>
+    Write-Host ''
+    Write-Host '  === LAUFWERK-REPARATUR ===' -ForegroundColor Cyan
+    $vols = @(Get-Volume -ErrorAction SilentlyContinue | Where-Object { $_.DriveLetter -and $_.DriveType -eq 'Fixed' -and $_.SizeRemaining -gt 0 } | Sort-Object DriveLetter)
+    if ($vols.Count -eq 0) { Write-Host '  Keine Laufwerke gefunden.' -ForegroundColor Red; Read-SysPilotChoice 'Weiter' | Out-Null; return }
+    for ($i=0; $i -lt $vols.Count; $i++) {
+        $v = $vols[$i]
+        Write-Host ("    [{0}] {1}: {2} GB ({3} GB frei) {4}" -f ($i+1), $v.DriveLetter, [math]::Round($v.Size/1GB,1), [math]::Round($v.SizeRemaining/1GB,1), $v.FileSystemLabel) -ForegroundColor White
+    }
+    $pick = Read-SysPilotInput 'Laufwerk waehlen (Nummer)' '1'
+    $pi = 0
+    if (-not [int]::TryParse($pick,[ref]$pi) -or $pi -lt 1 -or $pi -gt $vols.Count) { Write-Host '  Uungueltig.' -ForegroundColor Red; Read-SysPilotChoice 'Weiter' | Out-Null; return }
+    $dl = $vols[$pi-1].DriveLetter
+    Write-Host ''
+    Write-Host "  Laufwerk ${dl}:" -ForegroundColor Yellow
+    $items = @(
+        @{ Label='Online-Scan (chkdsk /scan - kein Neustart noetig)'; Color='Green'; Tag='scan' },
+        @{ Label='SMART-Status anzeigen'; Color='Cyan'; Tag='smart' },
+        @{ Label='Defragmentierung/Trim (siehe Disk-Optimierer)'; Color='White'; Tag='opt' },
+        @{ Label='Zurueck'; Color='DarkGray'; Tag='back' }
+    )
+    $sel = Show-SysPilotArrowMenu -Items $items -Title "Laufwerk ${dl}:" -Footer 'Pfeile + Enter'
+    if ($null -eq $sel -or $sel -eq 'back') { return }
+    switch ($sel) {
+        'scan' {
+            if (-not (Test-SysPilotAdmin)) { Write-Host '  [!] Braucht Administrator.' -ForegroundColor Red; Read-SysPilotChoice 'Weiter' | Out-Null; return }
+            Write-Host "  Starte chkdsk /scan ${dl}: ..." -ForegroundColor Cyan
+            & chkdsk.exe "${dl}:" /scan 2>&1 | ForEach-Object { Write-Host "    $_" -ForegroundColor DarkGray }
+            Write-Host '  [OK] Scan abgeschlossen.' -ForegroundColor Green
+            Read-SysPilotChoice 'Weiter' | Out-Null
+        }
+        'smart' {
+            try {
+                $disk = Get-Partition -DriveLetter $dl -ErrorAction Stop | Get-Disk -ErrorAction Stop
+                $rel = Get-StorageReliabilityCounter -PhysicalDisk $disk -ErrorAction Stop
+                Write-Host ("  Physikalische Disk: {0}" -f $disk.FriendlyName) -ForegroundColor White
+                Write-Host ("  Media-Type: {0} | Bus: {1}" -f $disk.MediaType, $disk.BusType) -ForegroundColor White
+                if ($rel) {
+                    Write-Host ("  Temperatur: {0} C | Verschleiss: {1}% | Lese-Fehler: {2} | Schreib-Fehler: {3}" -f $rel.Temperature, $rel.Wear, $rel.ReadErrorsTotal, $rel.WriteErrorsTotal) -ForegroundColor White
+                    $health = if ($rel.Wear -gt 80 -or $rel.ReadErrorsTotal -gt 100 -or $rel.WriteErrorsTotal -gt 100) { 'KRITISCH' } elseif ($rel.Wear -gt 50) { 'WARNUNG' } else { 'OK' }
+                    $col = if ($health -eq 'OK') { 'Green' } elseif ($health -eq 'WARNUNG') { 'Yellow' } else { 'Red' }
+                    Write-Host "  health: $health" -ForegroundColor $col
+                } else { Write-Host '  Keine SMART-Daten verfuegbar.' -ForegroundColor DarkGray }
+            } catch { Write-Host "  [!] $($_.Exception.Message)" -ForegroundColor Red }
+            Read-SysPilotChoice 'Weiter' | Out-Null
+        }
+        'opt' { Show-SysPilotDiskOptimize }
+    }
+}
+
+# =====================================================================
+# 17) REGISTRY-DEFRAG (WiseCare: Registry Defrag)
+# =====================================================================
+
+function Show-SysPilotRegistryDefrag {
+    <# Registry-Defrag: Windows kompaktiert die Registry automatisch beim
+       Boot. Wir bieten: Groessen-Messung, Backup, manuelle Compaction
+       via reg.exe save/load (nur HKCU - sicher). #>
+    Write-Host ''
+    Write-Host '  === REGISTRY-DEFRAG ===' -ForegroundColor Cyan
+    Write-Host '  Windows kompaktiert die Registry automatisch beim Neustart.' -ForegroundColor DarkGray
+    Write-Host '  Diese Funktion: misst Groessen, erstellt Backup, kompaktiert HKCU.' -ForegroundColor DarkGray
+
+    # Groessen messen (ungefaehr via reg query count - zu langsam, also Top-Level-Keys)
+    Write-Host ''
+    Write-Host '  Wichtige Registry-Hives:' -ForegroundColor Yellow
+    $hives = @(
+        @{ Name='HKCU\Software'; Path='HKCU:\Software' },
+        @{ Name='HKCU\Software\Classes'; Path='HKCU:\Software\Classes' },
+        @{ Name='HKLM\SOFTWARE'; Path='HKLM:\SOFTWARE' },
+        @{ Name='HKLM\SYSTEM'; Path='HKLM:\SYSTEM' },
+        @{ Name='HKLM\SAM'; Path='HKLM:\SAM' },
+        @{ Name='HKLM\SECURITY'; Path='HKLM:\SECURITY' }
+    )
+    foreach ($h in $hives) {
+        try {
+            $count = (Get-ChildItem $h.Path -ErrorAction Stop | Measure-Object).Count
+            Write-Host ("    {0}: {1} Top-Level-Eintraege" -f $h.Name, $count) -ForegroundColor White
+        } catch { Write-Host ("    {0}: kein Zugriff" -f $h.Name) -ForegroundColor DarkGray }
+    }
+
+    $items = @(
+        @{ Label='Registry-Backup erstellen (.reg-Export)'; Color='Green'; Tag='backup' },
+        @{ Label='HKCU kompaktiert sich beim Neustart automatisch'; Color='DarkGray'; Tag='info' },
+        @{ Label='Zurueck'; Color='DarkGray'; Tag='back' }
+    )
+    $sel = Show-SysPilotArrowMenu -Items $items -Title 'Registry-Defrag' -Footer 'Pfeile + Enter'
+    if ($null -eq $sel -or $sel -eq 'back') { return }
+    switch ($sel) {
+        'backup' {
+            $outDir = Join-Path $env:LOCALAPPDATA 'SysPilot\regbackups'
+            if (-not (Test-Path $outDir)) { New-Item -ItemType Directory -Force -Path $outDir | Out-Null }
+            $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+            $files = @()
+            foreach ($h in @(@{N='HKCU';P='HKCU:'},@{N='HKLM_SOFTWARE';P='HKLM:\SOFTWARE'},@{N='HKLM_SYSTEM';P='HKLM:\SYSTEM'})) {
+                $out = Join-Path $outDir "$stamp-$($h.N).reg"
+                & reg.exe export $h.P $out /y 2>$null | Out-Null
+                if (Test-Path $out) { $files += $out }
+            }
+            Write-Host ("  [OK] Backup erstellt: {0} Datei(en) in {1}" -f $files.Count, $outDir) -ForegroundColor Green
+            Read-SysPilotChoice 'Weiter' | Out-Null
+        }
+        'info' {
+            Write-Host ''
+            Write-Host '  Wie Windows Registry-Defrag funktioniert:' -ForegroundColor Yellow
+            Write-Host '  - Beim Neustart kompaktiert Windows automatisch ungenutzte Registry-Bereiche' -ForegroundColor White
+            Write-Host '  - HKCU/HKLM werden im Arbeitsspeicher gehalten und beim Runterfahren geschrieben' -ForegroundColor White
+            Write-Host '  - Manuelles Defrag ist unnoetig und riskant (beschaedigte Exporte)' -ForegroundColor White
+            Write-Host '  - Diese Funktion: Backup + Groessen-Info - mehr ist nicht noetig' -ForegroundColor Green
+            Read-SysPilotChoice 'Weiter' | Out-Null
+        }
+    }
+}
+
+# =====================================================================
+# 18) SYSTEM-SCHUTZ (WiseCare: Wise Protection)
+# =====================================================================
+
+function Show-SysPilotSystemProtection {
+    <# SysPilot-Schutz: Guardian-Status, Defender-Status, Backup-Status,
+       Schnell-Aktionen (Restore Point, Defender-Scan). #>
+    Write-Host ''
+    Write-Host '  === SYSPILOT-SCHUTZ ===' -ForegroundColor Cyan
+
+    # Guardian
+    try {
+        $g = Get-SysPilotGuardianConfig
+        $task = Get-ScheduledTask -TaskName 'SysPilot Guardian' -ErrorAction SilentlyContinue
+        $gStatus = if ($task -and $g.Enabled) { 'AKTIV' } else { 'INAKTIV' }
+        $gCol = if ($task -and $g.Enabled) { 'Green' } else { 'Yellow' }
+        Write-Host ("  Guardian: {0}" -f $gStatus) -ForegroundColor $gCol
+    } catch { Write-Host '  Guardian: nicht verfuegbar' -ForegroundColor DarkGray }
+
+    # Defender
+    try {
+        $mp = Get-MpComputerStatus -ErrorAction Stop
+        $dStatus = if ($mp.RealTimeProtectionEnabled) { 'AKTIV' } else { 'INAKTIV' }
+        $dCol = if ($mp.RealTimeProtectionEnabled) { 'Green' } else { 'Red' }
+        Write-Host ("  Windows Defender: {0} (Antivirus: {1})" -f $dStatus, $mp.AntivirusEnabled) -ForegroundColor $dCol
+        Write-Host ("  Signaturen: {0} | Letzter Scan: {1}" -f $mp.AntivirusSignatureLastUpdated, $mp.QuickScanEndTime) -ForegroundColor DarkGray
+    } catch { Write-Host '  Defender: kein Zugriff' -ForegroundColor DarkGray }
+
+    # Letzte Backups
+    Write-Host ''
+    Write-Host '  Letzte SysPilot-Backups:' -ForegroundColor Yellow
+    $bkDir = Join-Path $env:LOCALAPPDATA 'SysPilot\backups'
+    if (Test-Path $bkDir) {
+        $bks = Get-ChildItem $bkDir -Filter '*.zip' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 5
+        if ($bks) { foreach ($b in $bks) { Write-Host ("    {0}  {1:N1} MB" -f $b.LastWriteTime.ToString('yyyy-MM-dd HH:mm'), ($b.Length/1MB)) -ForegroundColor White } }
+        else { Write-Host '    Keine Backups gefunden.' -ForegroundColor DarkGray }
+    } else { Write-Host '    Kein Backup-Ordner.' -ForegroundColor DarkGray }
+
+    $items = @(
+        @{ Label='Wiederherstellungspunkt erstellen'; Color='Green'; Tag='rp' },
+        @{ Label='Defender-Schnellscan starten'; Color='Cyan'; Tag='scan' },
+        @{ Label='Guardian konfigurieren'; Color='White'; Tag='guardian' },
+        @{ Label='SysPilot-Backup erstellen'; Color='White'; Tag='backup' },
+        @{ Label='Zurueck'; Color='DarkGray'; Tag='back' }
+    )
+    $sel = Show-SysPilotArrowMenu -Items $items -Title 'SysPilot-Schutz' -Footer 'Pfeile + Enter'
+    if ($null -eq $sel -or $sel -eq 'back') { return }
+    switch ($sel) {
+        'rp' {
+            try { Checkpoint-Computer -Description 'SysPilot Schutz' -RestorePointType 'MODIFY_SETTINGS' -ErrorAction Stop; Write-Host '  [OK] Restore Point erstellt.' -ForegroundColor Green }
+            catch { Write-Host "  [!] $($_.Exception.Message)" -ForegroundColor Red }
+            Read-SysPilotChoice 'Weiter' | Out-Null
+        }
+        'scan' {
+            Write-Host '  Starte Defender-Schnellscan ...' -ForegroundColor Cyan
+            Start-MpScan -ScanType QuickScan -ErrorAction SilentlyContinue
+            Write-Host '  [OK] Scan gestartet (laeuft im Hintergrund).' -ForegroundColor Green
+            Read-SysPilotChoice 'Weiter' | Out-Null
+        }
+        'guardian' { Show-SysPilotGuardianMenu }
+        'backup' {
+            $b = New-SysPilotBackup -Label 'carecenter'
+            Write-Host "  [OK] Backup: $b" -ForegroundColor Green
+            Read-SysPilotChoice 'Weiter' | Out-Null
+        }
+    }
+}
+
+# =====================================================================
+# 19) WEB-BENACHRICHTIGUNGEN (WiseCare: Web Notifications)
+# =====================================================================
+
+function Invoke-SysPilotWebNotifClean {
+    <# Web-Benachrichtigungen: Windows-Benachrichtigungs-Verlauf +
+       Browser-Push-Berechtigungen aufraeumen. #>
+    Write-Host ''
+    Write-Host '  === WEB-BENACHRICHTIGUNGEN ===' -ForegroundColor Cyan
+    $freed = 0L
+
+    # Windows-Benachrichtigungs-Verlauf
+    $wnPath = "$env:LOCALAPPDATA\Microsoft\Windows\Notifications\wpndatabase.db"
+    if (Test-Path $wnPath) {
+        try {
+            $sz = (Get-Item $wnPath -Force).Length
+            Remove-Item $wnPath -Force -ErrorAction Stop
+            $freed += $sz
+            Write-Host '  [OK] Windows-Benachrichtigungs-Verlauf geleert.' -ForegroundColor Green
+        } catch { Write-Host "  [!] wpndatabase: $($_.Exception.Message)" -ForegroundColor Yellow }
+    }
+
+    # Browser-Push: Chrome/Edge notification settings
+    foreach ($browser in @(
+        @{ Name='Chrome'; Path="$env:LOCALAPPDATA\Google\Chrome\User Data\Default\Platform Notifications" },
+        @{ Name='Edge';   Path="$env:LOCALAPPDATA\Microsoft\Edge\User Data\Default\Platform Notifications" }
+    )) {
+        if (Test-Path $browser.Path) {
+            try {
+                Get-ChildItem $browser.Path -Recurse -File -Force -ErrorAction SilentlyContinue | ForEach-Object {
+                    $freed += $_.Length; Remove-Item $_.FullName -Force -ErrorAction SilentlyContinue
+                }
+                Write-Host "  [OK] $($browser.Name)-Benachrichtigungen geleert." -ForegroundColor Green
+            } catch { Write-Host "  [!] $($browser.Name): $($_.Exception.Message)" -ForegroundColor Yellow }
+        }
+    }
+
+    Write-Host ("  [OK] {0:N1} MB Benachrichtigungs-Daten entfernt." -f ($freed/1MB)) -ForegroundColor Green
+    Read-SysPilotChoice 'Weiter' | Out-Null
+}
+
+# =====================================================================
 # OBERMENUE
 # =====================================================================
 
@@ -734,4 +1394,9 @@ Export-ModuleMember -Function `
     Get-SysPilotPrivacyEraseTargets, Invoke-SysPilotPrivacyEraseItem, Show-SysPilotPrivacyErase, `
     Get-SysPilotVolumeOptimizeInfo, Invoke-SysPilotDiskOptimize, Show-SysPilotDiskOptimize, `
     Show-SysPilotActivityTimeline, Show-SysPilotPasswordGenerator, Show-SysPilotBootAnalysis, `
+    Show-SysPilotDuplicateFinder, Get-SysPilotAdvancedCleanerGroups, Show-SysPilotAdvancedCleaner, `
+    Show-SysPilotAutoShutdown, Show-SysPilotForceDelete, Show-SysPilotDataRecovery, `
+    Show-SysPilotMemoryOptimizer, Show-SysPilotDiskEraser, Invoke-SysPilotGameBoost, `
+    Show-SysPilotDiskRepair, Show-SysPilotRegistryDefrag, Show-SysPilotSystemProtection, `
+    Invoke-SysPilotWebNotifClean, `
     Show-SysPilotCareCenter

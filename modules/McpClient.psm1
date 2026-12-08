@@ -230,39 +230,157 @@ function ConvertFrom-SysPilotMcpHttpBody {
     try { return @($body | ConvertFrom-Json) } catch { return @() }
 }
 
+function Invoke-SysPilotMcpHttpPost {
+    <# POST mit hartem Timeout via HttpClient + fruehem SSE-Abbruch:
+       streamable-http-Server halten den Event-Stream oft offen -
+       Invoke-WebRequest wartet auf das Stream-Ende und haengt.
+       Liest inkrementell und stoppt, sobald die gewuenschte
+       JSON-RPC-id im Stream erscheint (-StopOnId). #>
+    param(
+        [Parameter(Mandatory)]$Client,
+        [Parameter(Mandatory)][string]$Url,
+        [Parameter(Mandatory)][hashtable]$Headers,
+        [Parameter(Mandatory)][string]$Body,
+        [int]$TimeoutSec = 45,
+        [int]$StopOnId = 0,
+        [switch]$NoBody
+    )
+    $req = $null; $resp = $null; $cts = $null
+    try {
+        $req = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Post, $Url)
+        foreach ($k in $Headers.Keys) {
+            try { [void]$req.Headers.TryAddWithoutValidation([string]$k, [string]$Headers[$k]) } catch {}
+        }
+        $req.Content = New-Object System.Net.Http.StringContent($Body, [System.Text.Encoding]::UTF8, 'application/json')
+        $cts = New-Object System.Threading.CancellationTokenSource
+        $cts.CancelAfter([TimeSpan]::FromSeconds($TimeoutSec))
+        $resp = $Client.SendAsync($req, [System.Net.Http.HttpCompletionOption]::ResponseHeadersRead, $cts.Token).GetAwaiter().GetResult()
+        $status = [int]$resp.StatusCode
+        $hdrs = @{}
+        foreach ($h in $resp.Headers) { $hdrs[$h.Key] = ($h.Value -join ', ') }
+        foreach ($h in $resp.Content.Headers) { if (-not $hdrs.ContainsKey($h.Key)) { $hdrs[$h.Key] = ($h.Value -join ', ') } }
+        $ct = ''
+        try { $ct = [string]$resp.Content.Headers.ContentType.MediaType } catch {}
+        $ms = New-Object System.IO.MemoryStream
+        $sseAll = New-Object System.Text.StringBuilder
+        $parsedLen = 0
+        $found = $false
+        $sw = [System.Diagnostics.Stopwatch]::StartNew()
+        if (-not $NoBody) {
+            $stream = $resp.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
+            $buf = New-Object byte[] 16384
+            $isSse = ($ct -match 'event-stream')
+            while (-not $found -and $sw.Elapsed.TotalSeconds -lt $TimeoutSec) {
+                $readTask = $stream.ReadAsync($buf, 0, $buf.Length, $cts.Token)
+                if (-not $readTask.Wait(1000)) { continue }
+                $n = $readTask.Result
+                if ($n -le 0) { break }
+                [void]$ms.Write($buf, 0, $n)
+                if ($isSse -and $StopOnId -gt 0) {
+                    # Nur komplette Zeilen parsen - "id" kann in einem
+                    # fruehen Chunk auftauchen, bevor das JSON fertig ist.
+                    $chunk = [System.Text.Encoding]::UTF8.GetString($buf, 0, $n)
+                    [void]$sseAll.Append($chunk)
+                    $allTxt = $sseAll.ToString()
+                    $lastNl = $allTxt.LastIndexOf("`n")
+                    if ($lastNl -le $parsedLen) { continue }
+                    $complete = $allTxt.Substring($parsedLen, $lastNl - $parsedLen)
+                    $parsedLen = $lastNl
+                    foreach ($ln in ($complete -split "`n")) {
+                        $t = $ln.Trim()
+                        if (-not $t.StartsWith('data:')) { continue }
+                        $pl = $t.Substring(5).Trim()
+                        if (-not $pl -or $pl -eq '[DONE]') { continue }
+                        try {
+                            $m = $pl | ConvertFrom-Json
+                            if ($m.id -eq $StopOnId) { $found = $true; break }
+                        } catch {}
+                    }
+                }
+            }
+        }
+        return @{ Ok=$true; Status=$status; Headers=$hdrs; ContentType=$ct
+                   Body=[System.Text.Encoding]::UTF8.GetString($ms.ToArray()) }
+    } catch {
+        # AggregateException (Task.Wait) bis zur eigentlichen Ursache
+        # auspacken - sonst erscheint nur "Mindestens ein Fehler".
+        $ex = $_.Exception
+        while ($ex.InnerException) { $ex = $ex.InnerException }
+        $msg = [string]$ex.Message
+        if (-not $msg) { $msg = [string]$_.Exception.Message }
+        return @{ Ok=$false; Error=$msg }
+    } finally {
+        try { if ($cts) { $cts.Cancel(); $cts.Dispose() } } catch {}
+        try { if ($resp) { $resp.Dispose() } } catch {}
+        try { if ($req) { $req.Dispose() } } catch {}
+    }
+}
+
 function Invoke-SysPilotMcpHttpRpc {
     <# MCP-Request ueber streamableHttp. Macht initialize (Session-ID),
-       notifications/initialized, dann den eigentlichen Request. #>
+       notifications/initialized, dann den eigentlichen Request.
+       Nutzt Invoke-SysPilotMcpHttpPost (harter Timeout, SSE-Abbruch). #>
     param(
         [Parameter(Mandatory)]$Server,
         [Parameter(Mandatory)][string]$Method,
         $Params = @{},
         [int]$TimeoutSec = 45
     )
+    if (-not ('System.Net.Http.HttpClient' -as [type])) { Add-Type -AssemblyName System.Net.Http }
     $headers = @{
         'Accept' = 'application/json, text/event-stream'
         'Content-Type' = 'application/json'
     }
     foreach ($k in $Server.Headers.Keys) { $headers[$k] = $Server.Headers[$k] }
-    $sessionId = $null
+    $client = New-Object System.Net.Http.HttpClient
+    $client.Timeout = [TimeSpan]::FromSeconds($TimeoutSec + 10)
     try {
         # 1) initialize
         $initBody = @{ jsonrpc='2.0'; id=1; method='initialize'; params=@{
             protocolVersion='2025-06-18'; capabilities=@{}
             clientInfo=@{ name='SysPilot'; version='0.9.5' } } } | ConvertTo-Json -Depth 15 -Compress
-        $r1 = Invoke-WebRequest -Uri $Server.Url -Method Post -Headers $headers -Body $initBody -TimeoutSec $TimeoutSec -UseBasicParsing -ErrorAction Stop
-        $sid = $null
-        try { $sid = $r1.Headers['Mcp-Session-Id']; if (-not $sid) { $sid = $r1.Headers['mcp-session-id'] } } catch {}
-        if ($sid) { $sessionId = [string]$sid; $headers['Mcp-Session-Id'] = $sessionId }
-        # 2) initialized-Notification
+        $r1 = Invoke-SysPilotMcpHttpPost -Client $client -Url $Server.Url -Headers $headers -Body $initBody -TimeoutSec $TimeoutSec -StopOnId 1
+        if (-not $r1.Ok) { return @{ Ok=$false; Error="initialize: $($r1.Error)" } }
+        if ($r1.Status -ge 400) {
+            $b = [string]$r1.Body; if ($b.Length -gt 200) { $b = $b.Substring(0,200) }
+            return @{ Ok=$false; Error="initialize HTTP $($r1.Status): $b" }
+        }
+        $sessionId = $null
+        foreach ($hk in @('Mcp-Session-Id','mcp-session-id')) {
+            if ($r1.Headers.ContainsKey($hk)) { $sessionId = [string]$r1.Headers[$hk]; break }
+        }
+        if ($sessionId) { $headers['Mcp-Session-Id'] = $sessionId }
+        # 2) initialized-Notification (kurzer Timeout, Fehler egal)
         try {
-            $noteBody = '{"jsonrpc":"2.0","method":"notifications/initialized"}'
-            Invoke-WebRequest -Uri $Server.Url -Method Post -Headers $headers -Body $noteBody -TimeoutSec $TimeoutSec -UseBasicParsing -ErrorAction SilentlyContinue | Out-Null
+            Invoke-SysPilotMcpHttpPost -Client $client -Url $Server.Url -Headers $headers `
+                -Body '{"jsonrpc":"2.0","method":"notifications/initialized"}' `
+                -TimeoutSec ([Math]::Min(15,$TimeoutSec)) -NoBody | Out-Null
         } catch {}
-        # 3) eigentlicher Request
+        # 3) eigentlicher Request - StopOnId 2 beendet den SSE-Stream
+        #    frueh, sobald die Antwort da ist (Server haelt Stream offen).
         $reqBody = @{ jsonrpc='2.0'; id=2; method=$Method; params=$Params } | ConvertTo-Json -Depth 20 -Compress
-        $r2 = Invoke-WebRequest -Uri $Server.Url -Method Post -Headers $headers -Body $reqBody -TimeoutSec $TimeoutSec -UseBasicParsing -ErrorAction Stop
-        $msgs = @(ConvertFrom-SysPilotMcpHttpBody $r2)
+        $r2 = Invoke-SysPilotMcpHttpPost -Client $client -Url $Server.Url -Headers $headers -Body $reqBody -TimeoutSec $TimeoutSec -StopOnId 2
+        if (-not $r2.Ok) { return @{ Ok=$false; Error="request: $($r2.Error)" } }
+        if ($r2.Status -ge 400) {
+            $b = [string]$r2.Body; if ($b.Length -gt 200) { $b = $b.Substring(0,200) }
+            return @{ Ok=$false; Error="request HTTP $($r2.Status): $b" }
+        }
+        # Response parsen: SSE (data:-Zeilen) oder reines JSON
+        $msgs = @()
+        $body = [string]$r2.Body
+        if ($r2.ContentType -match 'event-stream' -or $body -match '(?m)^data:') {
+            foreach ($ln in ($body -split "`n")) {
+                $ln = $ln.Trim()
+                if ($ln.StartsWith('data:')) {
+                    $payload = $ln.Substring(5).Trim()
+                    if ($payload -and $payload -ne '[DONE]') {
+                        try { $msgs += ($payload | ConvertFrom-Json) } catch {}
+                    }
+                }
+            }
+        } else {
+            try { $msgs = @($body | ConvertFrom-Json) } catch {}
+        }
         foreach ($m in $msgs) {
             if ($m.id -eq 2) {
                 if ($m.error) { return @{ Ok=$false; Error="MCP-Fehler: $($m.error.message)" } }
@@ -270,8 +388,8 @@ function Invoke-SysPilotMcpHttpRpc {
             }
         }
         return @{ Ok=$false; Error='HTTP-Response ohne passendes Resultat' }
-    } catch {
-        return @{ Ok=$false; Error="HTTP-MCP fehlgeschlagen: $($_.Exception.Message)" }
+    } finally {
+        try { $client.Dispose() } catch {}
     }
 }
 
@@ -288,8 +406,8 @@ function Invoke-SysPilotMcpRpc {
 }
 
 function Get-SysPilotMcpTools {
-    <# tools/list aller enabled Server (10-Min-Cache, Datei-gestuetzt,
-       damit auch separate Runspaces den Cache teilen). #>
+    <# tools/list aller enabled Server (10-Min-Speicher-Cache,
+       30-Min-Datei-Cache, beides geteilt zwischen Runspaces). #>
     param([switch]$Refresh)
     $cacheFile = Join-Path $env:TEMP 'syspilot-mcp-tools.json'
     if (-not $Refresh) {
@@ -300,7 +418,7 @@ function Get-SysPilotMcpTools {
             try {
                 $disk = Get-Content $cacheFile -Raw -Encoding UTF8 | ConvertFrom-Json
                 $age = ((Get-Date) - [datetime]$disk.Time).TotalMinutes
-                if ($age -lt 10 -and $disk.Tools) {
+                if ($age -lt 30 -and $disk.Tools) {
                     $script:McpToolsCache = @($disk.Tools | ForEach-Object {
                         [pscustomobject]@{ Server=$_.Server; Name=$_.Name; Description=[string]$_.Description; Parameters=$_.Parameters }
                     })
@@ -491,13 +609,20 @@ function Find-SysPilotMcpRemoteServers {
        Gibt vereinheitlichte Treffer zurueck: Name, Desc, Package
        (falls als npx installierbar erkennbar), RepoUrl, Source, Stars. #>
     param([string]$Query = '', [int]$Limit = 25)
+    if (-not $Query) {
+        $hit = Get-SysPilotMcpCatalogCached -Key 'awesome' -TtlHours 12
+        if ($null -ne $hit -and @($hit).Count -gt 0) { return @($hit | Select-Object -First $Limit) }
+    }
     $out = @()
     $headers = @{ 'User-Agent' = 'SysPilot-McpCatalog'; 'Accept' = 'application/vnd.github+json' }
     # 1) awesome-mcp-servers: README parsen (Linktext = oft npm-Paket)
     try {
         $md = Invoke-RestMethod -Uri 'https://raw.githubusercontent.com/punkpeye/awesome-mcp-servers/main/README.md' -TimeoutSec 20 -Headers $headers -ErrorAction Stop
         $qLower = $Query.ToLower()
+        $curCat = ''
         foreach ($line in ($md -split "`r?`n")) {
+            # Sektions-Header (## Filesystem, ## Search ...) = Kategorie
+            if ($line -match '^\s{0,3}#{2,4}\s+(.+?)\s*$') { $curCat = $Matches[1].Trim(); continue }
             if ($line -notmatch '^\s*[-*]\s*\[([^\]]+)\]\((https?://[^)]+)\)\s*-\s*(.+)$') { continue }
             $pkg = $Matches[1].Trim(); $url = $Matches[2].Trim(); $desc = $Matches[3].Trim()
             if ($qLower -and "$pkg $desc".ToLower() -notmatch [regex]::Escape($qLower)) { continue }
@@ -509,7 +634,7 @@ function Find-SysPilotMcpRemoteServers {
             $out += [pscustomobject]@{
                 Name = ($pkg -replace '^@.*/','' -replace '^github:',''); Desc = $desc.Substring(0,[Math]::Min(160,$desc.Length))
                 Package = $npmPkg; RepoUrl = $url
-                Source = 'awesome-mcp'; Stars = 0
+                Source = 'awesome-mcp'; Stars = 0; Category = $curCat
             }
             if ($out.Count -ge $Limit) { break }
         }
@@ -532,7 +657,165 @@ function Find-SysPilotMcpRemoteServers {
     # Dedupe nach Name,awesome zuerst (hat Package), dann Sortierung
     $seen=@{}; $res=@()
     foreach ($r in $out) { $k=$r.Name.ToLower(); if(-not $seen.ContainsKey($k)){$seen[$k]=1;$res+=$r} }
-    return @($res | Sort-Object @{ Expression = { if ($_.Package) { 0 } else { 1 } } }, @{ Expression = { -[double]$_.Stars } } | Select-Object -First $Limit)
+    $sorted = @($res | Sort-Object @{ Expression = { if ($_.Package) { 0 } else { 1 } } }, @{ Expression = { -[double]$_.Stars } })
+    if (-not $Query -and $sorted.Count -gt 0) { Set-SysPilotMcpCatalogCacheEntry -Key 'awesome' -Items $sorted }
+    return @($sorted | Select-Object -First $Limit)
+}
+
+function Get-SysPilotMcpAutoCategory {
+    <# Ordnet einen MCP-Server per Keyword-Matching einer Kategorie
+       zu (fuer Kataloge ohne-native Kategorien wie die offizielle
+       Registry oder Smithery). #>
+    param([Parameter(Mandatory)][string]$Text)
+    $t = $Text.ToLower()
+    $rules = @(
+        @{ Cat='Dateien & System';       Re='file|filesystem|directory|folder|path|disk|storage|backup|sync|mount|ftp|sftp|ssh|terminal|shell|process|sysadmin|windows|linux|macos|os\b' }
+        @{ Cat='Kommunikation';          Re='slack|discord|telegram|whatsapp|email|mail|smtp|imap|calendar|notion|teams|chat|message|notification|webhook|twilio|matrix' }
+        @{ Cat='Browser & Web';          Re='browser|chrome|playwright|puppeteer|selenium|\bweb\b|http|fetch|crawl|scrap|url|link|html|dom|navigate|\bpage\b|\btab\b' }
+        @{ Cat='Entwicklung & Git';      Re='git|github|gitlab|code|repo|commit|branch|diff|ide|editor|lint|test|debug|compile|build|deploy|docker|kubernetes|k8s|terraform|ansible|ci\b|cd\b|devops|pipeline|api\b|rest|graphql|swagger|openapi' }
+        @{ Cat='KI & LLM';               Re='llm|gpt|claude|gemini|openai|anthropic|model|ai\b|agent|prompt|completion|inference|ollama|lmstudio|copilot|chatgpt|machine.learning|neural|deepseek|mistral|llama' }
+        @{ Cat='Suche & Daten';          Re='search|grep|find|query|database|sql|sqlite|postgres|mysql|mongo|redis|elastic|vector|embed|rag|index|catalog|lookup' }
+        @{ Cat='Bilder & Medien';        Re='image|img|photo|picture|video|audio|music|media|ffmpeg|screenshot|ocr|vision|diagram|chart|graph|draw|canvas|pdf|docx|office|excel|word|powerpoint|presentation' }
+        @{ Cat='Cloud & Infrastruktur';  Re='aws|azure|gcp|google.cloud|cloud|server|hosting|domain|dns|ssl|cert|vpn|proxy|network|firewall|monitor|metric|log|observ|sentry|datadog|grafana|prometheus|kubernetes|helm|vercel|netlify|supabase|firebase|stripe|payment' }
+        @{ Cat='Spiele & Streaming';     Re='game|steam|twitch|youtube|spotify|stream|vod|minecraft|roblox' }
+        @{ Cat='Produktivitaet & Notizen';Re='todo|task|note|notes|journal|book|read|write|wiki|docs|documentation|knowledge|memory|reminder|habit|focus|time.track|pomodoro' }
+        @{ Cat='Finanzen & Handel';       Re='stock|trade|trading|crypto|bitcoin|forex|finance|bank|invoice|expense|budget|shop|commerce|product|amazon|ebay|price|deal' }
+        @{ Cat='Smart Home & IoT';        Re='home|iot|device|sensor|smart|mqtt|zigbee|zwave|hue|nest|thermostat|camera|doorbell|vacuum|roomba' }
+        @{ Cat='Wissenschaft & Analyse';  Re='science|research|math|statistic|analysis|experiment|lab|weather|geo|map|location|translate|language|nlp|sentiment' }
+        @{ Cat='Sicherheit & Auth';       Re='auth|oauth|sso|jwt|key|secret|vault|encrypt|decrypt|password|security|permission|role|access.control|audit|compliance|gdpr|privacy' }
+        @{ Cat='Soziale & Content';       Re='social|twitter|x\.com|instagram|facebook|linkedin|reddit|tiktok|blog|cms|wordpress|content|marketing|seo|analytics|newsletter' }
+    )
+    foreach ($r in $rules) { if ($t -match $r.Re) { return $r.Cat } }
+    return 'Sonstiges'
+}
+
+# =====================================================================
+# KATALOG-DISK-CACHE (%LOCALAPPDATA%\SysPilot\mcp-catalog-cache.json)
+# Remote-Kataloge (Registry/Smithery/awesome-GitHub) werden beim
+# SysPilot-Start im Hintergrund geholt und gecacht - der Manager
+# oeffnet dann sofort statt Dutzende Sekunden zu warten.
+# =====================================================================
+function Get-SysPilotMcpCatalogCacheFile {
+    Join-Path $env:LOCALAPPDATA 'SysPilot\mcp-catalog-cache.json'
+}
+
+function Read-SysPilotMcpCatalogCache {
+    $f = Get-SysPilotMcpCatalogCacheFile
+    if (Test-Path $f) {
+        try { return (Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json) } catch {}
+    }
+    return $null
+}
+
+function Write-SysPilotMcpCatalogCache {
+    param($Cache)
+    try {
+        $dir = Split-Path (Get-SysPilotMcpCatalogCacheFile) -Parent
+        if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+        $Cache | ConvertTo-Json -Depth 8 -Compress |
+            Set-Content (Get-SysPilotMcpCatalogCacheFile) -Encoding UTF8
+    } catch {}
+}
+
+function Get-SysPilotMcpCatalogCached {
+    <# Liefert gecachte Katalog-Treffer wenn frischer als TTL.
+       $null = Cache veraltet/leer -> Live-Fetch. #>
+    param([Parameter(Mandatory)][string]$Key, [int]$TtlHours = 12)
+    $c = Read-SysPilotMcpCatalogCache
+    if (-not $c) { return $null }
+    $e = $c.$Key
+    if (-not $e -or -not $e.Items -or -not $e.Fetched) { return $null }
+    $age = (Get-Date) - [datetime]$e.Fetched
+    if ($age.TotalHours -ge $TtlHours) { return $null }
+    return @($e.Items)
+}
+
+function Set-SysPilotMcpCatalogCacheEntry {
+    <# Schreibt einen Katalog-Stand in den Disk-Cache (merged pro Key).
+       Category wird gleich mitklassifiziert - beim Laden im Manager
+       muss dann nichts mehr auf dem UI-Thread regexen. #>
+    param([Parameter(Mandatory)][string]$Key, $Items)
+    $enriched = foreach ($it in @($Items)) {
+        if ($it -and -not $it.PSObject.Properties['Category']) {
+            $cat = if ($it.Source -eq 'lokal') { 'Installiert' } else { Get-SysPilotMcpAutoCategory "$($it.Name) $($it.Desc) $($it.Package)" }
+            $it | Add-Member -NotePropertyName Category -NotePropertyValue $cat -Force
+        }
+        $it
+    }
+    $f = Get-SysPilotMcpCatalogCacheFile
+    $c = Read-SysPilotMcpCatalogCache
+    if (-not $c) { $c = [pscustomobject]@{} }
+    $c | Add-Member -NotePropertyName $Key -NotePropertyValue ([pscustomobject]@{
+        Items = @($enriched); Fetched = (Get-Date).ToString('o')
+    }) -Force
+    Write-SysPilotMcpCatalogCache $c
+}
+
+function Get-SysPilotMcpRegistryAll {
+    <# Kompletter MCP-Registry-Katalog (alle Paginierungs-Seiten,
+       max ~6000) mit 24h-Disk-Cache - fuer den 'Alle Remote'-Button,
+       der sonst jedes Mal Minuten braucht. #>
+    $hit = Get-SysPilotMcpCatalogCached -Key 'registryAll' -TtlHours 24
+    if ($null -ne $hit) { return @($hit) }
+    $out = @(); $seen = @{}
+    $cursor = ''; $pages = 0
+    while ($out.Count -lt 6000 -and $pages -lt 60) {
+        $pages++
+        $uri = 'https://registry.modelcontextprotocol.io/v0/servers?limit=100'
+        if ($cursor) { $uri += '&cursor=' + [uri]::EscapeDataString($cursor) }
+        try {
+            $r = Invoke-RestMethod -Uri $uri -TimeoutSec 25 -Headers @{ 'User-Agent'='SysPilot-McpCatalog'; 'Accept'='application/json' } -ErrorAction Stop
+        } catch { break }
+        $servers = @($r.servers)
+        if ($servers.Count -eq 0) { break }
+        foreach ($entry in $servers) {
+            $sv = $entry.server
+            if (-not $sv -or -not $sv.name -or $seen.ContainsKey($sv.name)) { continue }
+            $seen[$sv.name] = $true
+            $pkgs = @($sv.packages); $pkg = ''
+            if ($pkgs.Count -gt 0) {
+                $npm = @($pkgs | Where-Object { $_.registryType -eq 'npm' } | Select-Object -First 1)
+                if (-not $npm) { $npm = @($pkgs | Select-Object -First 1) }
+                if ($npm -and $npm.identifier) { $pkg = [string]$npm.identifier }
+            }
+            $remoteUrl = ''
+            $http = @(@($sv.remotes) | Where-Object { $_.type -match 'http' } | Select-Object -First 1)
+            if ($http.Count -and $http[0].url) { $remoteUrl = [string]$http[0].url }
+            $repoUrl = ''
+            if ($sv.repository -and $sv.repository.url) { $repoUrl = [string]$sv.repository.url }
+            elseif ($sv.websiteUrl) { $repoUrl = [string]$sv.websiteUrl }
+            $envNames = @(); $needTok = $false
+            foreach ($pv in @($pkgs | ForEach-Object { @($_.environmentVariables) })) {
+                foreach ($ev in @($pv)) {
+                    if ($ev.name) { $envNames += [string]$ev.name }
+                    if ($ev.isRequired -eq $true -or $ev.isSecret -eq $true) { $needTok = $true }
+                }
+            }
+            if ($envNames.Count -gt 0) { $needTok = $true }
+            $desc = [string]$sv.description
+            $paid = ($desc -match '(?i)\b(paid|subscription|credits|pricing|pay per|enterprise license)\b')
+            $segs = @($sv.name -split '/' | Where-Object { $_ })
+            $lastSeg = [string]$segs[-1]
+            $nm = ($lastSeg -replace '^[\w.]+/','') -replace '[^\w.-]','-'
+            # Generische Endsegmente ('mcp','server') sind nicht
+            # unterscheidbar -> Vorsaegment daranhaengen.
+            if ($nm -match '^(mcp|server|mcp-server)$' -and $segs.Count -ge 2) {
+                $nm = (($segs[-2] + '-' + $lastSeg) -replace '[^\w.-]','-')
+            }
+            if (-not $nm) { $nm = 'mcp-registry' }
+            $note = ''
+            if ($paid) { $note += ' [kostenpflichtig]' }
+            if ($needTok) { $note += ' [Token/Env noetig]' }
+            $d = $desc; if ($d.Length -gt 200) { $d = $d.Substring(0,200)+'...' }
+            $out += [pscustomobject]@{ Name=$nm; Desc="$d$note"; Package=$pkg; RemoteUrl=$remoteUrl
+                RepoUrl=$repoUrl; EnvVars=@($envNames); Source='mcp-registry'; Stars=0; Paid=$paid; NeedsToken=$needTok }
+        }
+        $cursor = ''
+        if ($r.metadata -and $r.metadata.nextCursor) { $cursor = [string]$r.metadata.nextCursor }
+        if (-not $cursor) { break }
+    }
+    if ($out.Count -gt 0) { Set-SysPilotMcpCatalogCacheEntry -Key 'registryAll' -Items $out }
+    return @($out)
 }
 
 function Find-SysPilotMcpRegistryServers {
@@ -542,9 +825,19 @@ function Find-SysPilotMcpRegistryServers {
        Gibt vereinheitlichte Treffer zurueck (wie Find-SysPilotMcpRemoteServers,
        plus RemoteUrl/EnvVars/Paid). #>
     param([string]$Query = '', [int]$Limit = 40)
+    # Disk-Cache: Browse-Modus (kein Query) liefert sofort den
+    # letzten Katalog-Stand; nur echte Suchen gehen live raus.
+    if (-not $Query) {
+        $hit = Get-SysPilotMcpCatalogCached -Key 'registry' -TtlHours 12
+        if ($null -ne $hit -and @($hit).Count -gt 0) { return @($hit | Select-Object -First $Limit) }
+    }
     $out = @(); $seen = @{}
     $cursor = ''; $pages = 0
-    while ($out.Count -lt ($Limit * 3) -and $pages -lt 4) {
+    # Pagination bis zum gewuenschten Limit (100/Seite); bei grossen
+    # Limits (z.B. "Alle Remote" = 2000) entsprechend mehr Seiten.
+    $maxPages = [Math]::Max(4, [Math]::Ceiling($Limit / 100) + 1)
+    $fetchCap = [Math]::Max($Limit * 3, 300)
+    while ($out.Count -lt $fetchCap -and $pages -lt $maxPages) {
         $pages++
         $uri = 'https://registry.modelcontextprotocol.io/v0/servers?limit=100'
         if ($Query) { $uri += '&search=' + [uri]::EscapeDataString($Query) }
@@ -582,8 +875,14 @@ function Find-SysPilotMcpRegistryServers {
             if ($envNames.Count -gt 0) { $needTok = $true }
             $desc = [string]$sv.description
             $paid = ($desc -match '(?i)\b(paid|subscription|credits|pricing|pay per|enterprise license)\b')
-            # Name: lesstes Segment der reverse-DNS-URL
-            $nm = (($sv.name -split '/')[-1]) -replace '^[\w.]+/','' -replace '[^\w.-]','-'
+            # Name: lesstes Segment der reverse-DNS-URL; generische
+            # Endsegmente ('mcp','server') bekommen Vorsaegment.
+            $segs = @($sv.name -split '/' | Where-Object { $_ })
+            $lastSeg = [string]$segs[-1]
+            $nm = $lastSeg -replace '^[\w.]+/','' -replace '[^\w.-]','-'
+            if ($nm -match '^(mcp|server|mcp-server)$' -and $segs.Count -ge 2) {
+                $nm = (($segs[-2] + '-' + $lastSeg) -replace '[^\w.-]','-')
+            }
             if (-not $nm) { $nm = 'mcp-registry' }
             $note = ''
             if ($paid) { $note += ' [kostenpflichtig]' }
@@ -594,12 +893,13 @@ function Find-SysPilotMcpRegistryServers {
                 RepoUrl = $repoUrl; EnvVars = @($envNames); Source = 'mcp-registry'
                 Stars = 0; Paid = $paid; NeedsToken = $needTok
             }
-            if ($out.Count -ge ($Limit * 3)) { break }
+            if ($out.Count -ge $fetchCap) { break }
         }
         $cursor = ''
         if ($r.metadata -and $r.metadata.nextCursor) { $cursor = [string]$r.metadata.nextCursor }
         if (-not $cursor) { break }
     }
+    if (-not $Query -and $out.Count -gt 0) { Set-SysPilotMcpCatalogCacheEntry -Key 'registry' -Items $out }
     return @($out | Select-Object -First $Limit)
 }
 
@@ -609,6 +909,10 @@ function Find-SysPilotMcpSmitheryServers {
        als Option mit [kostenpflichtig]-Markierung geliefert.
        Remote-faehige Server bekommen eine smithery-Remote-URL. #>
     param([string]$Query = '', [int]$Limit = 40)
+    if (-not $Query) {
+        $hit = Get-SysPilotMcpCatalogCached -Key 'smithery' -TtlHours 12
+        if ($null -ne $hit -and @($hit).Count -gt 0) { return @($hit | Select-Object -First $Limit) }
+    }
     $out = @(); $seen = @{}
     $uri = 'https://api.smithery.ai/servers?limit=' + [Math]::Min(100, [Math]::Max(20, $Limit * 2))
     if ($Query) { $uri += '&query=' + [uri]::EscapeDataString($Query) }
@@ -637,6 +941,7 @@ function Find-SysPilotMcpSmitheryServers {
         }
         if ($out.Count -ge $Limit) { break }
     }
+    if (-not $Query -and $out.Count -gt 0) { Set-SysPilotMcpCatalogCacheEntry -Key 'smithery' -Items $out }
     return @($out)
 }
 
@@ -750,7 +1055,7 @@ function Test-SysPilotMcpPackageSafety {
 function Install-SysPilotMcpPackage {
     <# Generischer Install fuer Katalog-Treffer mit npm-Paketname
        (z.B. aus Find-SysPilotMcpRemoteServers / awesome-mcp-servers).
-       Führt vorher einen Supply-Chain-Check (npm view) aus -
+       Fuehrt vorher einen Supply-Chain-Check (npm view) aus -
        Warnungen werden in der Message mitgeliefert. #>
     param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$Package,
           [string]$Args = '', [hashtable]$Env = @{})
@@ -777,7 +1082,7 @@ function Install-SysPilotMcpPackage {
 
 function Invoke-SysPilotMcpSecuritySweep {
     <# Erkennt die MIOU/Beretta-MCP-Malware (THN 12/2026) +
-       ähnliche Indicators of Compromise auf diesem System:
+       Aehnliche Indicators of Compromise auf diesem System:
        - msedgeview.dll unter %LOCALAPPDATA%\Microsoft\EdgeWebView
        - CLSID-Registry-Eintraege (HKCU\Software\Classes) die dorthin zeigen
        - laufende rundll32-Prozesse mit dieser DLL
@@ -993,12 +1298,76 @@ function Remove-SysPilotMcpServer {
     return @{ Ok=$removed; Message=$(if($removed){"Entfernt: $Name"}else{"Nicht in SysPilot-Config: $Name"}) }
 }
 
+function Resolve-SysPilotMcpInstallTarget {
+    <# Lazy-Fallback fuer Katalog-Treffer ohne Package/RemoteUrl
+       (z.B. GitHub-Topic-Suchergebnisse): fragt die offizielle
+       MCP-Registry per Namenssuche und gleicht Repo-URL bzw.
+       Server-Namen ab. Gibt das Registry-Objekt (Package,
+       RemoteUrl, EnvVars, RepoUrl) oder $null zurueck. #>
+    param([Parameter(Mandatory)][string]$Name, [string]$RepoUrl = '')
+    $q = ($Name -replace '-mcp$','').Trim()
+    if (-not $q) { $q = $Name }
+    try {
+        $uri = 'https://registry.modelcontextprotocol.io/v0/servers?limit=25&search=' + [uri]::EscapeDataString($q)
+        $r = Invoke-RestMethod -Uri $uri -TimeoutSec 20 -Headers @{ 'User-Agent'='SysPilot-McpCatalog'; 'Accept'='application/json' } -ErrorAction Stop
+    } catch { return $null }
+    $repoNorm = ''
+    if ($RepoUrl) { $repoNorm = ($RepoUrl.ToLower() -replace '\.git$','' -replace '/+$','') }
+    $nameNorm = ($Name.ToLower() -replace '[^\w.-]','')
+    $best = $null; $bestScore = 0
+    foreach ($entry in @($r.servers)) {
+        $sv = $entry.server
+        if (-not $sv -or -not $sv.name) { continue }
+        # Package: npm-Registry-Typ bevorzugen
+        $pkg = ''
+        $pkgs = @($sv.packages)
+        if ($pkgs.Count -gt 0) {
+            $npm = @($pkgs | Where-Object { $_.registryType -eq 'npm' } | Select-Object -First 1)
+            if (-not $npm) { $npm = @($pkgs | Select-Object -First 1) }
+            if ($npm -and $npm.identifier) { $pkg = [string]$npm.identifier }
+        }
+        $remoteUrl = ''
+        $http = @(@($sv.remotes) | Where-Object { $_.type -match 'http' } | Select-Object -First 1)
+        if ($http.Count -and $http[0].url) { $remoteUrl = [string]$http[0].url }
+        if (-not $pkg -and -not $remoteUrl) { continue }
+        $repoUrl = ''
+        if ($sv.repository -and $sv.repository.url) { $repoUrl = [string]$sv.repository.url }
+        elseif ($sv.websiteUrl) { $repoUrl = [string]$sv.websiteUrl }
+        # Score: Repo-URL-Match > exakter Namens-Match > Teilstring
+        $score = 0
+        if ($repoNorm -and $repoUrl) {
+            $rn = ($repoUrl.ToLower() -replace '\.git$','' -replace '/+$','')
+            if ($rn -eq $repoNorm) { $score += 100 }
+            elseif ($rn -match [regex]::Escape($repoNorm) -or $repoNorm -match [regex]::Escape($rn)) { $score += 60 }
+        }
+        $segs = @($sv.name -split '/' | Where-Object { $_ })
+        $lastSeg = ([string]$segs[-1]) -replace '[^\w.-]',''
+        if ($lastSeg -eq $Name) { $score += 50 }
+        elseif ($lastSeg -and $nameNorm -and ($lastSeg.ToLower() -eq $nameNorm -or $nameNorm.Contains($lastSeg.ToLower()) -or $lastSeg.ToLower().Contains($nameNorm))) { $score += 30 }
+        if ($pkg) { $score += 5 }
+        if ($score -gt $bestScore) {
+            $bestScore = $score
+            $envNames = @()
+            foreach ($pv in @($pkgs | ForEach-Object { @($_.environmentVariables) })) {
+                foreach ($ev in @($pv)) { if ($ev.name) { $envNames += [string]$ev.name } }
+            }
+            $best = [pscustomobject]@{ Name=$Name; Package=$pkg; RemoteUrl=$remoteUrl; RepoUrl=$repoUrl; EnvVars=@($envNames); Source='mcp-registry' }
+        }
+    }
+    # Ohne Repo-Hinweis: nur Treffer mit vernuenftigem Score akzeptieren
+    if ($best -and $bestScore -ge 30) { return $best }
+    return $null
+}
+
 Export-ModuleMember -Function `
     Get-SysPilotMcpServers, Get-SysPilotMcpTools, Get-SysPilotMcpChatToolDefs, `
     ConvertTo-SysPilotMcpOpenAiTools, Find-SysPilotMcpToolDef, `
     Invoke-SysPilotMcpTool, Invoke-SysPilotMcpRpc, `
     Get-SysPilotMcpInstallCatalog, Install-SysPilotMcpServer, Find-SysPilotMcpRemoteServers, Install-SysPilotMcpPackage, `
-    Find-SysPilotMcpRegistryServers, Find-SysPilotMcpSmitheryServers, Install-SysPilotMcpRemote, `
+    Get-SysPilotMcpAutoCategory, `
+    Find-SysPilotMcpRegistryServers, Find-SysPilotMcpSmitheryServers, Install-SysPilotMcpRemote, Resolve-SysPilotMcpInstallTarget, `
+    Get-SysPilotMcpRegistryAll, Get-SysPilotMcpCatalogCached, Set-SysPilotMcpCatalogCacheEntry, `
+    Read-SysPilotMcpCatalogCache, Write-SysPilotMcpCatalogCache, `
     Show-SysPilotMcpInstallMenu, Show-SysPilotMcpMenu, Read-SysPilotMcpConfig, Write-SysPilotMcpConfig, `
     Set-SysPilotMcpServerEnabled, Remove-SysPilotMcpServer, `
     Test-SysPilotMcpPackageSafety, Invoke-SysPilotMcpSecuritySweep, Show-SysPilotMcpSecurityCheck

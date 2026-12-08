@@ -1,3 +1,66 @@
+# SysPilot 0.9.6.7 beta
+
+## MCP-Haertung, proaktive Chat-Aktionen, PC-Werkstatt
+
+### MCP-Manager: schneller, robuster, alles im Hintergrund
+
+- **„Alle Remote" blockiert die GUI nicht mehr**: Registry,
+  Smithery und awesome-GitHub-Katalog laden jetzt parallel
+  in einem Hintergrund-Job — vorher liefen drei Requests
+  nacheinander auf dem UI-Thread und die Ansicht „hing".
+- **Kataloge gecacht**: Registry 24h, Smithery/awesome 12h
+  auf Disk (`%LOCALAPPDATA%\SysPilot\mcp-catalog-cache.json`).
+  Der 1,8-MB-GitHub-README wird nicht mehr bei jedem Klick
+  neu geholt; Teil-Caches werden akzeptiert.
+- **Dedupe + Filter**: ~1.935 Server ohne Duplikate
+  (RemoteUrl/Package/RepoUrl), Kategorie-Filter mit Zählern.
+- **Install-Fallback**: Katalogeinträge ohne Direkt-Install
+  (z.B. `chrome-devtools-mcp` als GitHub-Eintrag) werden jetzt
+  über die offizielle MCP-Registry aufgelöst und per
+  `npx -y <paket>` installiert — „Kein Direkt-Install" gibt
+  es nicht mehr.
+- **streamable-http-Timeout-Fix**: `IWR` hing an offenen
+  SSE-Streams → `Invoke-SysPilotMcpHttpPost` mit HttpClient,
+  hartem Timeout und frühem Abbruch sobald die Antwort da ist.
+
+### Chat: Fehler behoben + Aktionen von sich aus
+
+- **„kein Positionsparameter gefunden"-Fehler behoben**:
+  Background-Job-Outputs enthielten Leak-Objekte — die Polls
+  lasen mit `-First 1` das falsche Haschable. Jetzt `-Last 1`
+  in allen drei Polls (Herbert-Fenster, Herbert-API, GUI).
+- **Timer-Ticks gehärtet**: Alle Chat-Poll-Ticks laufen in
+  try/catch mit StackTrace-Logging — Tick-Fehler sind nicht
+  mehr unsichtbar.
+- **Proaktive Aktions-Buttons**: Passt die Frage zu einer
+  SysPilot-Aktion (MCP installieren, Provider-Key, VPN-Status,
+  Windows-Test, Discord-Bot, Miniflux, Android-Flash …),
+  erscheint sofort ein „Passt zu deiner Frage"-Button unter
+  der Nachricht — ohne dass Herbert erst nachfragen muss.
+  ~30 Keyword-Regeln auf Deutsch und Englisch, max. 2 Buttons.
+
+### PC-Werkstatt: WiseCare-Style-Systempflege
+
+Neue 6-Tab-Suite (`PC-Werkstatt`, Key `pcsuite`) im Style von
+WiseCare365: **Prüfen** (System-Score), **Bereinigen** (27
+Ziele + Größenanalyse), **Optimieren** (Game-Boost, chkdsk),
+**Privatsphäre** (Freiraum-Wipe), **Überwachen** (Live-
+Prozesse) und **Werkzeuge** (BigFile-Finder, Duplikatsucher,
+Registry-Backup, Wiederherstellungspunkte). Erreichbar in
+Vollmenü, GUI und Toolbox.
+
+### GUI aufgeräumt
+
+- **CareCenter entfernt**: Der WPF-Nachbau-Versuch wurde
+  verworfen — alle Buttons und Menüpunkte sind raus. Die
+  Lektionen (Closure-Scope-Falle, Return-Pollution) sind in
+  AGENTS.md dokumentiert.
+- **DL-Suche + App-Suche** leben jetzt im **SoftwareCenter**
+  (eigene Toolbar-Buttons) statt in der Haupt-GUI — plus
+  weiterhin im Konsolen-Vollmenü.
+
+---
+
 # SysPilot 0.9.6.6 beta
 
 ## OneAIAPIKey + OpenCode und Windows-Tipps & HowTos

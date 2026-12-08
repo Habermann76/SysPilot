@@ -335,13 +335,11 @@ $xaml = @"
         <Button x:Name="BtnMenu" Content="Vollmenue"/>
         <Button x:Name="BtnHealth" Content="Health" ToolTip="SMART Health Monitor: Festplatten, Temperatur, Batterie, Uptime"/>
         <Button x:Name="BtnUpdates" Content="Softwarecenter" ToolTip="Softwarecenter: Updates (winget+Chocolatey), Programm-Suche/Store, Downloads (Katalog, GitHub, MajorGeeks)"/>
-        <Button x:Name="BtnDlFind" Content="DL-Suche" ToolTip="KI-Pseudo-Paketmanager: sucht Download-Links ueber Paketmanager, Web-Kataloge, Suchmaschinen und Herbert-KI"/>
-        <Button x:Name="BtnAppSearch" Content="App-Suche" ToolTip="Programm-Suche in ALLEN Paketmanagern (winget/choco/scoop/npm/pip/dotnet/PSGallery) + SmartDownload Web/Katalog/Herbert - Treffer installierbar"/>
         <Button x:Name="BtnDrvStudio" Content="DrvStudio" ToolTip="SmartDriver Studio: Hardware-Analyse, Multi-Select-Treiber, Backup, selbsttaetige Installation"/>
         <Button x:Name="BtnKi" Content="KI" FontWeight="Bold" ToolTip="KI-Assistenz: Chat mit kostenlosen Providern (lokal + Cloud), Fehleranalyse, Einstellungshilfe"/>
         <Button x:Name="BtnProcs" Content="Prozesse" ToolTip="Task-Manager: Prozesse auflisten, beenden, starten, analysieren, Process Explorer"/>
         <Button x:Name="BtnCf" Content="CF" ToolTip="Cloudflare: WARP 1.1.1.1, Tunnel (quick/named), CF-geschuetzte Downloads"/>
-        <Button x:Name="BtnCare" Content="Care" ToolTip="Systempflege-Center: Registry-Cleaner, File-Shredder, Privacy-Erase, Disk-Optimize, Timeline, Passwort-Generator, Boot-Analyse"/>
+        <Button x:Name="BtnPcSuite" Content="Werkstatt" ToolTip="PC-Werkstatt: Pruefen, Bereinigen, Optimieren, Privatsphaere, Ueberwachen, Werkzeuge (Grosse Dateien, Duplikate, Backups, Game-Boost)"/>
         <Button x:Name="BtnTweaks" Content="Tweak" ToolTip="Tweak-Studio: Registry-/Dienst-Tweaks, Kontextmenue (PowerShell hier/Admin), Explorer, Leistung - mit .reg-Backup und Favoriten"/>
         <Button x:Name="BtnRegGal" Content="RegGal" ToolTip="Registry-Galerie: kuratierte .reg-Dateien nach Themen, Risiko-Scan, KI-Pruefung, Backup/Restore"/>
       </WrapPanel>
@@ -401,8 +399,9 @@ $xaml = @"
                     ToolTip="Neuen Chat starten (Verlauf wird geleert)"/>
             <Button x:Name="BtnKiPicker" Content="Route..." FontSize="10" Padding="8,2" Margin="6,0,0,0" VerticalAlignment="Center"
                     ToolTip="Provider und Modell konfigurieren: Auto / Nur lokal / Exakt, Smart Budget, Suche + Content-Filter, lokale Einrichtung"/>
-            <TextBlock x:Name="TxtKiRoute" FontSize="10" Foreground="#FF9CCC65" VerticalAlignment="Center" Margin="12,0,0,0"
-                       ToolTip="Aktive Act-Route: Auto = Cloud zuerst, lokal als Fallback. Kind = Cloud/Lokal/Free"/>
+            <TextBox x:Name="TxtKiRoute" IsReadOnly="True" IsTabStop="False" BorderThickness="0" Background="Transparent"
+                     Padding="0,0,0,1" FontSize="10" Foreground="#FF9CCC65" VerticalAlignment="Center" Margin="12,0,0,0" MinWidth="140"
+                     ToolTip="Aktive Act-Route: Auto = Cloud zuerst, lokal als Fallback. Kind = Cloud/Lokal/Free - markierbar/kopierbar"/>
           </WrapPanel>
           <WrapPanel Grid.Row="2" Margin="0,4,0,0">
             <CheckBox x:Name="ChkKiPlanSep" Content="Plan-Rolle" FontSize="10" Foreground="#FF9E9E9E" VerticalAlignment="Center"
@@ -445,6 +444,16 @@ $xaml = @"
 </Window>
 "@
 
+# Aktives Herbert-Skin auf das Hauptfenster anwenden (ein Skin fuer
+# Herbert + SysPilot): Hex->Hex-Ersetzung der Standard-Palette im
+# XAML. Semantische Statusfarben bleiben unangetastet.
+try {
+    if (Get-Command Get-SysPilotThemeMap -ErrorAction SilentlyContinue) {
+        $tmap = Get-SysPilotThemeMap
+        foreach ($k in $tmap.Keys) { $xaml = $xaml.Replace($k, [string]$tmap[$k]) }
+    }
+} catch {}
+
 $reader = New-Object System.Xml.XmlNodeReader ([xml]$xaml)
 $win = [Windows.Markup.XamlReader]::Load($reader)
 # SysPilot-Icon (Doppeldecker)
@@ -471,7 +480,7 @@ $ctrl = @{}
 foreach ($n in 'CpuText','CpuSpeed','CpuBar','RamText','RamDetail','RamBar','DiskText','DiskDetail','DiskBar',
                  'SysCpu','SysProcs','SysBattery','SysUptime','HogList','HogTip','AdminBadge','PlanBadge','WatchBadge','VersionBadge',
                  'TempBig','TempStatus','TempSource','TempUnitLabel','SortRam','SortCpu','SortName',
-                 'BtnCheckup','BtnToolbox','BtnDns','BtnAuto','BtnCool','BtnPerf','BtnFreeRam','BtnPriorities','BtnGaming','BtnWork','BtnNight','BtnLHM','BtnMenu','BtnHealth','BtnUpdates','BtnDlFind','BtnAppSearch','BtnDrvStudio','BtnAdmin','BtnUpdate','BtnKi','BtnProcs','BtnCf','BtnCare','BtnTweaks','BtnRegGal','BtnDonate') {
+                 'BtnCheckup','BtnToolbox','BtnDns','BtnAuto','BtnCool','BtnPerf','BtnFreeRam','BtnPriorities','BtnGaming','BtnWork','BtnNight','BtnLHM','BtnMenu','BtnHealth','BtnUpdates','BtnDrvStudio','BtnAdmin','BtnUpdate','BtnKi','BtnProcs','BtnCf','BtnPcSuite','BtnTweaks','BtnRegGal','BtnDonate') {
     $ctrl[$n] = $win.FindName($n)
 }
 
@@ -649,6 +658,12 @@ function Send-SysPilotKiMessage {
     if (-not $q -or $script:kiBusy) { return }
     $ctrl.KiChatInput.Text = ''
     [void](Add-SysPilotKiMsg 'user' $q)
+    # Proaktive Aktions-Hinweise (Keyword-Match): passende
+    # "Uebernehmen"-Buttons sofort, ohne auf Modell-Marker zu warten.
+    try {
+        $hints = @(Get-SysPilotChatActionHints -Text $q)
+        if ($hints.Count -gt 0) { Show-SysPilotKiActionButtons $hints }
+    } catch {}
     $script:kiHistory += @{ role='user'; content=$q }
     if ($script:kiHistory.Count -gt 24) { $script:kiHistory = @($script:kiHistory | Select-Object -Last 24) }
     $script:kiBusy = $true
@@ -1116,8 +1131,8 @@ function Update-SysPilotKiRouteLabel {
         $kindLbl = @{ local='Lokal'; free='Free (kein Key)'; cloud='Cloud' }[$kind]
         if (-not $kindLbl) { $kindLbl = $kind }
         $cost = ''
-        try { if ($sel.Prov -and $sel.Prov.Cost -and $sel.Prov.Cost -ne 'unbekannt') { $cost = " · $($sel.Prov.Cost)" } } catch {}
-        $ctrl.TxtKiRoute.Text = "Route: $($sel.Name) · $kindLbl$cost"
+        try { if ($sel.Prov -and $sel.Prov.Cost -and $sel.Prov.Cost -ne 'unbekannt') { $cost = " | $($sel.Prov.Cost)" } } catch {}
+        $ctrl.TxtKiRoute.Text = "Route: $($sel.Name) | $kindLbl$cost"
         $ctrl.TxtKiRoute.Foreground = $(if ($kind -eq 'local') { '#FF80CBC4' } elseif ($kind -eq 'free') { '#FFFFCC80' } else { '#FF9CCC65' })
     } catch {}
 }
@@ -1218,6 +1233,11 @@ $ctrl.CmbKiProvider.Add_SelectionChanged({
     $script:kiMdlTimer.Start()
 })
 $ctrl.CmbKiModel.Add_LostFocus({
+    $mv = "$($ctrl.CmbKiModel.Text)".Trim()
+    if ($mv -and $mv -notlike '(auto*') { try { Set-SysPilotAiLastSelection -Model $mv } catch {} }
+})
+# Dropdown-Auswahl ebenfalls sofort speichern (Crash vor Focus-Verlust).
+$ctrl.CmbKiModel.Add_SelectionChanged({
     $mv = "$($ctrl.CmbKiModel.Text)".Trim()
     if ($mv -and $mv -notlike '(auto*') { try { Set-SysPilotAiLastSelection -Model $mv } catch {} }
 })
@@ -1544,7 +1564,7 @@ $ctrl.BtnKiMic.Add_Click({
     } else {
         if (Start-SysPilotGuiRec -MaxSec 300) {
             $script:kiMicActive = $true
-            $ctrl.BtnKiMic.Content = '■ Stopp'
+            $ctrl.BtnKiMic.Content = '[X] Stopp'
             $ctrl.BtnKiMic.Background = '#FF8B1A1A'
             [void](Add-SysPilotKiMsg 'sys' 'Aufnahme laeuft - nochmal Mic-Klick = Stopp + Transkription.')
         }
@@ -1600,6 +1620,61 @@ $ctrl.KiChatInput.Add_KeyDown({
     if ($e.Key -eq 'Return') { Send-SysPilotKiMessage; $e.Handled = $true }
 })
 
+# Rechtsklick im KI-Chat-Eingabefeld: Kopieren / Einfuegen (Text oder
+# Bild wie Strg+V) / Prompt aus der Bibliothek einfuegen.
+$kiInMenu = New-Object System.Windows.Controls.ContextMenu
+$kiInCopy = New-Object System.Windows.Controls.MenuItem
+$kiInCopy.Header = 'Kopieren'
+$kiInPaste = New-Object System.Windows.Controls.MenuItem
+$kiInPaste.Header = 'Einfuegen'
+$kiInPick = New-Object System.Windows.Controls.MenuItem
+$kiInPick.Header = 'Prompt aus Bibliothek einfuegen...'
+[void]$kiInMenu.Items.Add($kiInCopy)
+[void]$kiInMenu.Items.Add($kiInPaste)
+[void]$kiInMenu.Items.Add($kiInPick)
+$ctrl.KiChatInput.ContextMenu = $kiInMenu
+$kiInCopy.Add_Click({
+    try {
+        $t = [string]$ctrl.KiChatInput.SelectedText
+        if (-not $t.Trim()) { $t = [string]$ctrl.KiChatInput.Text }
+        if ($t) { [Windows.Clipboard]::SetText($t) }
+    } catch {}
+})
+$kiInPaste.Add_Click({
+    try {
+        $img = [Windows.Clipboard]::GetImage()
+        if ($img -and $img.Width -gt 0) {
+            $ms = New-Object IO.MemoryStream
+            $enc = New-Object Windows.Media.Imaging.PngBitmapEncoder
+            $enc.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($img))
+            $enc.Save($ms)
+            $script:kiImages += @{ B64=[Convert]::ToBase64String($ms.ToArray()); Mime='image/png' }
+            [void](Add-SysPilotKiMsg 'sys' "Bild angehaengt ($([int]$img.Width)x$([int]$img.Height)) - wird mitgesendet.")
+            return
+        }
+        if ([Windows.Clipboard]::ContainsText()) {
+            $ctrl.KiChatInput.SelectedText = [Windows.Clipboard]::GetText()
+            $ctrl.KiChatInput.Focus() | Out-Null
+        }
+    } catch {}
+})
+$kiInPick.Add_Click({
+    try {
+        if (Get-Command Show-SysPilotPromptPickerWpf -ErrorAction SilentlyContinue) {
+            $p = Show-SysPilotPromptPickerWpf
+            if ($p) {
+                # {{variablen}} in eigenen Prompts -> Fuell-Dialog
+                if (Get-Command Resolve-SysPilotPromptVarsInteractive -ErrorAction SilentlyContinue) {
+                    $p = Resolve-SysPilotPromptVarsInteractive -Text ([string]$p) -Owner $win
+                    if ($null -eq $p) { return }
+                }
+                $ctrl.KiChatInput.SelectedText = [string]$p
+                $ctrl.KiChatInput.Focus() | Out-Null
+            }
+        }
+    } catch {}
+})
+
 # Poll-Timer fuer die asynchrone KI-Antwort
 $kiPoll = New-Object System.Windows.Threading.DispatcherTimer
 $kiPoll.Interval = [TimeSpan]::FromMilliseconds(400)
@@ -1634,6 +1709,9 @@ $kiPoll.Add_Tick({
         return
     }
     $kiPoll.Stop()
+    # Komplette Ergebnis-Verarbeitung in try/catch: Dispatcher-Tick-
+    # Exceptions sind sonst unsichtbar (kein Chat-Fehler, kein Log).
+    try {
     $r = $null
     try { $r = $script:kiPs.EndInvoke($script:kiAsync) | Select-Object -Last 1 }
     catch { $r = @{ Ok=$false; Error=$_.Exception.Message } }
@@ -1691,7 +1769,7 @@ $kiPoll.Add_Tick({
                 # Kontext, Rate-Limits) - die Antwort kam trotzdem.
                 try {
                     if ($script:kiIssueCount -gt 0) {
-                        [void](Add-SysPilotKiMsg 'sys' "Herbert: Ich musste $($script:kiIssueCount) Problem(e) in der Provider-Kette ausbügeln (siehe Denke-nach-Trail) - die Antwort kam trotzdem.")
+                        [void](Add-SysPilotKiMsg 'sys' "Herbert: Ich musste $($script:kiIssueCount) Problem(e) in der Provider-Kette ausbuegeln (siehe Denke-nach-Trail) - die Antwort kam trotzdem.")
                     }
                     $script:kiIssueCount = 0
                 } catch {}
@@ -1727,6 +1805,10 @@ $kiPoll.Add_Tick({
     } else {
         $err = if ($r) { $r.Error } else { 'unbekannt' }
         [void](Add-SysPilotKiMsg 'sys' "KI nicht erreichbar: $err")
+    }
+    } catch {
+        try { Write-SysPilotLog "GUI-KiPoll-Fehler: $($_.Exception.Message) | $($_.ScriptStackTrace)" } catch {}
+        try { [void](Add-SysPilotKiMsg 'sys' "Interner Fehler bei der Antwort-Anzeige: $($_.Exception.Message)") } catch {}
     }
 })
 
@@ -2834,8 +2916,6 @@ $ctrl.BtnCheckup.Add_Click({ Show-SysPilotCheckupWindow })
 $ctrl.BtnToolbox.Add_Click({ Show-SysPilotToolboxWindow })
 $ctrl.BtnDns.Add_Click({ Start-SysPilotToolFromGui -Tool 'dns' -FromGui })
 $ctrl.BtnUpdates.Add_Click({ Start-SysPilotToolFromGui -Tool 'updates' -FromGui })
-$ctrl.BtnDlFind.Add_Click({ try { Show-SysPilotDownloadFinder -Title 'Download-Suche (KI-Pseudo-Paketmanager)' } catch { Show-SysPilotWindow } })
-$ctrl.BtnAppSearch.Add_Click({ try { Show-SysPilotAppSearchWindow -Title 'Programm-Suche (alle Paketmanager + KI)' } catch { Show-SysPilotWindow } })
 $ctrl.BtnDrvStudio.Add_Click({ try { Show-SysPilotDriverStudioWindow -Title 'SmartDriver Studio - Treiber-Werkstatt' } catch { Show-SysPilotWindow } })
 $ctrl.BtnKi.Add_Click({
     # Grosser KI-Button oeffnet jetzt denselben schwebenden Herbert-Chat
@@ -2845,7 +2925,7 @@ $ctrl.BtnKi.Add_Click({
 })
 $ctrl.BtnProcs.Add_Click({ Show-SysPilotProcessWindow })
 $ctrl.BtnCf.Add_Click({ Start-SysPilotToolFromGui -Tool 'cloudflare' -FromGui })
-$ctrl.BtnCare.Add_Click({ Start-SysPilotToolFromGui -Tool 'carecenter' -FromGui })
+$ctrl.BtnPcSuite.Add_Click({ Start-SysPilotToolFromGui -Tool 'pcsuite' -FromGui })
 $ctrl.BtnTweaks.Add_Click({ Start-SysPilotToolFromGui -Tool 'tweakstudio' -FromGui })
 $ctrl.BtnRegGal.Add_Click({ Start-SysPilotToolFromGui -Tool 'reggallery' -FromGui })
 $ctrl.BtnHealth.Add_Click({ Start-SysPilotToolFromGui -Tool 'health' -FromGui })
@@ -3154,7 +3234,7 @@ $win.Add_KeyDown({
     param($s, $e)
     if ($e.Key -eq 'Escape') { $win.Close(); return }
     if ($e.Key -eq 'Left' -or $e.Key -eq 'Right' -or $e.Key -eq 'Up' -or $e.Key -eq 'Down') {
-$buttons = @($ctrl.BtnCheckup,$ctrl.BtnToolbox, $ctrl.BtnDns, $ctrl.BtnHealth, $ctrl.BtnAuto, $ctrl.BtnCool, $ctrl.BtnPerf, $ctrl.BtnFreeRam, $ctrl.BtnPriorities, $ctrl.BtnGaming, $ctrl.BtnWork, $ctrl.BtnNight, $ctrl.BtnLHM, $ctrl.BtnMenu, $ctrl.BtnUpdates, $ctrl.BtnDlFind, $ctrl.BtnAppSearch, $ctrl.BtnDrvStudio, $ctrl.BtnKi, $ctrl.BtnProcs, $ctrl.BtnCf, $ctrl.BtnCare, $ctrl.BtnTweaks, $ctrl.BtnRegGal)
+$buttons = @($ctrl.BtnCheckup,$ctrl.BtnToolbox, $ctrl.BtnDns, $ctrl.BtnHealth, $ctrl.BtnAuto, $ctrl.BtnCool, $ctrl.BtnPerf, $ctrl.BtnFreeRam, $ctrl.BtnPriorities, $ctrl.BtnGaming, $ctrl.BtnWork, $ctrl.BtnNight, $ctrl.BtnLHM, $ctrl.BtnMenu, $ctrl.BtnUpdates, $ctrl.BtnDrvStudio, $ctrl.BtnKi, $ctrl.BtnProcs, $ctrl.BtnCf, $ctrl.BtnPcSuite, $ctrl.BtnTweaks, $ctrl.BtnRegGal)
         $buttons = @($ctrl.BtnUpdate) + $buttons
         if ($ctrl.BtnAdmin.Visibility -eq 'Visible') { $buttons = @($ctrl.BtnAdmin) + $buttons }
         $buttons = @($ctrl.BtnDonate) + $buttons
@@ -3347,6 +3427,26 @@ $donateTimer.Add_Tick({
     } catch {}
 })
 $donateTimer.Start()
+
+# Hintergrund-Warmup (15s verzoegert, behindert den Start nicht):
+# MCP-Tool-Liste + Remote-Kataloge (Registry/Smithery/awesome) im
+# Hintergrund laden und cacen - Manager oeffnet dann sofort
+# statt auf Dutzende Sekunden Netzwerk zu warten.
+try {
+    $mcpModDir = Join-Path $script:Root 'modules'
+    $script:_mcpWarmJob = Start-Job -ScriptBlock {
+        param($mod)
+        Start-Sleep -Seconds 15
+        Import-Module (Join-Path $mod 'McpClient.psm1') -Force -WarningAction SilentlyContinue
+        try { Get-SysPilotMcpTools -Refresh | Out-Null } catch {}
+        try { Find-SysPilotMcpRegistryServers -Query '' -Limit 60 | Out-Null } catch {}
+        try { Find-SysPilotMcpSmitheryServers -Query '' -Limit 40 | Out-Null } catch {}
+        try { Find-SysPilotMcpRemoteServers -Query '' -Limit 40 | Out-Null } catch {}
+        # Kompletter Registry-Katalog (24h-Cache) - die schwere
+        # Variante laeuft ebenfalls jetzt im Hintergrund.
+        try { Get-SysPilotMcpRegistryAll | Out-Null } catch {}
+    } -ArgumentList $mcpModDir
+} catch {}
 
 # ShowDialog zeigt das Fenster selbst an (bzw. laesst es versteckt bei Tray);
 # Show() vorher wirft "ShowDialog kann nur fuer ausgeblendete Fenster".

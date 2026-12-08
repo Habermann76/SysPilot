@@ -1,5 +1,30 @@
 # SysPilot — Roadmap
 
+## Version 0.9.6.7
+
+- ✅ **MCP-Haertung**: streamable-http-Timeout-Fix (HttpClient,
+  frueher Abbruch), Katalog-Warmup + Disk-Cache (24h/12h),
+  Dedupe ~1.935 Server, Kategorie-Filter, Tools-Cache 30min
+- ✅ **MCP-Install-Fallback**: `Resolve-SysPilotMcpInstallTarget`
+  — GitHub-Katalogeintraege (z.B. chrome-devtools-mcp) werden
+  ueber die offizielle Registry per `npx -y` installiert
+- ✅ **„Alle Remote" im Hintergrund-Job** (kein UI-Blockade
+  mehr), Cache-Checks gelockert, Doppel-Klick-Guard
+- ✅ **Chat-Fixes**: `-Last 1`-Runspace-Leak in 3 Polls,
+  Timer-Tick try/catch + StackTrace-Logging
+- ✅ **Proaktive Chat-Aktionen**: `Get-SysPilotChatActionHints`
+  (~30 Regeln DE/EN) — Uebernehmen-Buttons sofort in beiden
+  Chat-UIs, System-Prompt fordert AKTION-Marker
+- ✅ **GUI-Cleanup**: CareCenter komplett entfernt;
+  DL-Suche + App-Suche → SoftwareCenter-Toolbar
+- ✅ **PC-Werkstatt**: WiseCare365-inspirierte 6-Tab-Suite
+  (`PcSuite.psm1`, Key `pcsuite` in allen 3 Oberflaechen)
+- ⚠️ **CareCenter-WPF verworfen**: Closure-Scope-Falle in
+  Helper-Funktionen (GetNewClosure captured Helper-Scope,
+  nicht Caller) — toter Code in `CareCenterWpf.psm1`,
+  Einstiegspunkte entfernt, Lektionen in AGENTS.md
+- ✅ `version.txt` = 0.9.6.7
+
 ## Version 0.9.6.6
 
 - ✅ **OneAIAPIKey überall**: OpenCode (19 Modelle, 8

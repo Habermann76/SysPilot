@@ -144,6 +144,23 @@ weichem Grau, ohne Akzentfarbe. JSON only.
 Tipp: Die KI kennt die Feldliste — frag nach Anpassungen
 („mehr Kontrast", „andere Schriftart").
 
+### Skins gelten auch für SysPilot (0.9.6.7)
+
+Der aktive Herbert-Skin wird beim Start des **SysPilot-Hauptfensters**
+auf die Standard-Palette angewendet (`Get-SysPilotThemeMap` in
+AiAssist.psm1 — Hex→Hex-Ersetzung der GUI-Farben: Hintergrund,
+Panels, Akzent, Texte). Semantische Statusfarben (grün/rot/orange)
+bleiben unangetastet. D.h.: `hell` macht auch das Hauptfenster hell,
+`konsole` Terminal-Look überall. Gilt für das Hauptfenster —
+Einzel-Tool-Fenster folgen dem Skin nicht.
+
+### Verwaltung per Settings-Button
+
+Im Herbert-Fenster: **Settings** → Tabs `Skins` (live anwenden,
+Ordner öffnen), `Addons` (liste, löschen, Ordner), `Hilfe & KI`
+(Anleitung + Prompts zum Kopieren — die KI schreibt Skin-JSON bzw.
+Addon-.psm1 direkt in die richtigen Ordner).
+
 ---
 
 ## 3. Agenten (Erinnerung)

@@ -3289,6 +3289,107 @@ function Get-SysPilotKiActions {
         @{ Id='windows-guides'; Label='Windows-Tipps & HowTos (Repair, Treiber, Tweaks, Boot-USB, Tools)'; Risk='low'; NeedsAdmin=$false
            Desc='Kuratierte Links: Windows-Repair (DISM/sfc), Tweaking-Tools, Treiber (SDI/DDU/DriverStoreExplorer), DNS/Hosts, Firewall, winget-GUIs, Download-Manager, Ventoy/Rufus/Hirens/MediCat, PuTTY/WinSCP, Cloud-Mounts, Passwort-Tools, Sysinternals.'
            Run={ Show-SysPilotGuideLinks -Title 'Windows-Tipps & HowTos' -Topic 'windows'; 'Windows-Guides beendet.' } }
+        @{ Id='prompt-refine'; Label='Prompt-Refiner (roher Text -> strukturierter Prompt via KI)'; Risk='low'; NeedsAdmin=$false
+           Desc='Oeffnet ein Zweispalt-Fenster: links eigener Text/Prompt, rechts das von der KI verbesserte Ergebnis (Ziel, Kontext, Format, Constraints). Ergebnis kopierbar oder direkt verwendbar - Pretty-Prompt/SpacePrompts-Enhance-Style.'
+           Run={ $r = Show-SysPilotPromptRefiner; if ($r) { "Verbesserter Prompt:`n`n$r" } else { 'Prompt-Refiner geschlossen.' } } }
+        @{ Id='windows-cheatsheet'; Label='Windows-Schnellanleitung (ADHS-Befehle)'; Risk='low'; NeedsAdmin=$false
+           Desc='Gibt die komplette Windows-Schnellanleitung als Text aus: Problem -> nummerierte Schritte mit exakten Befehlen (Netzwerk, Windows langsam, Windows kaputt, Treiber, Installation, Sicherheit, PDF-Cheat-Sheets). Fuer den Chat-Verlauf kopierbar.'
+           Run={
+               @'
+WINDOWS-SCHNELLANLEITUNG (ADHS: Problem -> Schritte -> EIN Werkzeug je Schritt, Admin-Rechte wo noetig)
+
+NETZWERK / KEIN INTERNET
+1. SysPilot > Netzwerk-Reparatur (14 Fixes) ODER CMD als Admin:
+   netsh winsock reset  ->  ipconfig /flushdns  ->  ipconfig /release  ->  ipconfig /renew  ->  NEUSTART
+2. DNS-Test: nslookup google.com
+   - Keine Antwort = DNS-Problem -> DNS auf 1.1.1.1 stellen (SysPilot DNS-Manager ODER Zaczero DNS Changer)
+3. Proxy haengt: SysPilot Netzwerk-Reparatur > Proxy-Reset ODER Windows-Einstellungen > Netzwerk > Proxy AUS
+4. Router-Neustart immer als ERSTER Schritt bei 'Internet weg' - 30 Sekunden, loest die Haelfte der Faelle
+
+WINDOWS LANGSAM
+1. Strg+Umschalt+Esc = Task-Manager > Prozesse > nach CPU/RAM sortieren -> Fresser schliessen
+2. Autostart pruefen: SysPilot > Startup-Manager ODER Sysinternals Autoruns (startet mit Windows)
+3. Speicher: cleanmgr (Systembereinigung) ODER SysPilot > Cleanup
+4. Windows-Update pruefen: fehlende Updates sind der haeufigste Langsamkeits-Grund
+   winget upgrade --all aktualisiert fast alle Programme auf einmal
+
+WINDOWS KAPUTT (Fehler, langsame Starts, kaputte DLLs)
+1. CMD als Administrator, in dieser Reihenfolge (jede einzeln, warten bis fertig):
+   DISM /Online /Cleanup-Image /RestoreHealth   (10-20 Min)
+   sfc /scannow                                 (10-15 Min)
+   chkdsk C: /f                                 (laeuft beim naechsten Neustart)
+2. Scheitert das -> Inplace-Upgrade-Reparatur: Windows-ISO einhaengen > setup.exe >
+   'persoenliche Dateien und Apps behalten' - repariert Windows ohne Datenverlust
+   Anleitung: howtogeek.com/windows-in-place-upgrade
+3. Letzte Rettung: Einstellungen > System > Wiederherstellung > Diesen PC zuruecksetzen
+   ODER Neuinstallation per Ventoy-USB + Windows-ISO von microsoft.com
+
+TREIBER
+1. IMMER Herstellerseite oder Windows Update ZUERST - nie Third-Party-Driver-Updater
+   (die sind Paywall+Bundware: Driver Booster/IObit o.ae. meiden)
+2. Hardware-ID nachschlagen -> Treiber bei DriversCloud finden
+3. Alte Treiber-Reste aufraeumen: Driver Store Explorer (exportieren vor dem Loeschen!)
+4. GPU-Treiber zickt: DDU (Display Driver Uninstaller) im Safe Mode > neu installieren
+5. Offline-Treiber-Paket: Snappy Driver Installer (sdi-tool.org)
+
+INSTALLATIONEN / PAKETE
+1. winget ist Standard: winget install <name> (z.B. winget install 7zip.7zip)
+   Uebersicht: winget list | winget upgrade --all | winget search <name>
+2. GUI statt Kommandozeile: UniGetUI oder HandyWinGet (beide gratis)
+3. Alles schief -> SysPilot > Paketmanager-Modul
+
+SICHERHEIT / VERDÄCHTIG
+1. Autostart pruefen: Autoruns (Sysinternals) zeigt ALLE Start-Eintraege
+2. Unbekannte Programme: SysPilot > Deinstallations-Manager
+3. Malware-Verdacht: Malwarebytes Free Scan ODER SysPilot VirusTotal-Scan
+4. 'Bereinigung'-Tools/Registry-Cleaner: FAST IMMER unnoetig bis schaedlich - Finger weg
+
+PDF-CHEAT-SHEETS (drucken/ablegen):
+- Windows 11 Tastaturkuerzel: pc410.com/.../Keyboard-Shortcuts-WIN11-v2.pdf
+- Windows 11 alle Shortcuts: howto-connect.com/.../Windows-11-all-keyboard-shortcuts.pdf
+- PowerShell-Befehle: technastic.com/.../Windows-PowerShell-Commands-List.pdf
+- PowerShell Komplett: powershellgenie.com/downloads/PowerShell-Genie-Complete-Cheat-Sheet.pdf
+
+TIEFEN-HILFE (wenn Schnellanleitung nicht reicht):
+- Forums-Frage: elevenforum.com/tutorials (Win11) oder bleepingcomputer.com/forums (BSOD/Malware)
+- Deutsch: deskmodder.de/wiki - das Standardwerk
+'@ | Out-String
+           } }
+        @{ Id='windows-healthcheck'; Label='Windows-Schnelltest (Read-Only Diagnose)'; Risk='low'; NeedsAdmin=$false
+           Desc='Führt einen schnellen Read-Only-Gesundheitstest aus: Gateway-Ping, DNS-Aufloesung, freier Speicherplatz, RAM-Auslastung, ausstehender Neustart, top RAM-Fresser. Aendert nichts am System - ideal als ERSTER Schritt bei Problemen.'
+           Run={
+               $r = [System.Text.StringBuilder]::new()
+               [void]$r.AppendLine('=== WINDOWS-SCHNELLTEST (Read-Only, aendert nichts) ===')
+               # Netz
+               $gw = (Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Select-Object -First 1).NextHop
+               if ($gw) {
+                   $p = Test-Connection -ComputerName $gw -Count 2 -Quiet -ErrorAction SilentlyContinue
+                   [void]$r.AppendLine("Gateway $gw : " + $(if ($p) {'erreichbar'} else {'NICHT erreichbar'}))
+               } else { [void]$r.AppendLine('Kein Default-Gateway gefunden (offline?)') }
+               $dns = Resolve-DnsName 'google.com' -Type A -ErrorAction SilentlyContinue | Select-Object -First 1
+               [void]$r.AppendLine('DNS google.com: ' + $(if ($dns) {"OK ($($dns.IPAddress))"} else {'FEHLER'}))
+               # Speicher
+               $os = Get-CimInstance Win32_OperatingSystem
+               $usedGB = [math]::Round(($os.TotalVisibleMemorySize - $os.FreePhysicalMemory)/1MB,1)
+               [void]$r.AppendLine("RAM: $usedGB GB belegt von $([math]::Round($os.TotalVisibleMemorySize/1MB,1)) GB")
+               # Disk
+               $c = Get-PSDrive C -ErrorAction SilentlyContinue
+               if ($c) {
+                   $freeGB = [math]::Round($c.Free/1GB,1); $totGB = [math]::Round(($c.Free+$c.Used)/1GB,1)
+                   [void]$r.AppendLine("C:-Platte: $freeGB GB frei von $totGB GB" + $(if ($freeGB -lt 15) {'  <-- KNAPP!'} else {''}))
+               }
+               # Neustart ausstehend
+               $pend = @()
+               if (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending') { $pend += 'Windows-Update' }
+               if (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired') { $pend += 'RebootRequired' }
+               [void]$r.AppendLine('Ausstehender Neustart: ' + $(if ($pend.Count) {$pend -join ', '} else {'nein'}))
+               # Top RAM
+               $top = Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 5
+               [void]$r.AppendLine("`nTop-5 RAM-Fresser:")
+               foreach ($p in $top) { [void]$r.AppendLine(("  {0,-30} {1,7:N0} MB" -f $p.ProcessName, ($p.WorkingSet64/1MB))) }
+               [void]$r.AppendLine("`nHinweis: Nur Diagnose - nichts geaendert. Bei Befunden SysPilot-Module nutzen (Netzwerk-Reparatur, Cleanup, Startup).")
+               $r.ToString()
+           } }
         @{ Id='oneai-opencode-setup'; Label='OneAIAPIKey: OpenCode-Setup (Uncensored-Modelle)'; Risk='medium'; NeedsAdmin=$false
            Desc='Richtet den OneAIAPIKey-Provider in OpenCode ein (~/.config/opencode/opencode.json, alle Uncensored-Modelle, reasoning:false-Fix gegen "Effort is not supported"), prueft die API-Key-Env-Variable und oeffnet die Key-Seite.'
            Run={
@@ -3593,7 +3694,7 @@ AKTIONEN: Du kannst dem Nutzer ausfuehrbare SysPilot-Aktionen anbieten. Syntax (
 <<<AKTION:AKTIONS-ID>>>
 Verfuegbare Aktionen:
 $($lines -join "`n")
-Regeln: Nur Aktionen vorschlagen, die zur Frage/Lage passen, kurz begruenden warum. Nie mehr als 2. Der Nutzer entscheidet per 'Uebernehmen'-Klick selbst - du fuehrst nichts aus.
+Regeln: Nur Aktionen vorschlagen, die zur Frage/Lage passen, kurz begruenden warum. Biete eine passende Aktion PROAKTIV an, sobald die Frage einen abgedeckten Use-Case betrifft (z.B. 'mcp installieren' -> mcp-install, 'api key' -> provider-key) - der User soll den Shortcut nicht erst erfragen muessen. Nie mehr als 2. Der Nutzer entscheidet per 'Uebernehmen'-Klick selbst - du fuehrst nichts aus.
 
 ANTWORT-MARKER (werden als UI-Elemente gerendert, nicht als Text gezeigt; max. 3 pro Antwort):
 <<<DENK:dein Gedanke/Analyse/Begruendung>>>
@@ -3892,6 +3993,8 @@ WINDOWS-TIPPS & HOWTOS (Problem -> Loesung, ADHS-tauglich, Stand 2026-12):
 - CLOUD-LAUFWEKE: RaiDrive (GUI, OneDrive/Google/Dropbox/Dropbox/etc als Laufwerk), rclone (Konsolen-Monster, WebDAV/Mount/S3), Visual Subst fuer Ordner->Laufwerk ohne Admin. OneDrive als Netzlaufwerk: WebDAV (siehe giga-Anleitung im Link-Topic).
 - AUTOSTART/DEEP-DIVE: Sysinternals (Microsoft, gratis): Autoruns = ALLE Autostarts, Process Explorer = Task-Manager auf Steroiden, Process Monitor = Dateizugriffe, TCPView = Verbindungen. UninstallView/BCUninstaller fuer gruendliche Deinstallation. WizTree = schnellster Datentraeger-Scan.
 - WICHTIG ADHS: Bei 'PC langsam' nicht sofort Tools installieren - erst Autostart+Startup pruefen (SysPilot Startup-Modul), dann Storage-Cleanup, dann Tweak-Tool NUR wenn noetig. Bei 'Treiber-Problem' IMMER Hersteller/Windows Update zuerst, dann DriversCloud. Bei 'Installationsfehler' zuerst Admin-Rechte + DISM/sfc pruefen. Bei 'kein Internet' NetworkRepair (14 Fixes) + DNS umstellen (Cloudflare 1.1.1.1).
+- AKTIONEN DAZUBI: 'windows-guides' oeffnet die kuratierte Link-Sammlung (Repair-Tutorials, Deskmodder/ElevenForum/BleepingComputer, How-To-Geek, PCMag + 6 PDF-Cheat-Sheets: Tastaturkuerzel + PowerShell). 'windows-cheatsheet' gibt die komplette ADHS-Schnellanleitung als kopierbaren Text aus (Netzwerk/Langsam/Kaputt/Treiber/Installation/Sicherheit). 'windows-healthcheck' fuehrt einen READ-ONLY-Schnelltest aus (Gateway-Ping, DNS, RAM, Disk, Neustart-Status, RAM-Fresser) - als ERSTEN Schritt bei unklaren Problemen anbieten.
+- VERTIEFUNG: Bei ungelösten Fällen tenForum/BleepingComputer/Deskmodder Wiki vorschlagen (kuratiert unter 'windows'-Topic). PowerShell-Cheat-Sheet-PDFs fuer User die selbst skripten wollen. Inplace-Upgrade (setup.exe > 'Dateien und Apps behalten') ist der schonendste 'Neuinstallations'-Ersatz - immer VOR dem vollen Reset erwaehnen.
 '@
         @'
 ALLGEMEIN (ADHS-gerechte Erklaerart):
@@ -8932,7 +9035,9 @@ function Show-SysPilotAiModelPicker {
           </StackPanel>
         </Border>
 
-        <TextBlock x:Name="TxtStatus" FontSize="11" Foreground="#FF9E9E9E" TextWrapping="Wrap" Margin="0,8,0,0"/>
+        <TextBox x:Name="TxtStatus" IsReadOnly="True" IsTabStop="False" BorderThickness="0" Background="Transparent"
+                 Padding="0" FontSize="11" Foreground="#FF9E9E9E" TextWrapping="Wrap" Margin="0,8,0,0"
+                 ToolTip="Status - markierbar und kopierbar (Strg+C)"/>
       </StackPanel>
     </ScrollViewer>
   </DockPanel>
@@ -9473,6 +9578,531 @@ function Remove-SysPilotHerbertChat {
     return $false
 }
 
+# ---------- Chat-Organisation (AI-Toolbox-Style: Ordner, Tags,
+#     Lesezeichen) - Meta liegt SEPARAT in herbert-chat-meta.json,
+#     Chat-JSONs bleiben unveraendert. ----------
+function Get-SysPilotHerbertChatMetaFile { Join-Path $env:LOCALAPPDATA 'SysPilot\herbert-chat-meta.json' }
+
+function Get-SysPilotHerbertChatMeta {
+    <# Gibt Hashtabelle chatId -> @{Folder;Tags;Bookmark} zurueck. #>
+    $f = Get-SysPilotHerbertChatMetaFile
+    $h = @{}
+    if (Test-Path $f) {
+        try {
+            $j = Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json
+            foreach ($p in $j.meta.PSObject.Properties) {
+                $h[$p.Name] = [pscustomobject]@{
+                    Folder = [string]$p.Value.folder
+                    Tags   = @($p.Value.tags | ForEach-Object { [string]$_ })
+                    Bookmark = [bool]$p.Value.bookmark
+                    Note   = [string]$p.Value.note
+                }
+            }
+        } catch {}
+    }
+    return $h
+}
+
+function Set-SysPilotHerbertChatMeta {
+    <# Setzt Ordner/Tags/Lesezeichen fuer einen Chat (merge, nicht
+       ueberschreiben - weggelassene Felder bleiben). #>
+    param([Parameter(Mandatory)][string]$Id,
+          [string]$Folder, [string[]]$Tags, [Nullable[bool]]$Bookmark, [string]$Note)
+    $f = Get-SysPilotHerbertChatMetaFile
+    $meta = @{}
+    if (Test-Path $f) {
+        try {
+            $j = Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json
+            foreach ($p in $j.meta.PSObject.Properties) {
+                $meta[$p.Name] = [pscustomobject]@{
+                    folder = [string]$p.Value.folder
+                    tags   = @($p.Value.tags | ForEach-Object { [string]$_ })
+                    bookmark = [bool]$p.Value.bookmark
+                    note   = [string]$p.Value.note
+                }
+            }
+        } catch {}
+    }
+    $cur = $meta[$Id]
+    if (-not $cur) { $cur = [pscustomobject]@{ folder=''; tags=@(); bookmark=$false; note='' } }
+    if ($PSBoundParameters.ContainsKey('Folder'))   { $cur.folder = $Folder }
+    if ($PSBoundParameters.ContainsKey('Tags'))     { $cur.tags = @($Tags | Where-Object {$_}) }
+    if ($PSBoundParameters.ContainsKey('Bookmark')) { $cur.bookmark = [bool]$Bookmark }
+    if ($PSBoundParameters.ContainsKey('Note'))     { $cur.note = $Note }
+    $meta[$Id] = $cur
+    $obj = [ordered]@{ meta = [ordered]@{} }
+    foreach ($k in ($meta.Keys | Sort-Object)) {
+        $obj.meta[$k] = [ordered]@{ folder=$meta[$k].folder; tags=@($meta[$k].tags); bookmark=$meta[$k].bookmark; note=$meta[$k].note }
+    }
+    try { ($obj | ConvertTo-Json -Depth 6) | Set-Content $f -Encoding UTF8 } catch {}
+    # Meta-Eintrag des geloeschten Chats aufraeumen
+    $live = @{}
+    foreach ($c in @(Get-SysPilotHerbertChats)) { $live[$c.Id] = $true }
+    $dead = @($meta.Keys | Where-Object { -not $live.ContainsKey($_) })
+    if ($dead.Count -gt 0) {
+        foreach ($d in $dead) { $meta.Remove($d) }
+        $obj2 = [ordered]@{ meta = [ordered]@{} }
+        foreach ($k in ($meta.Keys | Sort-Object)) {
+            $obj2.meta[$k] = [ordered]@{ folder=$meta[$k].folder; tags=@($meta[$k].tags); bookmark=$meta[$k].bookmark; note=$meta[$k].note }
+        }
+        try { ($obj2 | ConvertTo-Json -Depth 6) | Set-Content $f -Encoding UTF8 } catch {}
+    }
+}
+
+function Get-SysPilotHerbertChatFolders {
+    <# Alle vergebenen Ordnernamen (sortiert). #>
+    $meta = Get-SysPilotHerbertChatMeta
+    return @($meta.Values | ForEach-Object { $_.Folder } | Where-Object { $_ } | Select-Object -Unique | Sort-Object)
+}
+
+# ---------- Smart Auto-Tags (AI-Toolbox-Style): lokaler
+#     Keyword-Klassifikator fuer Chat-Themen. Kein Upload, kein
+#     KI-Call - regelbasiert,(DE/EN), deterministisch. #>
+function Get-SysPilotChatSmartTags {
+    <# Klassifiziert einen Chat (Titel + Nachrichten) in Themen-Tags.
+       Gibt sortierte String-Liste zurueck (max. 3). #>
+    param([Parameter(Mandatory)][string]$Title, [Parameter(Mandatory)][string]$Text)
+    $t = "$Title`n$Text".ToLower()
+    $rules = @(
+        @{ Tag='code';    Pat='\b(code|funktion|skript|script|powershell|python|javascript|typescript|debug|fehler|bug|api|sql|regex|modul|funktion|compile|runtime|stacktrace|exception|github|git\b|deploy|build|compiler|algorithm|klasse|klasse|variable|loop|Array|Objekt|Methode)' }
+        @{ Tag='write';   Pat='\b(schreib|text|aufsatz|artikel|blog|mail|brief|story|erzaehl|formulierung|umformulieren|korrektur|grammar|rechtschreib|stil|ton|voice|headline|caption|content|redaktion)' }
+        @{ Tag='recherche'; Pat='\b(recherche|suchen|suche|finde|quelle|quellen|studie|paper|paper|literatur|nachschlagen|recherchiere|überblick|ueberblick|vergleich|vergleichen|test|benchmark|review)' }
+        @{ Tag='media';   Pat='\b(bild|foto|video|film|musik|audio|podcast|stream|youtube|spotify|gambar|render|design|ui|ux|layout|farbe|font|typografie|animation|gifs?|meme)' }
+        @{ Tag='sys';     Pat='\b(windows|treiber|driver|registry|registrierung|dienst|service|prozess|prozess|autostart|backup|install|deinstall|update|treiber|netwerk|wifi|vpn|dns|firewall|arbeitsspeicher|ram|festplatte|ssd|defrag|benchmark|hardware|cpu|gpu|luefter|temperatur)' }
+        @{ Tag='business'; Pat='\b(umsatz|gewinn|budget|finanz|invest|aktie|boerse|boerse|steuer|rechnung|vertrag|kunde|marketing|seo|sales|vertrieb|strategie|business|plan|ziel|kpi|meeting|praesentation|angebot)' }
+        @{ Tag='lernen';  Pat='\b(erklaer|lerne|lernen|versteh|was ist|wie funktioniert|tutorial|kurs|buch|konzept|theorie|praefix|definition|bedeutung| Difference|unterschied|beispiel)' }
+        @{ Tag='planung'; Pat='\b(plan|schritt|todo|aufgabe|termin|deadline|prioritaet|struktur|organisier|strukturieren|workflow|prozess|checkliste|roadmap|meilenstein)' }
+        @{ Tag='uebersetzen'; Pat='\b(uebersetz|übersetz|translate|englisch|deutsch|spanisch|franzoesisch|italienisch|sprache|lokalisier|i18n|lokalisation)' }
+        @{ Tag='daten';   Pat='\b(daten|csv|excel|tabelle|statistik|analyse|diagramm|dashboard|metric|metric|bericht|report|export|import|json|xml|yaml)' }
+    )
+    $hits = @()
+    foreach ($r in $rules) {
+        if ($t -match $r.Pat) { $hits += $r.Tag }
+        if ($hits.Count -ge 3) { break }
+    }
+    return @($hits | Select-Object -First 3)
+}
+
+function Get-SysPilotHerbertChatText {
+    <# Extrahiert Titel + Nachrichten-Text eines Chats als ein String
+       (fuer Smart-Tags / @@-Kontext). Begrenzt auf ~60k Zeichen. #>
+    param([Parameter(Mandatory)][string]$Id, [int]$MaxChars = 60000)
+    $j = Read-SysPilotHerbertChat -Id $Id
+    if (-not $j) { return '' }
+    $sb = New-Object Text.StringBuilder
+    [void]$sb.Append([string]$j.Title)
+    foreach ($m in @($j.Messages)) { [void]$sb.Append("`n[$($m.role)] ").Append([string]$m.content) }
+    $s = $sb.ToString()
+    if ($s.Length -gt $MaxChars) { $s = $s.Substring(0,$MaxChars) + "`n...[gekuerzt]" }
+    return $s
+}
+
+# ---------- @@ Kontext-Erwaehnungen (AI-Toolbox-Style):
+#     '@@<chatId>' im Eingabefeld wird beim Senden durch einen
+#     Kontext-Block mit den Nachrichten dieses Chats ersetzt. #>
+function Expand-SysPilotChatMentions {
+    <# Ersetzt @@<chatId>-Tokens im Text durch Kontext-Bloecke.
+       Gibt das expandierte Prompt-Text-Array zurueck (Original bleibt
+       fuer die Anzeige unveraendert). #>
+    param([Parameter(Mandatory)][string]$Text)
+    if ($Text -notmatch '@@') { return @($Text) }
+    $ids = [regex]::Matches($Text, '@@([A-Za-z0-9\-_]{6,})') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique
+    if (-not $ids) { return @($Text) }
+    $blocks = @()
+    foreach ($cid in $ids) {
+        $j = Read-SysPilotHerbertChat -Id $cid
+        if (-not $j) { continue }
+        $sb = New-Object Text.StringBuilder
+        [void]$sb.AppendLine("[KONTEXT-CHAT: `"$($j.Title)`" ($cid) - mitgesendet ueber @@]")
+        $n = 0
+        foreach ($m in @($j.Messages)) {
+            $role = if ($m.role -eq 'user') { 'User' } else { 'Assistent' }
+            $c = [string]$m.content
+            if ($c.Length -gt 2500) { $c = $c.Substring(0,2500) + '...[gekuerzt]' }
+            [void]$sb.AppendLine("--- $role ---"); [void]$sb.AppendLine($c)
+            $n++
+            if ($n -ge 40) { [void]$sb.AppendLine('...[weitere Nachrichten gekuerzt]'); break }
+        }
+        $blocks += $sb.ToString().Trim()
+    }
+    if ($blocks.Count -eq 0) { return @($Text) }
+    $clean = [regex]::Replace($Text, '@@[A-Za-z0-9\-_]{6,}', '')
+    $clean = ($clean -replace '\s{2,}',' ').Trim()
+    return @($blocks + '', $clean)
+}
+
+function Get-SysPilotChatActionHints {
+    <# Proaktive Aktions-Vorschlaege: Keyword-Match der Nutzernachricht
+       gegen den Aktions-Katalog - der Chat zeigt passende "Uebernehmen"-
+       Buttons SOFORT, ohne auf <<<AKTION:>>>-Marker des Modells zu
+       warten (schwache Modelle setzen Marker unzuverlaessig). #>
+    param([Parameter(Mandatory)][string]$Text)
+    $t = " $($Text.ToLower()) "
+    $rules = @(
+        @{ Id='mcp-install';         Re='\bmcp\b|model context protocol|modellkontext' }
+        @{ Id='provider-key';        Re='api.?key|api.?schl|schlüssel|provider.?einricht|ki.?anbieter|llm.?key| Zugangsdaten.*ki' }
+        @{ Id='ki-keys-import';      Re='keys?.?(import|suchen|einlesen|finden)|api.?keys?.?sich' }
+        @{ Id='ki-video-tips';       Re='video.*(key|api|provider|ki)|ki.*video|tutorial.*key' }
+        @{ Id='browser-summarize';   Re='(seite|url|link|browser|https?://).*(fass|zusammenfass|summar|lesen|inhalt)|(fass|les|summar).*(seite|url|link|browser|https?://)' }
+        @{ Id='browser-research';    Re='recherche|websuche|web.?search|googeln|im internet suchen' }
+        @{ Id='browser-translate';   Re='übersetz|uebersetz|translate|translation' }
+        @{ Id='ki-extensions';       Re='browser.?extension|erweiterung.*browser|extension.*empfehl' }
+        @{ Id='ext-manager';         Re='extension.?manager|erweiterungen.?(verwalten|entfernen|installieren)' }
+        @{ Id='miniflux-setup';      Re='miniflux|rss.?reader|feed.?reader|\brss\b' }
+        @{ Id='skills-browse';       Re='skills?\b.*(install|suche|finden)|fähigkeit.*install' }
+        @{ Id='ki-manager';          Re='herbert.?manager|konnektoren|skills?.*verwalten' }
+        @{ Id='vpn-status';          Re='vpn.?status|ip.?adresse.*(land|land)| welche ip' }
+        @{ Id='vpn-menu';            Re='\bvpn\b|warp|windscribe|openvpn|privatsph' }
+        @{ Id='windows-healthcheck'; Re='windows.*(problem|fehler|langsam|reparier|fehler)|(problem|fehler|langsam|stabil).*windows' }
+        @{ Id='windows-guides';      Re='windows.*(anleitung|tipp|howto|guide|hilfe)|anleitung.*windows' }
+        @{ Id='android-flash';       Re='android.*(flash|rom|root|adb)|(flash|rom|root).*android' }
+        @{ Id='enigma2';             Re='enigma2|dreambox|vu\+|gigablue|e2' }
+        @{ Id='sat-guides';          Re='sat.?schlüssel|dvb|starlink|sat.?anlag|fernseh.?schlüssel' }
+        @{ Id='retro-guides';        Re='retro.?handheld|rg35|r36s|anbernic|ayn|handheld' }
+        @{ Id='roms-guides';         Re='\broms?\b|firmware.*(retro|handheld)|custom.?firmware' }
+        @{ Id='camci-guides';        Re='cam.?ci|ci\+|dvb.?c|humax|delta.?tech' }
+        @{ Id='anleitungen';         Re='anleitungen?|guide.?links|knowhow.*verwalten' }
+        @{ Id='prompt-refine';       Re='prompt.*(verbesser|verfeiner|optimier|schreib)|verbesser.*prompt' }
+        @{ Id='windows-cheatsheet';  Re='schnell.?anleitung|cheatsheet|windows.?befehl' }
+        @{ Id='oneai-opencode-setup';Re='opencode|uncensored|zensur' }
+        @{ Id='ki-bridge';           Re='ki.?client.*verbind|client.*provider|cl.?bridge' }
+        @{ Id='ki-browsers';         Re='browser.*installier|installier.*browser|chromium|brave.*install' }
+        @{ Id='discord-bot';         Re='discord' }
+    )
+    $known = @{}
+    try { foreach ($a in @(Get-SysPilotKiActions)) { $known[$a.Id] = $true } } catch {}
+    $out = @()
+    foreach ($r in $rules) {
+        if ($t -match $r.Re -and $known.Contains($r.Id) -and $out -notcontains $r.Id) { $out += $r.Id }
+        if ($out.Count -ge 2) { break }
+    }
+    return @($out)
+}
+
+# ---------- Prompt-Variablen (AIPRM/PromptLog-Style):
+#     '{{name}}' und '{{name:wahl1|wahl2}}' in eigenen Prompts.
+#     Beim Einfuegen oeffnet sich ein Fuell-Dialog; das Ergebnis
+#     ist der fertige Prompt-Text. #>
+function Get-SysPilotPromptTemplateVars {
+    <# Liefert die Variablen eines Prompt-Textes:
+       @(@{Name;Options=@('a','b')}) - Options leer = Freitext. #>
+    param([Parameter(Mandatory)][string]$Text)
+    $seen = [ordered]@{}
+    foreach ($m in [regex]::Matches($Text, '\{\{\s*([A-Za-z0-9_\-äöüÄÖÜß]+)\s*(?::([^{}]*))?\}\}')) {
+        $n = $m.Groups[1].Value.Trim()
+        if (-not $n -or $seen.Contains($n)) { continue }
+        $opts = @()
+        if ($m.Groups[2].Success) {
+            $opts = @($m.Groups[2].Value -split '\|' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+        }
+        $seen[$n] = $opts
+    }
+    return @($seen.GetEnumerator() | ForEach-Object {
+        [pscustomobject]@{ Name=[string]$_.Key; Options=@($_.Value) }
+    })
+}
+
+function Resolve-SysPilotPromptVars {
+    <# Ersetzt {{name}}/{{name:opts}}-Tokens durch Werte.
+       $Values: Hashtable name->wert. Unbekannte bleiben stehen. #>
+    param([Parameter(Mandatory)][string]$Text, [hashtable]$Values = @{})
+    if (-not $Values -or $Values.Count -eq 0) { return $Text }
+    $r = $Text
+    foreach ($m in [regex]::Matches($Text, '\{\{\s*([A-Za-z0-9_\-äöüÄÖÜß]+)\s*(?::[^{}]*)?\}\}')) {
+        $n = $m.Groups[1].Value.Trim()
+        if ($Values.ContainsKey($n)) { $r = $r.Replace($m.Value, [string]$Values[$n]) }
+    }
+    return $r
+}
+
+function Show-SysPilotPromptVarsDialog {
+    <# Kleiner WPF-Dialog: ein Feld/Combo pro Variable.
+       Gibt aufgeloeste Texte zurueck ($null = Abbruch). #>
+    param($Owner = $null, [Parameter(Mandatory)][string]$Text, [string]$Title = 'Prompt-Variablen')
+    Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase -ErrorAction SilentlyContinue
+    $vars = @(Get-SysPilotPromptTemplateVars -Text $Text)
+    if ($vars.Count -eq 0) { return $Text }
+    $rows = ''
+    foreach ($v in $vars) {
+        if ($v.Options.Count -gt 0) {
+            $opts = ($v.Options | ForEach-Object { "<ComboBoxItem Content='" + ($_.Replace("'", "&apos;")) + "'/>" }) -join ''
+            $rows += "<StackPanel Orientation='Horizontal' Margin='0,4,0,0'><TextBlock Text='$($v.Name):' Width='140' VerticalAlignment='Center'/><ComboBox x:Name='v_$($v.Name)' Width='380' IsEditable='True'>$opts</ComboBox></StackPanel>"
+        } else {
+            $rows += "<StackPanel Orientation='Horizontal' Margin='0,4,0,0'><TextBlock Text='$($v.Name):' Width='140' VerticalAlignment='Center'/><TextBox x:Name='v_$($v.Name)' Width='380'/></StackPanel>"
+        }
+    }
+    $xaml = @"
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="$Title" Width="560" Height="$(90 + $vars.Count*36)"
+        WindowStartupLocation="CenterOwner" Background="#FF1E1E2E" Foreground="#FFEAEAF2" FontFamily="Segoe UI">
+  <Grid Margin="14">
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <TextBlock Text="Variablen ausfuellen:" FontSize="14" FontWeight="Bold" Foreground="#FF4FC3F7"/>
+    <ScrollViewer Grid.Row="1" Margin="0,8,0,8"><StackPanel>$rows</StackPanel></ScrollViewer>
+    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">
+      <Button x:Name="BtnOk" Content="Einfügen" Width="90"/>
+      <Button x:Name="BtnCancel" Content="Abbrechen" Width="90" Margin="8,0,0,0"/>
+    </StackPanel>
+  </Grid>
+</Window>
+"@
+    $w = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader ([xml]$xaml)))
+    if ($Owner) { try { $w.Owner = $Owner } catch {} }
+    $vals = @{}
+    $w.FindName('BtnOk').Add_Click({
+        foreach ($v in $vars) {
+            $ctl = $w.FindName("v_$($v.Name)")
+            $val = ''
+            if ($ctl -is [Windows.Controls.ComboBox]) { $val = [string]$ctl.Text }
+            else { $val = [string]$ctl.Text }
+            if (-not $val.Trim() -and $v.Options.Count -gt 0) { $val = [string]$v.Options[0] }
+            $vals[$v.Name] = $val
+        }
+        $w.DialogResult = $true
+    })
+    $w.FindName('BtnCancel').Add_Click({ $w.DialogResult = $false })
+    if ($w.ShowDialog() -ne $true) { return $null }
+    return (Resolve-SysPilotPromptVars -Text $Text -Values $vals)
+}
+
+function Resolve-SysPilotPromptVarsInteractive {
+    <# Convenience: loest Variablen interaktiv auf.
+       Gibt $Text zurueck wenn keine Variablen, $null bei Abbruch. #>
+    param([Parameter(Mandatory)][string]$Text, $Owner = $null)
+    if ($Text -notmatch '\{\{') { return $Text }
+    if (@(Get-SysPilotPromptTemplateVars -Text $Text).Count -eq 0) { return $Text }
+    return (Show-SysPilotPromptVarsDialog -Text $Text -Owner $Owner)
+}
+
+# ---------- Schreib-Profile (PromptDC-Style): fertige
+#     Transformations-Anweisungen fuer Alltags-Texte. #>
+function Get-SysPilotTextProfiles {
+    <# Namen + KI-Anweisung pro Profil. #>
+    return @(
+        @{ Id='grammatik';    Name='Grammatik & Rechtschreibung'; Instruction='Korrigiere Rechtschreibung, Grammatik, Zeichensetzung und holprige Formulierungen. Behalte Inhalt, Ton und Laenge bei. Antworte NUR mit dem korrigierten Text.' }
+        @{ Id='email';        Name='E-Mail';                     Instruction='Wandle den Text in eine klare, komplette E-Mail um: Anrede, kurzer Kontext, die eigentliche Aussage, hoeﬂicher Abschluss. Antworte NUR mit der E-Mail.' }
+        @{ Id='kuerze';       Name='Verkuerzen';                 Instruction='Kuerze den Text auf das Wesentliche, entferne Filler und Wiederholungen, behalte alle Fakten. Antworte NUR mit dem verkuerzten Text.' }
+        @{ Id='erklaeren';    Name='Verstaendlich erklaeren';    Instruction='Erklaere den Text so, dass ihn jeder ohne Vorkenntnisse versteht: einfache Sprache, kurze Saetze, ggf. ein Analogon. Antworte NUR mit der Erklaerung.' }
+        @{ Id='code';         Name='Coding-Prompt';              Instruction='Verwandle die Anfrage in einen strukturierten Coding-Prompt: Ziel, Anforderungen, Constraints, Edge Cases, erwartetes Output-Format, relevante Tech-Details. Antworte NUR mit dem fertigen Prompt.' }
+        @{ Id='social';       Name='Social Media';               Instruction='Formuliere den Text als Social-Media-Post: knackig, hook in Zeile 1, Absätze kurz, ggf. passende Hashtags am Ende. Antworte NUR mit dem Post.' }
+        @{ Id='profi';        Name='Professionell';              Instruction='Gib dem Text einen sachlichen, professionellen Business-Ton: praezise, hoflich, ohne Filler. Antworte NUR mit dem umformulierten Text.' }
+        @{ Id='kreativ';      Name='Kreativ';                    Instruction='Mach den Text kreativer und lebendiger: bildhafte Sprache, schwaecher Klischees, persoenlicher Ton - ohne Fakten zu erfinden. Antworte NUR mit dem Ergebnis.' }
+    )
+}
+
+function Invoke-SysPilotTextProfile {
+    <# Wendet ein Schreib-Profil per KI auf Text an (synchron, Job). #>
+    param([Parameter(Mandatory)][string]$ProfileId, [Parameter(Mandatory)][string]$Text)
+    $p = @(Get-SysPilotTextProfiles | Where-Object { $_.Id -eq $ProfileId } | Select-Object -First 1)
+    if (-not $p.Count) { return $null }
+    try {
+        $r = Invoke-SysPilotAiChat -Prompt "Text:`n`n$Text`n`n---`nAnweisung: $($p[0].Instruction)" -System 'Du bist ein Text-Transformations-Assistent. Du erfuellst die Anweisung praezise und gibst nur das Ergebnis aus.' -Role 'plan' -TimeoutSec 120
+        $t = [string]$r
+        if ($t) { return $t.Trim() }
+    } catch {}
+    return $null
+}
+
+function Show-SysPilotPromptScore {
+    <# Prompt-Bewertung (Prompt-Score-Style): KI-Check des Prompts
+       mit Score + konkreten Fixes. Gibt den Bericht-Text zurueck. #>
+    param([Parameter(Mandatory)][string]$Text)
+    $sys = 'Du bist ein Prompt-Qualitaetspruefer. Bewerte den Prompt auf einer Skala 1-10 und antworte KOMPAKT in diesem Format: ZEILE 1: "Score: X/10". Dann 3-6 Bulletpoints mit konkreten, umsetzbaren Verbesserungen (was fehlt: Kontext, Zielgruppe, Format, Constraints, Beispiele). Dann eine Zeile "SOFORT-FIX:" mit dem einmalig verbesserten Prompt. Antworte auf Deutsch, knapp.'
+    try {
+        $r = Invoke-SysPilotAiChat -Prompt "Bewerte diesen Prompt:`n`n$Text" -System $sys -Role 'plan' -TimeoutSec 120
+        return [string]$r
+    } catch { return $null }
+}
+
+# ---------- Eigene-Prompt-Verwaltung: Favoriten + Export/Import
+#     (Prompt-Log/PrompTray-Style) ----------
+function Set-SysPilotUserPromptFav {
+    param([Parameter(Mandatory)][string]$Id, [bool]$Fav)
+    $f = Get-SysPilotUserPromptsFile
+    if (-not (Test-Path $f)) { return }
+    try {
+        $arr = @((Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json))
+        foreach ($p in $arr) { if ([string]$p.id -eq $Id) { $p | Add-Member -NotePropertyName fav -NotePropertyValue $Fav -Force } }
+        $arr | ConvertTo-Json -Depth 5 | Set-Content $f -Encoding UTF8
+    } catch {}
+}
+
+function Export-SysPilotUserPrompts {
+    <# Exportiert eigene Prompts als json|md|csv. Gibt $true/$false. #>
+    param([Parameter(Mandatory)][string]$Path, [ValidateSet('json','md','csv')][string]$Format = 'json')
+    $prompts = @(Get-SysPilotUserPrompts)
+    if (-not $prompts.Count) { return $false }
+    try {
+        switch ($Format) {
+            'json' { ($prompts | ConvertTo-Json -Depth 6) | Set-Content $Path -Encoding UTF8 }
+            'csv'  {
+                $lines = @('category;title;uses;lastused;prompt')
+                foreach ($p in $prompts) {
+                    $t = [string]$p.Title -replace '"','""'; $x = [string]$p.Text -replace '"','""' -replace "`r?`n",' '
+                    $lines += "`"$($p.Category)`";`"$t`";$($p.Uses);`"$($p.LastUsed)`";`"$x`""
+                }
+                $lines | Set-Content $Path -Encoding UTF8
+            }
+            'md'   {
+                $sb = New-Object Text.StringBuilder
+                [void]$sb.AppendLine('# SysPilot Prompt-Bibliothek (Export)')
+                [void]$sb.AppendLine("")
+                foreach ($p in $prompts) {
+                    [void]$sb.AppendLine("## [$($p.Category)] $($p.Title)")
+                    [void]$sb.AppendLine("")
+                    [void]$sb.AppendLine("``````")
+                    [void]$sb.AppendLine([string]$p.Text)
+                    [void]$sb.AppendLine("``````")
+                    [void]$sb.AppendLine("")
+                }
+                [IO.File]::WriteAllText($Path, $sb.ToString(), [Text.Encoding]::UTF8)
+            }
+        }
+        return $true
+    } catch { return $false }
+}
+
+function Import-SysPilotUserPrompts {
+    <# Importiert eigene Prompts aus einer JSON-Datei (unser Format
+       oder generisches [{title,text,category}]). Upsert per Titel. #>
+    param([Parameter(Mandatory)][string]$Path)
+    if (-not (Test-Path $Path)) { return 0 }
+    try {
+        $j = Get-Content $Path -Raw -Encoding UTF8 | ConvertFrom-Json
+        $items = @()
+        if ($j -is [array]) { $items = @($j) }
+        elseif ($j.prompts) { $items = @($j.prompts) }
+        elseif ($j.items) { $items = @($j.items) }
+        else { $items = @($j) }
+        $added = 0
+        foreach ($it in $items) {
+            $txt = [string]$(if ($it.prompt) { $it.prompt } elseif ($it.text) { $it.text } else { '' })
+            if (-not $txt.Trim()) { continue }
+            $ttl = [string]$(if ($it.title) { $it.title } elseif ($it.name) { $it.name } else { ($txt -split "`n")[0] })
+            if ($ttl.Length -gt 120) { $ttl = $ttl.Substring(0,120) }
+            $cat = [string]$(if ($it.category) { $it.category } else { 'Import' })
+            $id = 'imp-' + [guid]::NewGuid().ToString('N').Substring(0,12)
+            Save-SysPilotUserPrompt -Title $ttl -Text $txt -Category $cat -Id $id
+            $added++
+        }
+        return $added
+    } catch { return 0 }
+}
+
+function Show-SysPilotChatContextPicker {
+    <# Kleiner WPF-Dialog: Chat suchen + waehlen -> gibt Chat-Id
+       zurueck (fuer @@-Erwaehnung). $null = abgebrochen. #>
+    param($Owner = $null, [string]$CurrentChatId = '')
+    Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase -ErrorAction SilentlyContinue
+    $xaml = @"
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Chat als Kontext waehlen (@@)" Width="560" Height="440"
+        WindowStartupLocation="CenterOwner" Background="#FF1E1E2E" Foreground="#FFEAEAF2" FontFamily="Segoe UI">
+  <Grid Margin="14">
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <TextBlock Text="Welchen Chat als Kontext einfuegen? (@@)" FontSize="15" FontWeight="Bold" Foreground="#FF4FC3F7"/>
+    <TextBox x:Name="TxtSearch" Grid.Row="1" Margin="0,8,0,8" ToolTip="Titel oder Inhalt suchen"/>
+    <ListBox x:Name="Lst" Grid.Row="2" Background="#FF14141E" BorderBrush="#FF4A4A6A"/>
+    <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+      <Button x:Name="BtnUse" Content="Einfuegen" Width="90"/>
+      <Button x:Name="BtnCancel" Content="Abbrechen" Width="90" Margin="8,0,0,0"/>
+    </StackPanel>
+  </Grid>
+</Window>
+"@
+    $w = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader ([xml]$xaml)))
+    if ($Owner) { $w.Owner = $Owner }
+    $lst=$w.FindName('Lst'); $srch=$w.FindName('TxtSearch')
+    $script:_ctxPickChats = @(Get-SysPilotHerbertChats)
+    $script:_ctxPickShown = @()
+    $fill = {
+        $q = "$($srch.Text)".Trim()
+        $items = @($script:_ctxPickChats)
+        if ($q) {
+            $items = @($items | Where-Object {
+                $_.Title.IndexOf($q,[StringComparison]::OrdinalIgnoreCase) -ge 0 -or
+                ((Get-SysPilotHerbertChatText -Id $_.Id -MaxChars 8000).IndexOf($q,[StringComparison]::OrdinalIgnoreCase) -ge 0)
+            })
+        }
+        $script:_ctxPickShown = @($items | Select-Object -First 80)
+        $rows = foreach ($c in $script:_ctxPickShown) {
+            [pscustomobject]@{ Label="$(if($c.Id -eq $CurrentChatId){'[offen] '}else{''})$($c.Title)`n$($c.Updated.ToString('dd.MM.yyyy HH:mm')) - $($c.Count) Nachrichten"; Chat=$c }
+        }
+        $lst.ItemsSource = @($rows)
+    }
+    $srch.Add_TextChanged({ & $fill })
+    & $fill
+    $res = $null
+    $w.FindName('BtnUse').Add_Click({
+        $it = $lst.SelectedItem
+        if ($it -and $it.Chat) { $script:_ctxPickResult = [string]$it.Chat.Id; $w.DialogResult = $true }
+    })
+    $w.FindName('BtnCancel').Add_Click({ $w.DialogResult = $false })
+    $lst.Add_MouseDoubleClick({ $it=$lst.SelectedItem; if($it -and $it.Chat){$script:_ctxPickResult=[string]$it.Chat.Id;$w.DialogResult=$true} })
+    $script:_ctxPickResult = $null
+    [void]$w.ShowDialog()
+    $r = $script:_ctxPickResult; $script:_ctxPickResult=$null
+    return $r
+}
+
+# ---------- Prompt-Nutzungsstatistik (RCP-Style): uses/lastused
+#     pro eigenem Prompt, hochzaehlbar, sortierbar. #>
+function Register-SysPilotUserPromptUse {
+    <# Erhoeht den Nutzungszaehler eines eigenen Prompts. #>
+    param([Parameter(Mandatory)][string]$Id)
+    $f = Get-SysPilotUserPromptsFile
+    if (-not (Test-Path $f)) { return }
+    try {
+        $arr = @((Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json))
+        $changed = $false
+        foreach ($p in $arr) {
+            if ([string]$p.id -eq $Id) {
+                $u = 0; [void][int]::TryParse([string]$p.uses,[ref]$u)
+                $p | Add-Member -NotePropertyName uses -NotePropertyValue ($u+1) -Force
+                $p | Add-Member -NotePropertyName lastused -NotePropertyValue (Get-Date).ToString('o') -Force
+                $changed = $true
+            }
+        }
+        if ($changed) { $arr | ConvertTo-Json -Depth 5 | Set-Content $f -Encoding UTF8 }
+    } catch {}
+}
+
+# ---------- Prompt-Ketten (AI-Toolbox-Style): gespeicherte
+#     Prompt-Sequenzen, die im Chat nacheinander laufen. ----------
+function Get-SysPilotHerbertChainFile { Join-Path $env:LOCALAPPDATA 'SysPilot\herbert-prompt-chains.json' }
+
+function Get-SysPilotHerbertPromptChains {
+    <# Gibt @( @{Id;Name;Prompts=string[]} ) zurueck. #>
+    $f = Get-SysPilotHerbertChainFile
+    if (-not (Test-Path $f)) { return @() }
+    try {
+        $j = Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json
+        return @($j.chains | ForEach-Object {
+            [pscustomobject]@{ Id=[string]$_.id; Name=[string]$_.name; Prompts=@($_.prompts | ForEach-Object {[string]$_}) }
+        })
+    } catch { return @() }
+}
+
+function Save-SysPilotHerbertPromptChain {
+    param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string[]]$Prompts, [string]$Id = '')
+    if (-not $Id) { $Id = 'chain-' + (Get-Date -Format 'yyyyMMddHHmmss') + '-' + (Get-Random -Max 999) }
+    $all = @(Get-SysPilotHerbertPromptChains)
+    $all = @($all | Where-Object { $_.Id -ne $Id })
+    $all += [pscustomobject]@{ Id=$Id; Name=$Name; Prompts=@($Prompts | Where-Object {"$_.Trim()"}) }
+    @{ chains = @($all | ForEach-Object { @{ id=$_.Id; name=$_.Name; prompts=@($_.Prompts) } }) } |
+        ConvertTo-Json -Depth 6 | Set-Content (Get-SysPilotHerbertChainFile) -Encoding UTF8
+    return $Id
+}
+
+function Remove-SysPilotHerbertPromptChain {
+    param([Parameter(Mandatory)][string]$Id)
+    $all = @(Get-SysPilotHerbertPromptChains | Where-Object { $_.Id -ne $Id })
+    @{ chains = @($all | ForEach-Object { @{ id=$_.Id; name=$_.Name; prompts=@($_.Prompts) } }) } |
+        ConvertTo-Json -Depth 6 | Set-Content (Get-SysPilotHerbertChainFile) -Encoding UTF8
+}
+
 # ==================== Herbert-Agenten (PocketAI/Layla-Style) ====================
 # Ein Agent = benanntes Profil fuer eine Aufgabe: eigene Persona
 # (System-Prompt-Zusatz), optionale Provider/Modell-Pins, Role
@@ -9884,6 +10514,28 @@ function Apply-SysPilotHerbertSkin {
     return $true
 }
 
+function Get-SysPilotThemeMap {
+    <# Hex->Hex-Ersetzungen fuer das SysPilot-Hauptfenster (GUI-XAML)
+       aus dem aktiven Herbert-Skin: EIN Skin fuer Herbert UND
+       SysPilot. Semantische Statusfarben (gruen/rot/orange) bleiben
+       bewusst unangetastet. #>
+    $s = Get-SysPilotHerbertSkin
+    return [ordered]@{
+        '#FF1E1E2E' = [string]$s.Bg
+        '#FF14141E' = [string]$s.Panel
+        '#FF1A1A28' = [string]$s.Panel
+        '#FF252538' = [string]$s.Input
+        '#FF2D2D44' = [string]$s.Panel
+        '#FF4A4A6A' = [string]$s.Accent
+        '#FF4FC3F7' = [string]$s.Accent
+        '#FFE0E0E0' = [string]$s.Bot
+        '#FFEAEAF2' = [string]$s.Bot
+        '#FFB0B0C0' = [string]$s.User
+        '#FF9E9E9E' = [string]$s.Sys
+        '#FF666677' = [string]$s.Sys
+    }
+}
+
 function Invoke-SysPilotHerbertSkinCommand {
     <# '!/'-Befehle fuer Skins: !/skin [name], !/skins, !/skinformat,
        !/addons. #>
@@ -9982,28 +10634,169 @@ function Set-SysPilotHerbertFullscreen {
     try { Write-SysPilotLog ("Herbert-Vollbildmodus: " + $(if($Enabled){'an'}else{'aus'})) } catch {}
 }
 
+function ConvertTo-SysPilotChatHtml {
+    <# Baut ein standalone HTML-Dokument aus einem Herbert-Chat
+       (AI-Chat-Exporter-Stil: Template-Presets, Rollen-Bubbles,
+       druckfertig -> Browser Drucken = PDF). #>
+    param($Chat, [string]$Template = 'minimal')
+    $presets = @{
+        minimal     = @{ accent='#475569'; heading='#0f172a'; bubble='#f1f5f9'; bg='#ffffff'; fg='#1e293b' }
+        student     = @{ accent='#2563eb'; heading='#1e3a8a'; bubble='#eff6ff'; bg='#ffffff'; fg='#1e293b' }
+        developer   = @{ accent='#0f766e'; heading='#134e4a'; bubble='#f0fdfa'; bg='#0f172a'; fg='#e2e8f0' }
+        research    = @{ accent='#7c3aed'; heading='#4c1d95'; bubble='#f5f3ff'; bg='#ffffff'; fg='#1e293b' }
+        professional= @{ accent='#0f4c81'; heading='#0c3559'; bubble='#eef6fc'; bg='#ffffff'; fg='#1e293b' }
+    }
+    $p = $presets[$Template]; if (-not $p) { $p = $presets['minimal'] }
+    $esc = { param($s) [System.Net.WebUtility]::HtmlEncode([string]$s) }
+    $title = & $esc $Chat.Title
+    $sb = New-Object Text.StringBuilder
+    [void]$sb.AppendLine("<!doctype html><html><head><meta charset=`"utf-8`"><title>$title</title>")
+    [void]$sb.AppendLine("<style>")
+    [void]$sb.AppendLine("body{font-family:'Segoe UI',system-ui,sans-serif;background:$($p.bg);color:$($p.fg);max-width:860px;margin:24px auto;padding:0 16px;line-height:1.55}")
+    [void]$sb.AppendLine("h1{color:$($p.heading);border-bottom:3px solid $($p.accent);padding-bottom:8px;font-size:1.6em}")
+    [void]$sb.AppendLine(".meta{color:#64748b;font-size:.85em;margin-bottom:18px}")
+    [void]$sb.AppendLine(".msg{margin:14px 0;padding:12px 16px;border-radius:10px;background:$($p.bubble);border-left:4px solid $($p.accent)}")
+    [void]$sb.AppendLine(".who{font-weight:700;font-size:.8em;text-transform:uppercase;letter-spacing:.04em;color:$($p.accent);margin-bottom:6px}")
+    [void]$sb.AppendLine(".body{white-space:pre-wrap;word-wrap:break-word;font-size:.95em}")
+    [void]$sb.AppendLine("@media print{body{max-width:none;margin:0}.msg{break-inside:avoid}}")
+    [void]$sb.AppendLine("</style></head><body>")
+    [void]$sb.AppendLine("<h1>$title</h1>")
+    [void]$sb.AppendLine("<div class=`"meta`">SysPilot/Herbert-Chat &middot; aktualisiert $($Chat.Updated) &middot; $(@($Chat.Messages).Count) Nachrichten</div>")
+    foreach ($m in @($Chat.Messages)) {
+        $who = if ($m.role -eq 'user') { 'Du' } else { 'Herbert' }
+        [void]$sb.AppendLine("<div class=`"msg`"><div class=`"who`">$who</div><div class=`"body`">$(& $esc $m.content)</div></div>")
+    }
+    [void]$sb.AppendLine('</body></html>')
+    return $sb.ToString()
+}
+
+function Export-SysPilotChatToDocx {
+    <# Baut eine echte .docx (OOXML-ZIP) ohne Word/Abhaengigkeiten:
+       [Content_Types].xml + _rels/.rels + word/document.xml.
+       Rolle = fetter Label-Absatz, ```-Bloecke = Consolas. #>
+    param($Chat, [string]$Path)
+    Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem -ErrorAction SilentlyContinue
+    $esc = { param($s) [System.Net.WebUtility]::HtmlEncode([string]$s) }
+
+    $body = New-Object Text.StringBuilder
+    # Titel (Heading1)
+    [void]$body.Append('<w:p><w:pPr><w:pStyle w:val="Title"/></w:pPr><w:r><w:t xml:space="preserve">')
+    [void]$body.Append((& $esc $Chat.Title))
+    [void]$body.Append('</w:t></w:r></w:p>')
+    # Meta-Zeile
+    [void]$body.Append('<w:p><w:r><w:rPr><w:color w:val="808080"/><w:sz w:val="18"/></w:rPr><w:t xml:space="preserve">SysPilot/Herbert-Chat - aktualisiert ')
+    [void]$body.Append((& $esc ([string]$Chat.Updated)))
+    [void]$body.Append(' - ')
+    [void]$body.Append([string]@($Chat.Messages).Count)
+    [void]$body.Append(' Nachrichten</w:t></w:r></w:p>')
+
+    foreach ($m in @($Chat.Messages)) {
+        $who = if ($m.role -eq 'user') { 'Du' } else { 'Herbert' }
+        # Rollen-Label (fett, Akzentfarbe)
+        [void]$body.Append('<w:p><w:pPr><w:spacing w:before="160" w:after="40"/></w:pPr><w:r><w:rPr><w:b/><w:color w:val="4FC3F7"/></w:rPr><w:t xml:space="preserve">')
+        [void]$body.Append((& $esc $who))
+        [void]$body.Append('</w:t></w:r></w:p>')
+        # Inhalt: Zeilenweise, ```-Bloecke in Consolas
+        $inCode = $false
+        foreach ($line in ([string]$m.content -split "`r?`n")) {
+            $isFence = $line.Trim() -match '^```'
+            if ($isFence) { $inCode = -not $inCode; continue }
+            $rpr = if ($inCode) { '<w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/><w:sz w:val="18"/></w:rPr>' } else { '' }
+            [void]$body.Append('<w:p><w:pPr><w:spacing w:after="20"/></w:pPr><w:r>')
+            [void]$body.Append($rpr)
+            [void]$body.Append('<w:t xml:space="preserve">')
+            [void]$body.Append((& $esc $line))
+            [void]$body.Append('</w:t></w:r></w:p>')
+        }
+    }
+
+    $docXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
+        $body.ToString() +
+        '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/></w:sectPr>' +
+        '</w:body></w:document>'
+
+    $ctXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+        '<Default Extension="xml" ContentType="application/xml"/>' +
+        '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
+        '</Types>'
+    $relsXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>' +
+        '</Relationships>'
+
+    if (Test-Path $Path) { Remove-Item $Path -Force }
+    $fs = [IO.File]::Open($Path, [IO.FileMode]::CreateNew)
+    try {
+        $zip = New-Object IO.Compression.ZipArchive($fs, [IO.Compression.ZipArchiveMode]::Create)
+        try {
+            foreach ($pair in @(
+                @('[Content_Types].xml', $ctXml),
+                @('_rels/.rels', $relsXml),
+                @('word/document.xml', $docXml)
+            )) {
+                $e = $zip.CreateEntry($pair[0])
+                $w = New-Object IO.StreamWriter($e.Open(), (New-Object Text.UTF8Encoding($false)))
+                $w.Write($pair[1]); $w.Dispose()
+            }
+        } finally { $zip.Dispose() }
+    } finally { $fs.Dispose() }
+    return (Test-Path $Path) -and ((Get-Item $Path).Length -gt 500)
+}
+
+function Export-SysPilotChatToPdf {
+    <# HTML -> PDF ueber headless Edge/Chrome (--print-to-pdf).
+       Gibt $true bei Erfolg zurueck. #>
+    param([string]$Html, [string]$PdfPath)
+    $exe = @(
+        "$env:ProgramFiles (x86)\Microsoft\Edge\Application\msedge.exe",
+        "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe",
+        "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
+        "$env:ProgramFiles (x86)\Google\Chrome\Application\chrome.exe"
+    ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+    if (-not $exe) { return $false }
+    $tmp = Join-Path $env:TEMP ("syspilot-chat-" + [guid]::NewGuid().ToString('N') + '.html')
+    [IO.File]::WriteAllText($tmp, $Html, [Text.Encoding]::UTF8)
+    try {
+        $prof = Join-Path $env:TEMP ("syspilot-pdfprof-" + [guid]::NewGuid().ToString('N'))
+        try {
+            $proc = Start-Process -FilePath $exe -ArgumentList @(
+                '--headless=new','--disable-gpu','--no-pdf-header-footer',
+                "--print-to-pdf=$PdfPath","--user-data-dir=$prof",
+                "file:///$($tmp -replace '\\','/')"
+            ) -PassThru -WindowStyle Hidden
+            # Headless-Browser schreibt asynchron - kurz pollen
+            for ($i = 0; $i -lt 30; $i++) {
+                Start-Sleep -Milliseconds 500
+                if ((Test-Path $PdfPath) -and ((Get-Item $PdfPath).Length -gt 1000)) { return $true }
+                # frueher Abbruch nur wenn Browser laengst weg UND 5s ohne Datei vergangen
+                if ($proc.HasExited -and $i -gt 10 -and -not (Test-Path $PdfPath)) { break }
+            }
+            return $false
+        } finally {
+            Remove-Item $prof -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    } catch { return $false }
+    finally { Remove-Item $tmp -Force -ErrorAction SilentlyContinue }
+}
+
 function Show-SysPilotHerbertChatsWindow {
-    <# Chat-Verlauf verwalten - alles mit der Maus (kein Entf noetig):
-       Einzelloeschung, „aelter als X Tage" buendeln, „alle loeschen".
-       Chats = %LOCALAPPDATA%\SysPilot\herbert-chats\*.json.
-       -CurrentChatId markiert den gerade offenen Chat (bleibt im
-       Speicher - die Datei wird beim naechsten Speichern neu
-       angelegt, wenn sie geloescht wurde). #>
+    <# Chat-Verwaltung (AI-Toolbox-Style): Volltextsuche (Titel +
+       Nachrichten-Inhalte), Ordner, Lesezeichen, Checkbox-
+       Massenauswahl, Export (Markdown/Text/JSON), Loeschen.
+       Meta (Ordner/Bookmark) liegt in herbert-chat-meta.json,
+       Chat-JSONs bleiben unveraendert. #>
     param($Owner = $null, [string]$CurrentChatId = '')
-    Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase -ErrorAction SilentlyContinue
+    Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,Microsoft.VisualBasic,System.Windows.Forms -ErrorAction SilentlyContinue
     $xaml = @"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Pilot Herbert - Chats verwalten" Width="620" Height="520"
+        Title="Pilot Herbert - Chats verwalten" Width="720" Height="560"
         WindowStartupLocation="CenterOwner" Background="#FF1E1E2E"
         Foreground="#FFEAEAF2" FontFamily="Segoe UI">
   <Window.Resources>
-    <Style TargetType="Button">
-      <Setter Property="Background" Value="#FF2D2D44"/><Setter Property="Foreground" Value="#FFEAEAF2"/>
-      <Setter Property="BorderBrush" Value="#FF4A4A6A"/><Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="Padding" Value="12,6"/><Setter Property="Margin" Value="4,0,0,0"/>
-      <Setter Property="Cursor" Value="Hand"/><Setter Property="FontSize" Value="12"/>
-    </Style>
     <ControlTemplate x:Key="ComboDarkToggle" TargetType="ToggleButton">
       <Border x:Name="Bg" Background="#FF252538" BorderBrush="#FF4A4A6A" BorderThickness="1" CornerRadius="2"/>
       <ControlTemplate.Triggers>
@@ -10053,8 +10846,19 @@ function Show-SysPilotHerbertChatsWindow {
         <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#CCE4EAF2"/><Setter Property="Foreground" Value="#FF1E1E2E"/></Trigger>
       </Style.Triggers>
     </Style>
+    <Style TargetType="Button">
+      <Setter Property="Background" Value="#FF2D2D44"/><Setter Property="Foreground" Value="#FFEAEAF2"/>
+      <Setter Property="BorderBrush" Value="#FF4A4A6A"/><Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="10,5"/><Setter Property="Margin" Value="4,0,0,0"/>
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="FontSize" Value="11"/>
+    </Style>
+    <Style TargetType="TextBox">
+      <Setter Property="Background" Value="#FF252538"/><Setter Property="Foreground" Value="#FFEAEAF2"/>
+      <Setter Property="BorderBrush" Value="#FF4A4A6A"/><Setter Property="Padding" Value="6,3"/>
+    </Style>
+    <Style TargetType="CheckBox"><Setter Property="Foreground" Value="#FFEAEAF2"/><Setter Property="FontSize" Value="10"/></Style>
     <Style TargetType="ListBoxItem">
-      <Setter Property="Padding" Value="8,5"/><Setter Property="Foreground" Value="#FFEAEAF2"/>
+      <Setter Property="Padding" Value="4,3"/><Setter Property="Foreground" Value="#FFEAEAF2"/>
       <Style.Triggers>
         <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#FF34344E"/></Trigger>
         <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#CCE4EAF2"/><Setter Property="Foreground" Value="#FF1E1E2E"/></Trigger>
@@ -10063,17 +10867,32 @@ function Show-SysPilotHerbertChatsWindow {
   </Window.Resources>
   <Grid Margin="16">
     <Grid.RowDefinitions>
-      <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
     <DockPanel>
       <TextBlock Text="Chats verwalten" FontSize="18" FontWeight="Bold" Foreground="#FF4FC3F7"/>
       <TextBlock x:Name="TxtCount" FontSize="11" Foreground="#FF9E9E9E" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
     </DockPanel>
-    <TextBlock Grid.Row="1" x:Name="TxtInfo" TextWrapping="Wrap" FontSize="11" Foreground="#FFB0B0C0" Margin="0,8,0,8"
-      Text="Gespeicherte Herbert-Chats (JSON-Dateien). Loeschen ist endgueltig - der aktuell geoeffnete Chat wird ggf. beim naechsten Gespraech wieder angelegt."/>
-    <ListBox x:Name="Lst" Grid.Row="2" Background="#FF14141E" BorderBrush="#FF4A4A6A"/>
-    <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
-      <Button x:Name="BtnDel" Content="Ausgewaehlte loeschen" ToolTip="Nur den markierten Chat endgueltig loeschen"/>
+    <TextBox Grid.Row="1" x:Name="TxtSearch" Margin="0,8,0,0" ToolTip="Volltextsuche: Titel UND Nachrichten-Inhalte"/>
+    <DockPanel Grid.Row="2" Margin="0,8,0,0">
+      <TextBlock Text="Ansicht:" VerticalAlignment="Center" Foreground="#FF9E9E9E" FontSize="11" Margin="0,0,6,0"/>
+      <ComboBox x:Name="CmbView" Width="200" SelectedIndex="0"/>
+      <Button x:Name="BtnFolder" Content="Ordner..." ToolTip="Ausgewaehlte/gecheckte Chats einem Ordner zuweisen (leer = Ordner entfernen)"/>
+      <Button x:Name="BtnStar" Content="Lesezeichen" ToolTip="Lesezeichen für ausgewaehlte/gecheckte Chats umschalten"/>
+      <Button x:Name="BtnNote" Content="Notiz" ToolTip="Notiz zum Chat bearbeiten (sichtbar in der Liste, z.B. 'wichtig', 'Kunde X')"/>
+    </DockPanel>
+    <ListBox x:Name="Lst" Grid.Row="3" Background="#FF14141E" BorderBrush="#FF4A4A6A"/>
+    <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,8,0,0">
+      <CheckBox x:Name="ChkAll" Content="Alle" VerticalAlignment="Center" Foreground="#FF9E9E9E" FontSize="11"/>
+      <TextBlock Text="Export:" VerticalAlignment="Center" Foreground="#FF9E9E9E" FontSize="11" Margin="14,0,4,0"/>
+      <ComboBox x:Name="CmbFmt" Width="90" SelectedIndex="0">
+        <ComboBoxItem Content="Markdown"/><ComboBoxItem Content="Text"/><ComboBoxItem Content="HTML"/><ComboBoxItem Content="DOCX"/><ComboBoxItem Content="PDF"/><ComboBoxItem Content="JSON"/>
+      </ComboBox>
+      <Button x:Name="BtnExport" Content="Exportieren" ToolTip="Gecheckte Chats exportieren: Markdown (GFM+Frontmatter), Text, HTML (druckfertig, 5 Vorlagen), DOCX (echtes Word-Format), PDF (headless Edge/Chrome), JSON"/>
+    </StackPanel>
+    <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
+      <Button x:Name="BtnDel" Content="Ausgewaehlte loeschen" ToolTip="Gecheckte Chats (sonst markierten) endgueltig loeschen"/>
       <TextBlock Text="Aelter als" VerticalAlignment="Center" Foreground="#FF9E9E9E" FontSize="11" Margin="14,0,4,0"/>
       <ComboBox x:Name="CmbDays" Width="90" SelectedIndex="1">
         <ComboBoxItem Content="7 Tage"/><ComboBoxItem Content="30 Tage"/>
@@ -10086,34 +10905,295 @@ function Show-SysPilotHerbertChatsWindow {
   </Grid>
 </Window>
 "@
-    $reader = New-Object System.Xml.XmlNodeReader ([xml]$xaml)
-    $win = [Windows.Markup.XamlReader]::Load($reader)
+    $win = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader ([xml]$xaml)))
     if ($Owner) { try { $win.Owner = $Owner } catch {} }
     $lst = $win.FindName('Lst'); $txtCount = $win.FindName('TxtCount')
+    $txtSearch = $win.FindName('TxtSearch'); $cmbView = $win.FindName('CmbView')
+    $btnFolder = $win.FindName('BtnFolder'); $btnStar = $win.FindName('BtnStar')
+    $btnNote = $win.FindName('BtnNote')
+    $chkAll = $win.FindName('ChkAll'); $cmbFmt = $win.FindName('CmbFmt')
+    $btnExport = $win.FindName('BtnExport')
     $btnDel = $win.FindName('BtnDel'); $btnOld = $win.FindName('BtnOld')
     $btnAll = $win.FindName('BtnAll'); $btnClose = $win.FindName('BtnClose')
     $cmbDays = $win.FindName('CmbDays')
     $dir = Get-SysPilotHerbertChatDir
 
+    $script:_chatWinItems = @()   # Liste der aktuellen ListBox-Eintraege @{Id;Title}
     $days = @(7,30,90,365)
+
+    # Gecheckte Chat-IDs (Checkbox im ListBoxItem)
+    $checkedIds = {
+        $ids = @()
+        foreach ($li in @($lst.Items)) {
+            try {
+                $sp = $li.Content -as [Windows.Controls.StackPanel]
+                if ($sp -and $sp.Children.Count -gt 0) {
+                    $cb = $sp.Children[0] -as [Windows.Controls.CheckBox]
+                    if ($cb -and $cb.IsChecked) { $ids += [string]$li.Tag }
+                }
+            } catch {}
+        }
+        return $ids
+    }
+    # Ziel-IDs fuer Aktionen: gecheckte, sonst markierte
+    $targetIds = {
+        $c = & $checkedIds
+        if ($c.Count -gt 0) { return $c }
+        $sel = $lst.SelectedItem
+        if ($sel) { return @([string]$sel.Tag) }
+        return @()
+    }
+
+    $viewFolders = { param($includeAll)
+        $f = @('(*) Alle Chats','(---) Ohne Ordner','(★) Nur Lesezeichen') + @(Get-SysPilotHerbertChatFolders | ForEach-Object { "(Ordner) $_" })
+        $cmbView.Items.Clear()
+        foreach ($x in $f) { [void]$cmbView.Items.Add($x) }
+        if ($includeAll -and $cmbView.Items.Count -gt 0) { $cmbView.SelectedIndex = 0 }
+    }
+
+    $chatHaystack = {
+        param([string]$id)
+        try {
+            $j = Read-SysPilotHerbertChat -Id $id
+            if (-not $j) { return '' }
+            $sb = New-Object Text.StringBuilder
+            [void]$sb.Append([string]$j.Title)
+            foreach ($m in @($j.Messages)) { [void]$sb.Append(' ').Append([string]$m.content) }
+            return $sb.ToString()
+        } catch { return '' }
+    }
+
+    # Smart+manuelle Tags eines Chats (gecacht pro Datei-Mtime)
+    $getChatTags = {
+        param([object]$c, [object]$m)
+        try {
+            $ck = Join-Path $dir "$($c.Id).json"
+            $mt = (Get-Item $ck -ErrorAction SilentlyContinue).LastWriteTimeUtc.Ticks
+            if (-not $script:_smartTagCache) { $script:_smartTagCache = @{} }
+            if (-not $script:_smartTagCache.ContainsKey($c.Id) -or $script:_smartTagCache[$c.Id].Ticks -ne $mt) {
+                $full = Get-SysPilotHerbertChatText -Id $c.Id -MaxChars 30000
+                $script:_smartTagCache[$c.Id] = [pscustomobject]@{ Ticks=$mt; Tags=@(Get-SysPilotChatSmartTags -Title $c.Title -Text $full) }
+            }
+            $stags = @($script:_smartTagCache[$c.Id].Tags)
+            if ($m -and $m.Tags) { $stags = @(@($m.Tags) + $stags | Select-Object -Unique) }
+            return @($stags)
+        } catch { return @() }
+    }
+
     $refresh = {
+        # Ordner-Liste frisch (falls neu angelegt)
+        $keep = "$($cmbView.SelectedItem)"
+        & $viewFolders $false
+        $hit = -1
+        for ($i=0; $i -lt $cmbView.Items.Count; $i++) { if ("$($cmbView.Items[$i])" -eq $keep) { $hit=$i; break } }
+        $cmbView.SelectedIndex = $(if ($hit -ge 0) { $hit } else { 0 })
         $lst.Items.Clear()
+        $script:_chatWinItems = @()
+        $meta = Get-SysPilotHerbertChatMeta
         $chats = @(Get-SysPilotHerbertChats)
+        $q = "$($txtSearch.Text)".Trim()
+        $view = "$($cmbView.SelectedItem)"
         $totalKb = 0
         foreach ($c in $chats) {
+            $m = $meta[$c.Id]
+            $folder = if ($m) { [string]$m.Folder } else { '' }
+            $bm = if ($m) { [bool]$m.Bookmark } else { $false }
+            # Filter
+            if ($view -like '(★)*' -and -not $bm) { continue }
+            if ($view -like '(---)*' -and $folder) { continue }
+            if ($view -like '(Ordner)*') {
+                $want = ($view -replace '^\(Ordner\)\s*','')
+                if ($folder -ne $want) { continue }
+            }
+            if ($q) {
+                if ($q.StartsWith('#')) {
+                    # Tag-Filter: '#code' matcht Smart+manuelle Tags
+                    $want = $q.Substring(1).Trim()
+                    $tags = & $getChatTags $c $m
+                    if (-not $want) { if ($tags.Count -eq 0) { continue } }
+                    elseif (@($tags | Where-Object { $_ -like "*$want*" }).Count -eq 0) { continue }
+                } else {
+                    $hay = & $chatHaystack $c.Id
+                    if ($hay.IndexOf($q, [StringComparison]::OrdinalIgnoreCase) -lt 0) { continue }
+                }
+            }
             $f = Join-Path $dir "$($c.Id).json"
             if (Test-Path $f) { $totalKb += [math]::Round((Get-Item $f).Length/1KB,1) }
             $cur = if ($c.Id -eq $CurrentChatId) { '  (offen)' } else { '' }
+            $star = if ($bm) { '★ ' } else { '' }
+            $fld = if ($folder) { "  [$folder]" } else { '' }
+            $note = if ($m -and $m.Note) { "  ✎ $($m.Note)" } else { '' }
+            # Smart Auto-Tags: lokaler Keyword-Scan (Titel+Inhalt,
+            # gecacht pro Chat-Aktualisierung). Manuelle Meta-Tags
+            # werden mit angezeigt.
+            $smart = ''
+            try {
+                $stags = & $getChatTags $c $m
+                if ($stags.Count) { $smart = '  #' + ($stags -join ' #') }
+            } catch {}
             $li = New-Object Windows.Controls.ListBoxItem
-            $li.Content = "$($c.Title)$cur`n$($c.Updated.ToString('dd.MM.yyyy HH:mm')) - $($c.Count) Nachrichten"
             $li.Tag = $c.Id
+            $sp = New-Object Windows.Controls.StackPanel
+            $sp.Orientation = 'Horizontal'
+            $cb = New-Object Windows.Controls.CheckBox
+            $cb.VerticalAlignment = 'Top'; $cb.Margin = '0,1,6,0'
+            $tb = New-Object Windows.Controls.TextBlock
+            $tb.Text = "$star$($c.Title)$cur`n$($c.Updated.ToString('dd.MM.yyyy HH:mm')) - $($c.Count) Nachrichten$fld$note$smart"
+            $tb.TextWrapping = 'Wrap'; $tb.FontSize = 11; $tb.Foreground = [Windows.Media.BrushConverter]::new().ConvertFromString('#FFEAEAF2')
+            [void]$sp.Children.Add($cb); [void]$sp.Children.Add($tb)
+            $li.Content = $sp
+            $li.ToolTip = $c.Title
             $lst.Items.Add($li)
+            $script:_chatWinItems += [pscustomobject]@{ Id=$c.Id; Title=$c.Title }
         }
-        $txtCount.Text = "$($chats.Count) Chats, $totalKb KB"
-        $btnDel.IsEnabled = ($lst.SelectedItem -ne $null)
+        $shown = $lst.Items.Count
+        $txtCount.Text = "$shown von $($chats.Count) Chats, $totalKb KB"
+        $btnDel.IsEnabled = ($shown -gt 0)
+        $btnExport.IsEnabled = ($shown -gt 0)
     }
 
-    $lst.Add_SelectionChanged({ $btnDel.IsEnabled = ($lst.SelectedItem -ne $null) })
+    $cmbView.Add_SelectionChanged({ & $refresh })
+    $txtSearch.Add_TextChanged({ & $refresh })
+
+    # Checkbox 'Alle' = alle sichtbaren Eintraege anhaken
+    $chkAll.Add_Click({
+        foreach ($li in @($lst.Items)) {
+            try {
+                $sp = $li.Content -as [Windows.Controls.StackPanel]
+                $cb = $sp.Children[0] -as [Windows.Controls.CheckBox]
+                if ($cb) { $cb.IsChecked = [bool]$chkAll.IsChecked }
+            } catch {}
+        }
+    })
+
+    # Export: Markdown / Text / JSON
+    $exportOne = {
+        param([string]$id, [string]$fmt, [string]$path)
+        $j = Read-SysPilotHerbertChat -Id $id
+        if (-not $j) { return }
+        $title = [string]$j.Title
+        switch ($fmt) {
+            'Markdown' {
+                $sb = New-Object Text.StringBuilder
+                [void]$sb.AppendLine("---")
+                [void]$sb.AppendLine("title: `"$(($title -replace '"','\"'))`"")
+                [void]$sb.AppendLine("updated: `"$($j.Updated)`"")
+                [void]$sb.AppendLine("chat_id: `"$id`"")
+                [void]$sb.AppendLine("source: SysPilot/Herbert")
+                [void]$sb.AppendLine("---`n")
+                [void]$sb.AppendLine("# $title")
+                [void]$sb.AppendLine("_Exportiert aus SysPilot/Herbert - $($j.Updated)_`n")
+                foreach ($m in @($j.Messages)) {
+                    $who = if ($m.role -eq 'user') { '**Du**' } else { '**Herbert**' }
+                    [void]$sb.AppendLine("## $who"); [void]$sb.AppendLine(); [void]$sb.AppendLine([string]$m.content); [void]$sb.AppendLine()
+                }
+                [IO.File]::WriteAllText($path, $sb.ToString(), [Text.Encoding]::UTF8)
+            }
+            'Text' {
+                $sb = New-Object Text.StringBuilder
+                [void]$sb.AppendLine("=== $title ===")
+                foreach ($m in @($j.Messages)) {
+                    $who = if ($m.role -eq 'user') { 'Du' } else { 'Herbert' }
+                    [void]$sb.AppendLine("[$who] $($m.content)`n")
+                }
+                [IO.File]::WriteAllText($path, $sb.ToString(), [Text.Encoding]::UTF8)
+            }
+            'HTML' {
+                [IO.File]::WriteAllText($path, (ConvertTo-SysPilotChatHtml -Chat $j), [Text.Encoding]::UTF8)
+            }
+            'DOCX' {
+                if (-not (Export-SysPilotChatToDocx -Chat $j -Path $path)) { throw "DOCX-Export fehlgeschlagen." }
+            }
+            'PDF' {
+                $html = ConvertTo-SysPilotChatHtml -Chat $j
+                if (-not (Export-SysPilotChatToPdf -Html $html -PdfPath $path)) {
+                    # Fallback: HTML mit .pdf-Endung ist irrefuehrend -> stattdessen HTML schreiben
+                    $htmlPath = [IO.Path]::ChangeExtension($path, '.html')
+                    [IO.File]::WriteAllText($htmlPath, $html, [Text.Encoding]::UTF8)
+                    throw "PDF-Druck fehlgeschlagen (kein headless Edge/Chrome) - HTML gespeichert: $htmlPath"
+                }
+            }
+            default {
+                Copy-Item (Join-Path $dir "$id.json") $path -Force
+            }
+        }
+    }
+    $btnExport.Add_Click({
+        $ids = & $targetIds
+        if ($ids.Count -eq 0) { return }
+        $fmt = "$($cmbFmt.SelectedItem.Content)"
+        $ext = switch ($fmt) { 'Markdown' {'.md'} 'Text' {'.txt'} 'HTML' {'.html'} 'DOCX' {'.docx'} 'PDF' {'.pdf'} default {'.json'} }
+        try {
+            if ($ids.Count -eq 1) {
+                $it = @($script:_chatWinItems | Where-Object { $_.Id -eq $ids[0] } | Select-Object -First 1)[0]
+                $dlg = New-Object Microsoft.Win32.SaveFileDialog
+                $dlg.Title = 'Chat exportieren'; $dlg.Filter = "$fmt (*$ext)|*$ext"
+                $dlg.FileName = "$($it.Title)" -replace '[\\/:*?"<>|]','_' 
+                if ($dlg.ShowDialog() -ne $true) { return }
+                & $exportOne $ids[0] $fmt $dlg.FileName
+            } else {
+                $dlg = New-Object System.Windows.Forms.FolderBrowserDialog
+                $dlg.Description = "$($ids.Count) Chats exportieren nach ..."
+                if ($dlg.ShowDialog() -ne 'OK') { return }
+                $n = 0; $errs = 0
+                foreach ($id in $ids) {
+                    $it = @($script:_chatWinItems | Where-Object { $_.Id -eq $id } | Select-Object -First 1)[0]
+                    $safe = ("$($it.Title)" -replace '[\\/:*?"<>|]','_')
+                    try { & $exportOne $id $fmt (Join-Path $dlg.SelectedPath "$safe$ext"); $n++ }
+                    catch { $errs++ }
+                }
+                $msg = "$n Chat(s) als $fmt exportiert."
+                if ($errs) { $msg += " ($errs Fehler - z.B. PDF ohne Browser nicht moeglich)" }
+                [Windows.MessageBox]::Show($msg,'Pilot Herbert','OK','Information') | Out-Null
+            }
+        } catch { [Windows.MessageBox]::Show("Export fehlgeschlagen: $($_.Exception.Message)",'Pilot Herbert','OK','Warning') | Out-Null }
+    })
+
+    # Ordner zuweisen (InputBox mit Ordner-Vorschlag)
+    $btnFolder.Add_Click({
+        $ids = & $targetIds
+        if ($ids.Count -eq 0) { [Windows.MessageBox]::Show('Kein Chat ausgewaehlt/gecheckt.','Pilot Herbert','OK','Information') | Out-Null; return }
+        $meta = Get-SysPilotHerbertChatMeta
+        $cur = ''
+        $first = @($meta[$ids[0]])
+        if ($first.Count -and $first[0]) { $cur = [string]$first[0].Folder }
+        $folders = (Get-SysPilotHerbertChatFolders) -join ', '
+        $hint = "Ordnername (leer = kein Ordner).`nVorhandene: $(if($folders){$folders}else{'keine'})"
+        $name = [Microsoft.VisualBasic.Interaction]::InputBox($hint, 'Chat-Ordner', $cur)
+        if ($null -eq $name) { return }
+        $name = $name.Trim()
+        $n = 0
+        foreach ($id in $ids) { Set-SysPilotHerbertChatMeta -Id $id -Folder $name; $n++ }
+        & $refresh
+    })
+
+    # Lesezeichen umschalten (an = alle an, aus = alle aus)
+    $btnStar.Add_Click({
+        $ids = & $targetIds
+        if ($ids.Count -eq 0) { [Windows.MessageBox]::Show('Kein Chat ausgewaehlt/gecheckt.','Pilot Herbert','OK','Information') | Out-Null; return }
+        $meta = Get-SysPilotHerbertChatMeta
+        $allBm = $true
+        foreach ($id in $ids) { $m = $meta[$id]; if (-not $m -or -not $m.Bookmark) { $allBm = $false; break } }
+        foreach ($id in $ids) { Set-SysPilotHerbertChatMeta -Id $id -Bookmark (-not $allBm) }
+        & $refresh
+    })
+
+    # Notiz zum Chat (eine Notiz pro Chat - Ziel: ausgewaehlt/gecheckt,
+    # sonst markiert; bei mehreren gecheckten wird die Notiz auf alle
+    # gesetzt die noch keine haben)
+    $btnNote.Add_Click({
+        $ids = & $targetIds
+        if ($ids.Count -eq 0) { [Windows.MessageBox]::Show('Kein Chat ausgewaehlt/gecheckt.','Pilot Herbert','OK','Information') | Out-Null; return }
+        $meta = Get-SysPilotHerbertChatMeta
+        $cur = ''
+        $first = @($meta[$ids[0]])
+        if ($first.Count -and $first[0] -and $first[0].Note) { $cur = [string]$first[0].Note }
+        $note = [Microsoft.VisualBasic.Interaction]::InputBox("Notiz fuer $($ids.Count) Chat(s) (leer = Notiz entfernen):", 'Chat-Notiz', $cur)
+        if ($null -eq $note) { return }
+        $note = $note.Trim()
+        foreach ($id in $ids) { Set-SysPilotHerbertChatMeta -Id $id -Note $note }
+        & $refresh
+    })
 
     $doDelete = {
         param([string[]]$ids, [string]$what)
@@ -10122,16 +11202,28 @@ function Show-SysPilotHerbertChatsWindow {
         if ($wr -ne 'Yes') { return 0 }
         $n = 0
         foreach ($id in $ids) { if (Remove-SysPilotHerbertChat -Id $id) { $n++ } }
+        # Meta-Cleanup: verwaiste Eintraege (Ordner/Bookmark) loeschen
+        try {
+            $mf = Get-SysPilotHerbertChatMetaFile
+            if (Test-Path $mf) {
+                $mj = Get-Content $mf -Raw -Encoding UTF8 | ConvertFrom-Json
+                $live = @{}; foreach ($c in @(Get-SysPilotHerbertChats)) { $live[$c.Id] = $true }
+                $changed = $false
+                foreach ($p in @($mj.meta.PSObject.Properties)) {
+                    if (-not $live.ContainsKey($p.Name)) { $mj.meta.PSObject.Properties.Remove($p.Name); $changed = $true }
+                }
+                if ($changed) { $mj | ConvertTo-Json -Depth 6 | Set-Content $mf -Encoding UTF8 }
+            }
+        } catch {}
         & $refresh
         return $n
     }
 
     $btnDel.Add_Click({
-        $sel = $lst.SelectedItem
-        if (-not $sel) { return }
-        $id = [string]$sel.Tag
-        $title = ([string]$sel.Content) -split "`n" | Select-Object -First 1
-        [void](& $doDelete @($id) "Chat loeschen:`n$title")
+        $c = & $checkedIds
+        $ids = if ($c.Count -gt 0) { $c } else { @([string]$lst.SelectedItem.Tag) }
+        if (-not $ids -or -not $ids[0]) { return }
+        [void](& $doDelete $ids "Ausgewaehlte Chat(s) loeschen")
     })
     $btnOld.Add_Click({
         $idx = [Math]::Min($cmbDays.SelectedIndex, $days.Count-1)
@@ -10145,6 +11237,262 @@ function Show-SysPilotHerbertChatsWindow {
         $all = @(Get-SysPilotHerbertChats | ForEach-Object { $_.Id })
         if (-not $all.Count) { return }
         [void](& $doDelete $all 'Den KOMPLETTEN Herbert-Chat-Verlauf loeschen?')
+    })
+    $btnClose.Add_Click({ $win.Close() })
+    $lst.Add_KeyDown({ param($s,$e)
+        if ($e.Key -eq 'Delete') { $btnDel.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) }
+    })
+    & $viewFolders $true
+    & $refresh
+    $win.ShowDialog() | Out-Null
+}
+
+function Show-SysPilotHerbertPromptChainsWindow {
+    <# Prompt-Ketten-Verwaltung (AI-Toolbox-Style): gespeicherte
+       Prompt-Sequenzen, die im Chat nacheinander laufen - jeder
+       Schritt aufbauend auf der vorherigen Antwort.
+       -OnRun = Scriptblock, der @('prompt1','prompt2',...) bekommt
+       (Aufrufer startet die Kette im Chat). #>
+    param($Owner = $null, [scriptblock]$OnRun = $null)
+    Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,Microsoft.VisualBasic -ErrorAction SilentlyContinue
+    $xaml = @"
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Pilot Herbert - Prompt-Ketten" Width="560" Height="420"
+        WindowStartupLocation="CenterOwner" Background="#FF1E1E2E"
+        Foreground="#FFEAEAF2" FontFamily="Segoe UI">
+  <Window.Resources>
+    <Style TargetType="Button">
+      <Setter Property="Background" Value="#FF2D2D44"/><Setter Property="Foreground" Value="#FFEAEAF2"/>
+      <Setter Property="BorderBrush" Value="#FF4A4A6A"/><Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="10,5"/><Setter Property="Margin" Value="4,0,0,0"/>
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="FontSize" Value="11"/>
+    </Style>
+    <Style TargetType="TextBox">
+      <Setter Property="Background" Value="#FF252538"/><Setter Property="Foreground" Value="#FFEAEAF2"/>
+      <Setter Property="BorderBrush" Value="#FF4A4A6A"/><Setter Property="Padding" Value="6,3"/>
+    </Style>
+    <Style TargetType="ListBoxItem">
+      <Setter Property="Padding" Value="8,5"/><Setter Property="Foreground" Value="#FFEAEAF2"/>
+      <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#FF34344E"/></Trigger>
+        <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#CCE4EAF2"/><Setter Property="Foreground" Value="#FF1E1E2E"/></Trigger>
+      </Style.Triggers>
+    </Style>
+  </Window.Resources>
+  <Grid Margin="16">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <DockPanel>
+      <TextBlock Text="Prompt-Ketten" FontSize="18" FontWeight="Bold" Foreground="#FF4FC3F7"/>
+      <TextBlock x:Name="TxtCount" FontSize="11" Foreground="#FF9E9E9E" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+    </DockPanel>
+    <TextBlock Grid.Row="1" TextWrapping="Wrap" FontSize="11" Foreground="#FFB0B0C0" Margin="0,8,0,8"
+      Text="Gespeicherte Prompt-Sequenzen: werden nacheinander an Herbert gesendet, jeder Schritt baut auf der vorherigen Antwort auf. 'Ausfuehren' startet die Kette im offenen Chat. Gespeichert als JSON unter %LOCALAPPDATA%\SysPilot\herbert-prompt-chains.json."/>
+    <ListBox x:Name="Lst" Grid.Row="2" Background="#FF14141E" BorderBrush="#FF4A4A6A"/>
+    <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
+      <Button x:Name="BtnNew" Content="Neu..." ToolTip="Neue Kette anlegen (Name + ein Prompt pro Zeile)"/>
+      <Button x:Name="BtnEdit" Content="Bearbeiten..." ToolTip="Ausgewaehlte Kette aendern"/>
+      <Button x:Name="BtnDel" Content="Loeschen" ToolTip="Ausgewaehlte Kette loeschen"/>
+      <Button x:Name="BtnRun" Content="Ausfuehren" ToolTip="Kette im Herbert-Chat starten (laeuft Schritt fuer Schritt)"/>
+      <Button x:Name="BtnClose" Content="Schliessen"/>
+    </StackPanel>
+  </Grid>
+</Window>
+"@
+    $win = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader ([xml]$xaml)))
+    if ($Owner) { try { $win.Owner = $Owner } catch {} }
+    $lst = $win.FindName('Lst'); $txtCount = $win.FindName('TxtCount')
+    $btnNew = $win.FindName('BtnNew'); $btnEdit = $win.FindName('BtnEdit')
+    $btnDel = $win.FindName('BtnDel'); $btnRun = $win.FindName('BtnRun'); $btnClose = $win.FindName('BtnClose')
+
+    $refresh = {
+        $lst.Items.Clear()
+        $chains = @(Get-SysPilotHerbertPromptChains)
+        foreach ($c in $chains) {
+            $li = New-Object Windows.Controls.ListBoxItem
+            $li.Content = "$($c.Name)`n$(@($c.Prompts).Count) Schritte"
+            $li.Tag = $c.Id
+            $li.ToolTip = ($c.Prompts -join "`n---`n")
+            $lst.Items.Add($li)
+        }
+        $txtCount.Text = "$($chains.Count) Ketten"
+        $has = ($lst.SelectedItem -ne $null)
+        $btnEdit.IsEnabled = $has; $btnDel.IsEnabled = $has; $btnRun.IsEnabled = ($has -and $null -ne $OnRun)
+    }
+    $lst.Add_SelectionChanged({ param($s,$e)
+        $has = ($s.SelectedItem -ne $null)
+        $btnEdit.IsEnabled = $has; $btnDel.IsEnabled = $has
+        $btnRun.IsEnabled = ($has -and $null -ne $OnRun)
+    })
+
+    # Editor-Dialog: Name + geordnete Prompt-Liste (Ketten-Builder).
+    # Jeder Schritt kann aus der Prompt-Bibliothek gewaehlt, frei
+    # getippt, sortiert oder entfernt werden. Gespeichert wird als
+    # JSON unter %LOCALAPPDATA%\SysPilot\herbert-prompt-chains.json.
+    $editChain = {
+        param([string]$id, [string]$name, [string[]]$prompts)
+        $x2 = @"
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Prompt-Kette bearbeiten" Width="640" Height="480"
+        WindowStartupLocation="CenterOwner" Background="#FF1E1E2E"
+        Foreground="#FFEAEAF2" FontFamily="Segoe UI" ResizeMode="CanResizeWithGrip">
+  <Window.Resources>
+    <Style TargetType="Button">
+      <Setter Property="Background" Value="#FF2D2D44"/><Setter Property="Foreground" Value="#FFEAEAF2"/>
+      <Setter Property="BorderBrush" Value="#FF4A4A6A"/><Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="8,4"/><Setter Property="Margin" Value="3,0,0,0"/>
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="FontSize" Value="11"/>
+    </Style>
+    <Style TargetType="TextBox">
+      <Setter Property="Background" Value="#FF252538"/><Setter Property="Foreground" Value="#FFEAEAF2"/>
+      <Setter Property="BorderBrush" Value="#FF4A4A6A"/><Setter Property="Padding" Value="6,3"/>
+    </Style>
+    <Style TargetType="ListBoxItem">
+      <Setter Property="Padding" Value="8,5"/><Setter Property="Foreground" Value="#FFEAEAF2"/>
+      <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#FF34344E"/></Trigger>
+        <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#CCE4EAF2"/><Setter Property="Foreground" Value="#FF1E1E2E"/></Trigger>
+      </Style.Triggers>
+    </Style>
+  </Window.Resources>
+  <Grid Margin="14">
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <DockPanel>
+      <TextBlock Text="Name der Kette:" Foreground="#FF9E9E9E" FontSize="11" VerticalAlignment="Center"/>
+      <TextBox x:Name="TxtName" Width="300" HorizontalAlignment="Right"/>
+    </DockPanel>
+    <TextBlock Grid.Row="1" TextWrapping="Wrap" FontSize="11" Foreground="#FF9E9E9E" Margin="0,6,0,4"
+      Text="Die Schritte laufen nacheinander - jeder Prompt bekommt die vorherige Antwort als Kontext. 'Bibliothek' waehlt Prompts aus der vollen Prompt-Bibliothek, 'Eingeben' fuegt eigenen Text ein. Speichern schreibt die Kette als JSON (Name + geordnete Prompt-Liste)."/>
+    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,6">
+      <Button x:Name="BtnLib" Content="Bibliothek..." ToolTip="Prompt aus der Bibliothek (6.500+ Eintraege) an die Kette anhaengen"/>
+      <Button x:Name="BtnTyped" Content="Eingeben..." ToolTip="Eigenen Prompt tippen und anhaengen"/>
+      <Button x:Name="BtnUp" Content="Hoch" ToolTip="Schritt nach oben verschieben"/>
+      <Button x:Name="BtnDown" Content="Runter" ToolTip="Schritt nach unten verschieben"/>
+      <Button x:Name="BtnDelStep" Content="Entfernen" ToolTip="Ausgewaehlten Schritt loeschen"/>
+    </StackPanel>
+    <ListBox x:Name="LstSteps" Grid.Row="3" Background="#FF14141E" BorderBrush="#FF4A4A6A"/>
+    <TextBlock x:Name="TxtHint" Grid.Row="4" FontSize="10" Foreground="#FF666688" Margin="0,6,0,0"
+      Text="Gespeichert in: %LOCALAPPDATA%\SysPilot\herbert-prompt-chains.json"/>
+    <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+      <Button x:Name="BtnOk" Content="Speichern" Width="90"/>
+      <Button x:Name="BtnCancel" Content="Abbrechen" Width="90"/>
+    </StackPanel>
+  </Grid>
+</Window>
+"@
+        $w2 = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader ([xml]$x2)))
+        if ($win) { try { $w2.Owner = $win } catch {} }
+        $n2 = $w2.FindName('TxtName'); $steps = $w2.FindName('LstSteps')
+        $n2.Text = $name
+        $script:_chainSteps = New-Object System.Collections.ArrayList
+        foreach ($p in @($prompts)) { if ("$p".Trim()) { [void]$script:_chainSteps.Add([string]$p) } }
+
+        $renderSteps = {
+            $steps.Items.Clear()
+            $i = 0
+            foreach ($p in $script:_chainSteps) {
+                $i++
+                $one = "$p" -replace '\s+',' '
+                if ($one.Length -gt 110) { $one = $one.Substring(0,110) + '...' }
+                $li = New-Object Windows.Controls.ListBoxItem
+                $li.Content = "[$i] $one"
+                $li.Tag = [int]($i-1)
+                $li.ToolTip = $p
+                $steps.Items.Add($li)
+            }
+            $w2.FindName('BtnOk').IsEnabled = ($script:_chainSteps.Count -gt 0)
+        }
+        & $renderSteps
+
+        # Prompt aus der Bibliothek anhaengen
+        $w2.FindName('BtnLib').Add_Click({
+            try {
+                $pt = Show-SysPilotPromptPickerWpf -Owner $w2
+                if ($pt) {
+                    $txt = "$pt"
+                    if ($txt -match '(?im)^EXTERNE QUELLE') { return }  # externe URLs nicht als Prompt speichern
+                    [void]$script:_chainSteps.Add($txt)
+                    & $renderSteps
+                }
+            } catch {}
+        })
+        # Eigenen Prompt tippen
+        $w2.FindName('BtnTyped').Add_Click({
+            $v = [Microsoft.VisualBasic.Interaction]::InputBox('Prompt-Text (wird als ein Schritt angehaengt):', 'Schritt eingeben', '')
+            if ($v -and "$v".Trim()) { [void]$script:_chainSteps.Add("$v".Trim()); & $renderSteps }
+        })
+        $steps.Add_SelectionChanged({ param($s,$e)
+            $has = ($s.SelectedItem -ne $null)
+            foreach ($bn in 'BtnUp','BtnDown','BtnDelStep') { $w2.FindName($bn).IsEnabled = $has }
+        })
+        $w2.FindName('BtnUp').Add_Click({
+            $sel = $steps.SelectedIndex
+            if ($sel -gt 0 -and $script:_chainSteps.Count -gt 1) {
+                $tmp = $script:_chainSteps[$sel]; $script:_chainSteps[$sel] = $script:_chainSteps[$sel-1]; $script:_chainSteps[$sel-1] = $tmp
+                & $renderSteps; $steps.SelectedIndex = $sel-1
+            }
+        })
+        $w2.FindName('BtnDown').Add_Click({
+            $sel = $steps.SelectedIndex
+            if ($sel -ge 0 -and $sel -lt ($script:_chainSteps.Count - 1)) {
+                $tmp = $script:_chainSteps[$sel]; $script:_chainSteps[$sel] = $script:_chainSteps[$sel+1]; $script:_chainSteps[$sel+1] = $tmp
+                & $renderSteps; $steps.SelectedIndex = $sel+1
+            }
+        })
+        $w2.FindName('BtnDelStep').Add_Click({
+            $sel = $steps.SelectedIndex
+            if ($sel -ge 0 -and $sel -lt $script:_chainSteps.Count) {
+                $script:_chainSteps.RemoveAt($sel)
+                & $renderSteps
+                if ($steps.Items.Count -gt 0) { $steps.SelectedIndex = [Math]::Min($sel, $steps.Items.Count-1) }
+            }
+        })
+        $script:_chainEditResult = $null
+        $w2.FindName('BtnOk').Add_Click({
+            if ($script:_chainSteps.Count -eq 0) { return }
+            $script:_chainEditResult = @{ Name="$($n2.Text)".Trim(); Prompts=@($script:_chainSteps | ForEach-Object {[string]$_}) }
+            $w2.DialogResult = $true
+        })
+        $w2.FindName('BtnCancel').Add_Click({ $w2.DialogResult = $false })
+        [void]$w2.ShowDialog()
+        $r = $script:_chainEditResult; $script:_chainEditResult = $null
+        $script:_chainSteps = $null
+        return $r
+    }
+
+    $btnNew.Add_Click({
+        $r = & $editChain '' 'Neue Kette' @()
+        if ($r -and $r.Name -and @($r.Prompts).Count -gt 0) {
+            [void](Save-SysPilotHerbertPromptChain -Name $r.Name -Prompts $r.Prompts)
+            & $refresh
+        }
+    })
+    $btnEdit.Add_Click({
+        $sel = $lst.SelectedItem; if (-not $sel) { return }
+        $ch = @(Get-SysPilotHerbertPromptChains | Where-Object { $_.Id -eq $sel.Tag } | Select-Object -First 1)[0]
+        if (-not $ch) { return }
+        $r = & $editChain $ch.Id $ch.Name $ch.Prompts
+        if ($r -and $r.Name -and @($r.Prompts).Count -gt 0) {
+            [void](Save-SysPilotHerbertPromptChain -Id $ch.Id -Name $r.Name -Prompts $r.Prompts)
+            & $refresh
+        }
+    })
+    $btnDel.Add_Click({
+        $sel = $lst.SelectedItem; if (-not $sel) { return }
+        $cname = ($sel.Content -split "`n")[0]
+        $wr = [Windows.MessageBox]::Show("Kette '$cname' loeschen?",'Pilot Herbert','YesNo','Question')
+        if ($wr -eq 'Yes') { Remove-SysPilotHerbertPromptChain -Id ([string]$sel.Tag); & $refresh }
+    })
+    $btnRun.Add_Click({
+        $sel = $lst.SelectedItem; if (-not $sel -or $null -eq $OnRun) { return }
+        $ch = @(Get-SysPilotHerbertPromptChains | Where-Object { $_.Id -eq $sel.Tag } | Select-Object -First 1)[0]
+        if ($ch -and @($ch.Prompts).Count -gt 0) {
+            try { & $OnRun ([string]$ch.Name) @($ch.Prompts) } catch {}
+            $win.Close()
+        }
     })
     $btnClose.Add_Click({ $win.Close() })
     $lst.Add_KeyDown({ param($s,$e)
@@ -10509,7 +11857,12 @@ function Show-SysPilotPromptPickerWpf {
     #some Sekunden dauern (12MB Markdown).
     $imp = @()
     try { $imp = @(Get-SysPilotImportedPrompts) } catch {}
-    $all = @($items) + @($imp) + @($ext)
+    # Eigene Prompts des Users (Rechtsklick -> 'In Kategorie
+    # speichern'), Category = '__user:<name>'.
+    $usr = @()
+    try { $usr = @(Get-SysPilotUserPrompts) } catch {}
+    $all = New-Object System.Collections.ArrayList
+    foreach ($x in @($items) + @($imp) + @($usr) + @($ext)) { [void]$all.Add($x) }
     if ($all.Count -eq 0) { return $null }
     $xaml = @"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -10531,6 +11884,7 @@ function Show-SysPilotPromptPickerWpf {
     <TextBox x:Name="TxtPrev" Grid.Row="1" Grid.Column="4" Visibility="Collapsed"/>
     <StackPanel Grid.Row="2" Grid.ColumnSpan="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
       <Button x:Name="BtnUse" Content="Verwenden" ToolTip="Prompt-Text zurueckgeben (z.B. ins Chat-Feld einfuegen)"/>
+      <Button x:Name="BtnRefine" Content="Verbessern" ToolTip="KI-Refiner (Pretty-Prompt-Style): strukturierter, wirksamer Prompt aus dem Vorschau-Text"/>
       <Button x:Name="BtnCopy" Content="Kopieren"/>
       <Button x:Name="BtnClose" Content="Schliessen"/>
     </StackPanel>
@@ -10548,15 +11902,36 @@ function Show-SysPilotPromptPickerWpf {
     $pwin = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader ([xml]$xaml)))
     if ($Owner) { try { if ($Owner.Dispatcher.Thread -eq [System.Threading.Thread]::CurrentThread) { $pwin.Owner = $Owner } } catch {} }
     $pc = @{}
-    foreach ($n in 'LstCat','LstPrm','TxtPrev','TxtSearch','BtnUse','BtnCopy','BtnClose') { $pc[$n] = $pwin.FindName($n) }
+    foreach ($n in 'LstCat','LstPrm','TxtPrev','TxtSearch','BtnUse','BtnRefine','BtnCopy','BtnClose') { $pc[$n] = $pwin.FindName($n) }
     $cats = @($all | ForEach-Object { $_.Category } | Select-Object -Unique)
-    # Lesbare Kategorien-Reihenfolge: lokal, importiert, extern
-    $catLabels = @{ '__extern'='EXTERN (Web-Quellen)'; '__import'='IMPORTIERT (live geholt)' }
-    $ordered = @($cats | Where-Object { $_ -ne '__extern' -and $_ -ne '__import' }) +
-               @($cats | Where-Object { $_ -eq '__import' }) +
-               @($cats | Where-Object { $_ -eq '__extern' })
-    foreach ($c in $ordered) { [void]$pc.LstCat.Items.Add($(if ($catLabels.ContainsKey($c)) { $catLabels[$c] } else { $c })) }
-    $catToKey = @{}; foreach ($c in $ordered) { $catToKey[$(if ($catLabels.ContainsKey($c)) { $catLabels[$c] } else { $c })] = $c }
+    # Lesbare Kategorien-Reihenfolge: eigene ('Meine:'), lokal,
+    # importiert, extern
+    $catLabels = @{ '__extern'='EXTERN (Web-Quellen)'; '__import'='IMPORTIERT: prompts.chat'; '__aiprm'='IMPORTIERT: AIPRM (1500+ Prompts)'; '__promptly'='IMPORTIERT: Promptly'; '__promptlyweb'='IMPORTIERT: Promptly.fyi (940)'; '__bananagm'='IMPORTIERT: BananaGM (401)'; '__promptstorm'='IMPORTIERT: Prompt Storm (337)'; '__piprompts'='IMPORTIERT: PI Prompts (94)'; '__awesomeprompts'='IMPORTIERT: Awesome Prompts (8)'; '__prompttrove'='IMPORTIERT: Prompt Trove (4119)' }
+    $special = @('__extern','__import','__aiprm','__promptly','__promptlyweb','__bananagm','__promptstorm','__piprompts','__awesomeprompts','__prompttrove')
+    $catLabelFor = { param($c) if ("$c" -like '__user:*') { 'Meine: ' + "$c".Substring(7) } elseif ($catLabels.ContainsKey($c)) { $catLabels[$c] } else { "$c" } }
+    $buildOrder = {
+        $cc = @($all | ForEach-Object { $_.Category } | Select-Object -Unique)
+        @($cc | Where-Object { "$_" -like '__user:*' } | Sort-Object) +
+        @($cc | Where-Object { $special -notcontains $_ -and "$_" -notlike '__user:*' }) +
+        @('__import','__aiprm','__promptly','__promptlyweb','__bananagm','__promptstorm','__piprompts','__awesomeprompts','__prompttrove' | Where-Object { $cc -contains $_ }) +
+        @($cc | Where-Object { $_ -eq '__extern' })
+    }
+    $ordered = @(& $buildOrder)
+    foreach ($c in $ordered) { [void]$pc.LstCat.Items.Add((& $catLabelFor $c)) }
+    $catToKey = @{}; foreach ($c in $ordered) { $catToKey[(& $catLabelFor $c)] = $c }
+    # Nach 'In Kategorie speichern'/'Loeschen': eigene Prompts neu
+    # laden, Kategorienliste + Auswahl neu aufbauen.
+    $rebuildUserCats = {
+        for ($i = $all.Count - 1; $i -ge 0; $i--) { if ("$($all[$i].Category)" -like '__user:*') { $all.RemoveAt($i) } }
+        foreach ($x in @(Get-SysPilotUserPrompts)) { [void]$all.Add($x) }
+        $pc.LstCat.Items.Clear(); $catToKey.Clear()
+        $keepLabel = "$($pc.LstCat.SelectedItem)"
+        $ord2 = @(& $buildOrder)
+        foreach ($c in $ord2) { $lbl = & $catLabelFor $c; [void]$pc.LstCat.Items.Add($lbl); $catToKey[$lbl] = $c }
+        $hit = @($pc.LstCat.Items | Where-Object { "$_" -eq $keepLabel } | Select-Object -First 1)
+        if ($hit.Count -eq 0 -and $ord2.Count -gt 0) { $hit = @($pc.LstCat.Items[0]) }
+        if ($hit.Count -gt 0) { $pc.LstCat.SelectedItem = $hit[0] }
+    }
     # $cur.Items = alle Prompts der gewaehlten Kategorie,
     # $cur.Shown = die aktuell gefiltert angezeigten Objekte
     # (parallel zu LstPrm.Items - Title-Duplikate bleiben eindeutig).
@@ -10587,6 +11962,120 @@ function Show-SysPilotPromptPickerWpf {
     $pc.LstCat.Add_SelectionChanged({ param($s,$e) if ($s.SelectedItem) { & $pick ([string]$s.SelectedItem) } })
     $pc.LstPrm.Add_SelectionChanged({ & $showPrev })
     $pc.BtnCopy.Add_Click({ if ($pc.TxtPrev.Text) { try { [Windows.Clipboard]::SetText($pc.TxtPrev.Text) } catch {} } })
+    $pc.BtnRefine.Add_Click({
+        if (-not $pc.TxtPrev.Text) { return }
+        try {
+            $ref = Show-SysPilotPromptRefiner -Owner $pwin -InitialText $pc.TxtPrev.Text
+            if ($ref) { $pc.TxtPrev.Text = $ref }
+        } catch {}
+    })
+    # Rechtsklick auf einen Prompt: in eigene Kategorie speichern
+    # (bestehende waehlen oder neue eintippen) / eigene loeschen.
+    $ctxMenu = New-Object Windows.Controls.ContextMenu
+    $miSave = New-Object Windows.Controls.MenuItem
+    $miSave.Header = 'In Kategorie speichern...'
+    $miDel = New-Object Windows.Controls.MenuItem
+    $miDel.Header = 'Aus eigenen Prompts loeschen'
+    $miFav = New-Object Windows.Controls.MenuItem
+    $miFav.Header = 'Favorit umschalten'
+    $miExp = New-Object Windows.Controls.MenuItem
+    $miExp.Header = 'Meine Prompts exportieren...'
+    $miImp = New-Object Windows.Controls.MenuItem
+    $miImp.Header = 'Meine Prompts importieren...'
+    [void]$ctxMenu.Items.Add($miSave)
+    [void]$ctxMenu.Items.Add($miFav)
+    [void]$ctxMenu.Items.Add($miDel)
+    [void]$ctxMenu.Items.Add((New-Object Windows.Controls.Separator))
+    [void]$ctxMenu.Items.Add($miExp)
+    [void]$ctxMenu.Items.Add($miImp)
+    $pc.LstPrm.ContextMenu = $ctxMenu
+    $selPromptNow = {
+        $i = $pc.LstPrm.SelectedIndex
+        if ($i -lt 0 -or $i -ge $cur.Shown.Count) { return $null }
+        return $cur.Shown[$i]
+    }
+    $miSave.Add_Click({
+        try {
+            $p = & $selPromptNow
+            if (-not $p) { return }
+            # Gespeichert wird der sichtbare Vorschau-Text (falls per
+            # 'Verbessern' veraendert), sonst der Original-Prompt.
+            $txt = $(if ($pc.TxtPrev.Text) { $pc.TxtPrev.Text } else { [string]$p.Text })
+            $userCats = @($all | Where-Object { "$($_.Category)" -like '__user:*' } |
+                ForEach-Object { "$($_.Category)".Substring(7) } | Sort-Object -Unique)
+            $defCat = $(if ("$($p.Category)" -like '__user:*') { "$($p.Category)".Substring(7) } else { 'Allgemein' })
+            $d = Show-SysPilotPromptSaveDialog -Owner $pwin -Title ([string]$p.Title) `
+                 -DefaultCategory $defCat -Categories $userCats
+            if (-not $d) { return }
+            $uid = [string]$p.UserId
+            $r = Save-SysPilotUserPrompt -Title $d.Title -Text $txt -Category $d.Category `
+                 -Id $uid -Source ([string]$(if ($p.Source) { $p.Source } else { 'Eigen' }))
+            if ($r.Ok) {
+                & $rebuildUserCats
+                # Zur gespeicherten Kategorie springen
+                $lbl = 'Meine: ' + $r.Category
+                $hit = @($pc.LstCat.Items | Where-Object { "$_" -eq $lbl } | Select-Object -First 1)
+                if ($hit.Count -gt 0) { $pc.LstCat.SelectedItem = $hit[0] }
+            } else {
+                [Windows.MessageBox]::Show("Speichern fehlgeschlagen: $($r.Error)", 'Prompt-Bibliothek', 'OK', 'Warning') | Out-Null
+            }
+        } catch {}
+    })
+    $miDel.Add_Click({
+        try {
+            $p = & $selPromptNow
+            if (-not $p) { return }
+            $uid = [string]$p.UserId
+            if (-not $uid) {
+                [Windows.MessageBox]::Show('Nur eigene Prompts (Kategorie „Meine: ...") koennen geloescht werden.', 'Prompt-Bibliothek', 'OK', 'Information') | Out-Null
+                return
+            }
+            $wr = [Windows.MessageBox]::Show("Prompt '$($p.Title)' endgueltig aus der eigenen Sammlung loeschen?", 'Prompt-Bibliothek', 'YesNo', 'Warning')
+            if ($wr -ne 'Yes') { return }
+            [void](Remove-SysPilotUserPrompt -Id $uid)
+            & $rebuildUserCats
+        } catch {}
+    })
+    $miFav.Add_Click({
+        try {
+            $p = & $selPromptNow
+            if (-not $p -or -not $p.UserId) { return }
+            Set-SysPilotUserPromptFav -Id ([string]$p.UserId) -Fav (-not [bool]$p.Fav)
+            & $rebuildUserCats
+        } catch {}
+    })
+    $miExp.Add_Click({
+        try {
+            Add-Type -AssemblyName System.Windows.Forms -ErrorAction Stop
+            $dlg = New-Object System.Windows.Forms.SaveFileDialog
+            $dlg.Title = 'Eigene Prompts exportieren'
+            $dlg.Filter = 'Markdown (*.md)|*.md|JSON (*.json)|*.json|CSV (*.csv)|*.csv'
+            $dlg.FileName = 'syspilot-prompts.md'
+            if ($dlg.ShowDialog() -ne 'OK') { return }
+            $fmt = switch ([IO.Path]::GetExtension($dlg.FileName).ToLower()) { '.json' {'json'} '.csv' {'csv'} default {'md'} }
+            if (Export-SysPilotUserPrompts -Path $dlg.FileName -Format $fmt) {
+                [Windows.MessageBox]::Show("Exportiert nach $($dlg.FileName)", 'Prompt-Bibliothek', 'OK', 'Information') | Out-Null
+            } else {
+                [Windows.MessageBox]::Show('Export fehlgeschlagen (keine eigenen Prompts?).', 'Prompt-Bibliothek', 'OK', 'Warning') | Out-Null
+            }
+        } catch {}
+    })
+    $miImp.Add_Click({
+        try {
+            Add-Type -AssemblyName System.Windows.Forms -ErrorAction Stop
+            $dlg = New-Object System.Windows.Forms.OpenFileDialog
+            $dlg.Title = 'Eigene Prompts importieren (JSON)'
+            $dlg.Filter = 'JSON (*.json)|*.json|Alle Dateien|*.*'
+            if ($dlg.ShowDialog() -ne 'OK') { return }
+            $n = Import-SysPilotUserPrompts -Path $dlg.FileName
+            if ($n -gt 0) {
+                [Windows.MessageBox]::Show("$n Prompt(s) importiert.", 'Prompt-Bibliothek', 'OK', 'Information') | Out-Null
+                & $rebuildUserCats
+            } else {
+                [Windows.MessageBox]::Show('Import fehlgeschlagen oder keine Prompt-Eintraege gefunden.', 'Prompt-Bibliothek', 'OK', 'Warning') | Out-Null
+            }
+        } catch {}
+    })
     $result = $null
     $pc.BtnUse.Add_Click({
         $i = $pc.LstPrm.SelectedIndex
@@ -10597,6 +12086,7 @@ function Show-SysPilotPromptPickerWpf {
             try { Open-SysPilotTarget ([string]$p.Url) } catch {}
             return
         }
+        if ($p.UserId) { try { Register-SysPilotUserPromptUse -Id ([string]$p.UserId) } catch {} }
         $script:_promptPickResult = [string]$p.Text; $pwin.DialogResult = $true
     })
     $pc.BtnClose.Add_Click({ $pwin.DialogResult = $false })
@@ -10605,6 +12095,272 @@ function Show-SysPilotPromptPickerWpf {
     [void]$pwin.ShowDialog()
     $r = $script:_promptPickResult; $script:_promptPickResult = $null
     return $r
+}
+
+function Show-SysPilotPromptRefiner {
+    <# Prompt-Refiner (Pretty-Prompt/SpacePrompts-"Enhance"-Style):
+       roher Text -> strukturierter, wirksamer Prompt via KI.
+       Gibt den verbesserten Prompt zurueck ($null bei Abbruch). #>
+    param($Owner = $null, [string]$InitialText = '')
+    Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase -ErrorAction SilentlyContinue
+    $xaml = @"
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Prompt-Refiner (AI-Verbesserer)" Width="760" Height="560"
+        WindowStartupLocation="CenterOwner" Background="#FF1E1E2E"
+        Foreground="#FFEAEAF2" FontFamily="Segoe UI" ResizeMode="CanResizeWithGrip">
+  <Window.Resources>
+    <Style TargetType="Button"><Setter Property="Background" Value="#FF2D2D44"/><Setter Property="Foreground" Value="#FFEAEAF2"/><Setter Property="BorderBrush" Value="#FF4A4A6A"/><Setter Property="Padding" Value="10,4"/><Setter Property="Margin" Value="3"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FontSize" Value="11"/></Style>
+    <Style TargetType="TextBox"><Setter Property="Background" Value="#FF252538"/><Setter Property="Foreground" Value="#FFEAEAF2"/><Setter Property="BorderBrush" Value="#FF4A4A6A"/><Setter Property="Padding" Value="6,4"/></Style>
+    <Style TargetType="TextBlock"><Setter Property="Foreground" Value="#FFEAEAF2"/></Style>
+  </Window.Resources>
+  <Grid Margin="12">
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+    <TextBlock Text="Dein Text / roher Prompt" FontWeight="Bold" Foreground="#FF4FC3F7"/>
+    <TextBlock Grid.Column="1" Text="Verbesserter Prompt" FontWeight="Bold" Foreground="#FF81C784" Margin="12,0,0,0"/>
+    <TextBox x:Name="TxtIn" Grid.Row="1" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="11" Margin="0,4,6,0"/>
+    <TextBox x:Name="TxtOut" Grid.Row="1" Grid.Column="1" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="11" Margin="6,4,0,0" IsReadOnly="True"/>
+    <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,8,0,0">
+      <Button x:Name="BtnGo" Content="Prompt verbessern" ToolTip="KI strukturiert den Text: Ziel, Kontext, Format, Constraints - Antwort = nur der fertige Prompt"/>
+      <Button x:Name="BtnCopy" Content="Kopieren" IsEnabled="False"/>
+      <Button x:Name="BtnUse" Content="Verwenden" IsEnabled="False" ToolTip="Verbesserten Prompt zurueckgeben (z.B. ins Chat-Feld)"/>
+      <Button x:Name="BtnClose" Content="Schliessen"/>
+    </StackPanel>
+    <TextBlock x:Name="TxtStatus" Grid.Row="3" Grid.ColumnSpan="2" FontSize="10" Foreground="#FF9E9E9E" Margin="0,6,0,0" Text="Tipp: je mehr Kontext (Ziel, Zielgruppe, gewuenschtes Format), desto besser das Ergebnis."/>
+  </Grid>
+</Window>
+"@
+    $win = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader ([xml]$xaml)))
+    if ($Owner) { try { if ($Owner.Dispatcher.Thread -eq [System.Threading.Thread]::CurrentThread) { $win.Owner = $Owner } } catch {} }
+    $in = $win.FindName('TxtIn'); $out = $win.FindName('TxtOut'); $status = $win.FindName('TxtStatus')
+    $btnGo = $win.FindName('BtnGo'); $btnCopy = $win.FindName('BtnCopy'); $btnUse = $win.FindName('BtnUse'); $btnClose = $win.FindName('BtnClose')
+    if ($InitialText) { $in.Text = $InitialText }
+    $script:_refinerJob = $null; $script:_refinerTimer = $null; $script:_refinerResult = $null
+
+    $sysRefine = 'Du bist ein Prompt-Engineer (Pretty-Prompt-Style). Verbessere den gegebenen Text zu einem klaren, wirksamen Prompt: erganzende Struktur (Aufgabe, Kontext, Zielgruppe, Ausgabeformat, Constraints, Beispiele wo sinnvoll), ohne den Inhalt zu veraendern. Antworte NUR mit dem verbesserten Prompt - keine Einleitung, keine Erklaerung, keine Anfuehrungszeichen drum.'
+
+    $btnGo.Add_Click({
+        $src = "$($in.Text)".Trim()
+        if (-not $src) { $status.Text = 'Bitte zuerst Text eingeben.'; return }
+        if ($script:_refinerJob -and $script:_refinerJob.State -eq 'Running') { return }
+        $btnGo.IsEnabled = $false; $btnUse.IsEnabled = $false; $btnCopy.IsEnabled = $false
+        $status.Text = 'Verbessere ... (KI-Call, kann 10-60s dauern)'
+        $script:_refinerResult = $null
+        $script:_refinerJob = Start-Job -ScriptBlock {
+            param($modDir, $sys, $src)
+            Import-Module (Join-Path $modDir 'Common.psm1') -Force -WarningAction SilentlyContinue
+            Import-Module (Join-Path $modDir 'AiAssist.psm1') -Force -WarningAction SilentlyContinue
+            $r = Invoke-SysPilotAiChat -Prompt "Verbessere diesen Prompt:`n`n$src" -System $sys -Role 'plan' -TimeoutSec 120
+            if ($r.Ok) { Write-Output $r.Text } else { Write-Output "FEHLER: $($r.Error)" }
+        } -ArgumentList $PSScriptRoot, $sysRefine, $src
+        if ($script:_refinerTimer) { try { $script:_refinerTimer.Stop() } catch {} }
+        $script:_refinerTimer = New-Object System.Windows.Threading.DispatcherTimer
+        $script:_refinerTimer.Interval = [timespan]::FromMilliseconds(700)
+        $script:_refinerTimer.Add_Tick({
+            $j = $script:_refinerJob
+            if (-not $j -or $j.State -eq 'Running') { return }
+            try {
+                $res = @(Receive-Job $j -ErrorAction Stop) -join "`n"
+                if ($res -match '^FEHLER:') {
+                    $status.Text = $res
+                    $out.Text = ''
+                } else {
+                    $out.Text = $res.Trim()
+                    $btnCopy.IsEnabled = $true; $btnUse.IsEnabled = $true
+                    $status.Text = "Fertig - $($res.Length) Zeichen. Original bleibt links erhalten."
+                }
+            } catch { $status.Text = "Fehler: $($_.Exception.Message)" }
+            $btnGo.IsEnabled = $true
+            try { $script:_refinerTimer.Stop() } catch {}
+            Remove-Job $j -Force -ErrorAction SilentlyContinue
+            $script:_refinerJob = $null
+        })
+        $script:_refinerTimer.Start()
+    })
+    $btnCopy.Add_Click({ if ($out.Text) { try { [Windows.Clipboard]::SetText($out.Text); $status.Text = 'Kopiert.' } catch {} } })
+    $btnUse.Add_Click({ if ($out.Text) { $script:_refinerResult = $out.Text; $win.DialogResult = $true } })
+    $btnClose.Add_Click({
+        if ($script:_refinerJob -and $script:_refinerJob.State -eq 'Running') { try { Stop-Job $script:_refinerJob -ErrorAction SilentlyContinue; Remove-Job $script:_refinerJob -Force -ErrorAction SilentlyContinue } catch {} }
+        $win.DialogResult = $false
+    })
+    $win.Add_Closing({
+        if ($script:_refinerJob -and $script:_refinerJob.State -eq 'Running') { try { Stop-Job $script:_refinerJob -ErrorAction SilentlyContinue; Remove-Job $script:_refinerJob -Force -ErrorAction SilentlyContinue } catch {} }
+    })
+    [void]$win.ShowDialog()
+    $r = $script:_refinerResult; $script:_refinerResult = $null
+    return $r
+}
+
+function Show-SysPilotSettingsWindow {
+    <# Zentrales Settings-Fenster (Button 'Settings' im Herbert-
+       Fenster): Skins verwalten (live anwenden), Addons verwalten
+       (.psm1-Liste, Ordner, loeschen), Anleitung oeffnen und
+       KI-Generierungs-Prompts kopieren. -HerbertWin: offenes
+       Herbert-Fenster fuer Live-Skin-Vorschau. #>
+    param($Owner = $null, $HerbertWin = $null)
+    Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase -ErrorAction SilentlyContinue
+    $xaml = @"
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="SysPilot Settings - Skins & Addons" Width="640" Height="520"
+        WindowStartupLocation="CenterOwner" Background="#FF1E1E2E"
+        Foreground="#FFEAEAF2" FontFamily="Segoe UI" ResizeMode="CanResizeWithGrip"
+        ShowInTaskbar="False">
+  <Window.Resources>
+    <Style TargetType="Button"><Setter Property="Background" Value="#FF2D2D44"/><Setter Property="Foreground" Value="#FFEAEAF2"/><Setter Property="BorderBrush" Value="#FF4A4A6A"/><Setter Property="Padding" Value="10,4"/><Setter Property="Margin" Value="3"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FontSize" Value="11"/></Style>
+    <Style TargetType="ListBoxItem"><Setter Property="Padding" Value="6,3"/><Setter Property="Foreground" Value="#FFEAEAF2"/><Setter Property="FontSize" Value="12"/><Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#FF34344E"/></Trigger><Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#CCE4EAF2"/><Setter Property="Foreground" Value="#FF1E1E2E"/></Trigger></Style.Triggers></Style>
+    <Style TargetType="TextBlock"><Setter Property="Foreground" Value="#FFEAEAF2"/></Style>
+    <Style TargetType="TabItem"><Setter Property="Foreground" Value="#FFEAEAF2"/><Setter Property="Background" Value="#FF252538"/><Setter Property="BorderBrush" Value="#FF4A4A6A"/><Setter Property="Padding" Value="12,5"/><Setter Property="Margin" Value="2,0,0,0"/><Setter Property="FontSize" Value="11"/><Style.Triggers><Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#FF4FC3F7"/><Setter Property="Foreground" Value="#FF1E1E2E"/></Trigger><Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#FF34344E"/></Trigger></Style.Triggers></Style>
+    <Style TargetType="TabControl"><Setter Property="Background" Value="#FF14141E"/><Setter Property="BorderBrush" Value="#FF4A4A6A"/></Style>
+  </Window.Resources>
+  <DockPanel Margin="12">
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+      <Button x:Name="BtnClose" Content="Schliessen" IsCancel="True"/>
+    </StackPanel>
+    <TabControl>
+      <TabItem Header="Skins">
+        <Grid Margin="6">
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <TextBlock Text="Herbert-Skin - gilt auch fuer das SysPilot-Hauptfenster (beim naechsten Start). Klick auf einen Skin = sofort anwenden." FontSize="11" Foreground="#FF9E9E9E" TextWrapping="Wrap" Margin="0,0,0,6"/>
+          <ListBox x:Name="LstSkins" Grid.Row="1" Background="#FF14141E" BorderBrush="#FF4A4A6A"/>
+          <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,8,0,0">
+            <Button x:Name="BtnSkinApply" Content="Aktivieren" ToolTip="Diesen Skin setzen und live auf das offene Herbert-Fenster anwenden"/>
+            <Button x:Name="BtnSkinReload" Content="Neu laden" ToolTip="Skin-Dateien neu einlesen"/>
+            <Button x:Name="BtnSkinFolder" Content="Ordner oeffnen" ToolTip="herbert-skins-Ordner im Explorer"/>
+          </StackPanel>
+          <TextBlock x:Name="TxtSkinInfo" Grid.Row="3" FontSize="10" Foreground="#FF9E9E9E" Margin="0,6,0,0" Text=""/>
+        </Grid>
+      </TabItem>
+      <TabItem Header="Addons">
+        <Grid Margin="6">
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <TextBlock Text="Herbert-Addons (.psm1) - werden automatisch in Herberts Runspace geladen. Nach Aenderungen: neuer Chat noetig." FontSize="11" Foreground="#FF9E9E9E" TextWrapping="Wrap" Margin="0,0,0,6"/>
+          <ListBox x:Name="LstAddons" Grid.Row="1" Background="#FF14141E" BorderBrush="#FF4A4A6A"/>
+          <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,8,0,0">
+            <Button x:Name="BtnAddReload" Content="Neu laden"/>
+            <Button x:Name="BtnAddFolder" Content="Ordner oeffnen"/>
+            <Button x:Name="BtnAddDelete" Content="Loeschen" ToolTip="Ausgewaehlte Addon-Datei endgueltig loeschen"/>
+          </StackPanel>
+          <TextBlock x:Name="TxtAddInfo" Grid.Row="3" FontSize="10" Foreground="#FF9E9E9E" Margin="0,6,0,0" Text=""/>
+        </Grid>
+      </TabItem>
+      <TabItem Header="Hilfe & KI">
+        <Grid Margin="6">
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <TextBlock Text="Anleitungen und Prompts, damit die KI Skins/Addons fuer dich erstellt:" FontSize="11" Foreground="#FF9E9E9E" Margin="0,0,0,6"/>
+          <StackPanel Grid.Row="1">
+            <Button x:Name="BtnOpenDoc" Content="Anleitung oeffnen (HERBERT-ADDONS.md)" HorizontalAlignment="Left" Margin="0,0,0,6"/>
+            <Button x:Name="BtnCopySkinPrompt" Content="KI-Prompt kopieren: Skin erstellen" HorizontalAlignment="Left" Margin="0,0,0,6"
+                    ToolTip="Kopiert eine Prompt-Vorlage in die Zwischenablage - einfuegen und an Herbert senden"/>
+            <Button x:Name="BtnCopyAddonPrompt" Content="KI-Prompt kopieren: Addon erstellen" HorizontalAlignment="Left" Margin="0,0,0,6"/>
+            <TextBlock Text="Tipp: die Prompts enthalten das komplette Format (Skin-JSON-Felder, Addon-Template). Herbert kennt die SysPilot-Funktionen und kann die Dateien direkt schreiben." FontSize="10" Foreground="#FF9E9E9E" TextWrapping="Wrap" Margin="0,6,0,0"/>
+          </StackPanel>
+          <TextBlock x:Name="TxtHelpStatus" Grid.Row="2" FontSize="10" Foreground="#FF7FBF7F" Margin="0,8,0,0"/>
+        </Grid>
+      </TabItem>
+    </TabControl>
+  </DockPanel>
+</Window>
+"@
+    $win = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader ([xml]$xaml)))
+    if ($Owner) { try { if ($Owner.Dispatcher.Thread -eq [System.Threading.Thread]::CurrentThread) { $win.Owner = $Owner } } catch {} }
+    $lstSkins = $win.FindName('LstSkins'); $lstAdd = $win.FindName('LstAddons')
+    $txtSkinInfo = $win.FindName('TxtSkinInfo'); $txtAddInfo = $win.FindName('TxtAddInfo')
+    $txtHelp = $win.FindName('TxtHelpStatus')
+    $btnApply = $win.FindName('BtnSkinApply'); $btnSReload = $win.FindName('BtnSkinReload'); $btnSFold = $win.FindName('BtnSkinFolder')
+    $btnAReload = $win.FindName('BtnAddReload'); $btnAFold = $win.FindName('BtnAddFolder'); $btnADel = $win.FindName('BtnAddDelete')
+    $btnDoc = $win.FindName('BtnOpenDoc'); $btnCP = $win.FindName('BtnCopySkinPrompt'); $btnCA = $win.FindName('BtnCopyAddonPrompt')
+    $btnClose = $win.FindName('BtnClose')
+
+    $refreshSkins = {
+        $lstSkins.Items.Clear()
+        $cur = Get-SysPilotHerbertSkin
+        foreach ($sk in @(Get-SysPilotHerbertSkins)) {
+            $mark = $(if ($sk.Id -eq $cur.Id) { ' [aktiv]' } else { '' })
+            $li = New-Object Windows.Controls.ListBoxItem
+            $li.Content = "$($sk.Name)$mark  ($($sk.Source))"
+            $li.Tag = $sk.Id
+            [void]$lstSkins.Items.Add($li)
+        }
+        $txtSkinInfo.Text = "Aktiv: $($cur.Id) | Skins-Ordner: $(Get-SysPilotHerbertSkinDir)"
+        $hit = @($lstSkins.Items | Where-Object { $_.Tag -eq $cur.Id } | Select-Object -First 1)
+        if ($hit.Count) { $lstSkins.SelectedItem = $hit[0] }
+    }
+    $refreshAddons = {
+        $lstAdd.Items.Clear()
+        $dir = Get-SysPilotHerbertAddonDir
+        $files = @(Get-ChildItem $dir -Filter '*.psm1' -File -ErrorAction SilentlyContinue)
+        foreach ($f in $files) {
+            $li = New-Object Windows.Controls.ListBoxItem
+            $li.Content = "$($f.Name)  ($([math]::Round($f.Length/1KB)) KB, $($f.LastWriteTime.ToString('dd.MM. HH:mm')))"
+            $li.Tag = $f.FullName
+            [void]$lstAdd.Items.Add($li)
+        }
+        $txtAddInfo.Text = "Ordner: $dir | $($files.Count) Addon(s) - nach Aenderung neuer Chat noetig"
+    }
+    & $refreshSkins
+    & $refreshAddons
+
+    $btnApply.Add_Click({
+        $sel = $lstSkins.SelectedItem
+        if (-not $sel -or -not $sel.Tag) { return }
+        Set-SysPilotHerbertSkin -Id ([string]$sel.Tag)
+        if ($HerbertWin) { try { Apply-SysPilotHerbertSkin -Win $HerbertWin | Out-Null } catch {} }
+        & $refreshSkins
+    })
+    $btnSReload.Add_Click({ & $refreshSkins })
+    $btnSFold.Add_Click({ try { Start-Process (Get-SysPilotHerbertSkinDir) } catch {} })
+    $btnAReload.Add_Click({ & $refreshAddons })
+    $btnAFold.Add_Click({ try { Start-Process (Get-SysPilotHerbertAddonDir) } catch {} })
+    $btnADel.Add_Click({
+        $sel = $lstAdd.SelectedItem
+        if (-not $sel -or -not $sel.Tag) { return }
+        $wr = [Windows.MessageBox]::Show("Addon '$($sel.Content)' endgueltig loeschen?`n(Wirkt ab naechstem Herbert-Chat.)", 'Settings', 'YesNo', 'Warning')
+        if ($wr -ne 'Yes') { return }
+        try { Remove-Item ([string]$sel.Tag) -Force } catch {}
+        & $refreshAddons
+    })
+    $btnDoc.Add_Click({
+        try {
+            $doc = Join-Path (Split-Path $PSScriptRoot) 'HERBERT-ADDONS.md'
+            if (Test-Path $doc) { Open-SysPilotTarget $doc } else { [Windows.MessageBox]::Show("Datei nicht gefunden: $doc", 'Settings', 'OK', 'Warning') | Out-Null }
+        } catch {}
+    })
+    $skinPrompt = @"
+Erstelle mir einen Herbert-Skin als JSON. Speichere die Datei als
+$env:LOCALAPPDATA\SysPilot\herbert-skins\<name>.json und erklaere mir
+danach den Befehl !/skin <id> zum Aktivieren.
+
+Format (alle Farben #AARRGGBB, image = optionaler Bildpfad):
+{"id":"...","name":"...","font":"Segoe UI","size":12,"italic":false,
+ "bg":"#FF14141E","panel":"#FF1A1A28","accent":"#FF4FC3F7",
+ "user":"#FFB0B0C0","bot":"#FFEAEAF2","sys":"#FF9E9E9E",
+ "input":"#FF252538","image":""}
+
+Mein Wunsch: <HIER DEINEN SKIN BESCHREIBEN - Farben, Stimmung, Name>
+"@
+    $addonPrompt = @"
+Erstelle mir ein Herbert-Addon als .psm1-Datei. Speichere es als
+$env:LOCALAPPDATA\SysPilot\herbert-addons\<name>.psm1
+(laeuft automatisch im Herbert-Runspace, neuer Chat noetig).
+
+Template:
+function Get-MeinStatus { 'Addon bereit.' }
+function Invoke-MeinAktion { param([string]`$Text='') "Verarbeitung: `$Text" }
+Export-ModuleMember -Function Get-MeinStatus, Invoke-MeinAktion
+
+Regeln: nur Export-ModuleMember-Funktionen, Deutsch kommentiert,
+Fehler abfangen, SysPilot-Funktionen sind verfuegbar
+(z.B. Get-SysPilotAiProviders, Invoke-SysPilotAiChat,
+Invoke-SysPilotMcpTool). Vollstaendige Anleitung: HERBERT-ADDONS.md
+
+Meine Idee: <HIER BESCHREIBEN was das Addon koennen soll>
+"@
+    $btnCP.Add_Click({ try { [Windows.Clipboard]::SetText($skinPrompt); $txtHelp.Text = 'Skin-Prompt kopiert - einfuegen und an Herbert senden.' } catch {} })
+    $btnCA.Add_Click({ try { [Windows.Clipboard]::SetText($addonPrompt); $txtHelp.Text = 'Addon-Prompt kopiert - einfuegen und an Herbert senden.' } catch {} })
+    $btnClose.Add_Click({ $win.Close() })
+    [void]$win.ShowDialog()
 }
 
 function Show-SysPilotHerbertAssistant {
@@ -10729,7 +12485,6 @@ function Show-SysPilotHerbertAssistant {
         <Button x:Name="BtnExt" Content="MCP/Skills" ToolTip="Installierte MCP-Server + Skills im Ueberblick, Katalog oeffnen"/>
         <Button x:Name="BtnChats" Content="Chats" ToolTip="Chat-Verlauf verwalten: einzelne loeschen, alte buendeln, alle loeschen"/>
         <Button x:Name="BtnAgents" Content="Agenten" ToolTip="Agent-Profile verwalten (PocketAI/Layla-Style): eigene Persona, Modell-Pin, Fusion, Erinnerungen"/>
-<Button x:Name="BtnPrompts" Content="Prompts" ToolTip="Prompt-Bibliothek (30 Vorlagen): Kategorie waehlen, Prompt ins Chat-Feld einfuegen"/>
         <Button x:Name="BtnFs" Content="Vollbild" ToolTip="Vollbild-Modus an/aus (wird gespeichert - auch beim naechsten Start)"/>
         <TextBlock Text="Agent:" VerticalAlignment="Center" Foreground="#FF9E9E9E" FontSize="11" Margin="10,0,4,0"
                    ToolTip="Agent-Profil (PocketAI/Layla-Style): eigene Persona, Erinnerungen (!/remember) und Modell-Rolle pro Aufgabe. !/agents listet alle, !/agent wechselt."/>
@@ -10755,14 +12510,32 @@ function Show-SysPilotHerbertAssistant {
       </WrapPanel>
     </StackPanel>
     <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
-      <TextBox x:Name="TxtInput" MinLines="1" MaxHeight="110" VerticalScrollBarVisibility="Auto"
-               TextWrapping="Wrap" AcceptsReturn="False"
-               ToolTip="Enter = senden, Strg+V = Bild aus Zwischenablage anhaengen (Vision-Modelle) - Feld waechst mit Text"/>
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="0,0,6,0">
+          <Button x:Name="BtnPrompts" Content="Prompts" FontSize="11" Padding="8,4" Margin="0,0,4,0"
+                  ToolTip="Prompt-Bibliothek (//-Style): 31 lokale Vorlagen + live-Importe (prompts.chat ~3200, AIPRM 1500+, Promptly.fyi 940, BananaGM 401 u.a.) + externe Quellen. Kategorie waehlen, Prompt ins Chat-Feld einfuegen"/>
+          <Button x:Name="BtnChains" Content="Ketten" FontSize="11" Padding="8,4" Margin="0"
+                  ToolTip="Prompt-Ketten (AI-Toolbox-Style): gespeicherte Prompt-Sequenzen, die nacheinander laufen - jeder Schritt baut auf der vorherigen Antwort auf"/>
+        </StackPanel>
+        <TextBox x:Name="TxtInput" MinLines="1" MaxHeight="110" VerticalScrollBarVisibility="Auto"
+                 TextWrapping="Wrap" AcceptsReturn="False"
+                 ToolTip="Enter = senden, Strg+V = Bild aus Zwischenablage anhaengen (Vision-Modelle) - Feld waechst mit Text"/>
+      </DockPanel>
       <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+        <Button x:Name="BtnAttach" Content="+" Width="34" FontWeight="Bold" FontSize="14"
+                ToolTip="Anhaengen (Devin-Style): Bild, Textdatei (Inhalt), beliebige Datei (exe/apk/zip = Pfad + Groesse + Archiv-Inhalt), Ordner (Dateiliste), Bild aus Zwischenablage"/>
+        <Button x:Name="BtnCmds" Content="Befehle" Width="70" Margin="4,0,0,0"
+                ToolTip="!/ -Befehle einfügen: remember, memories, forget, agent, agents, browse, skin, addons u.a."/>
+        <Button x:Name="BtnSkills" Content="Skills" Width="56" Margin="4,0,0,0"
+                ToolTip="Skills + MCP-Konnektoren verwalten (skills.sh)"/>
+        <Button x:Name="BtnSettings" Content="Settings" Width="62" Margin="4,0,0,0"
+                ToolTip="Einstellungen: Skins (auch fuer SysPilot-Hauptfenster), Addons, Anleitung + KI-Generierungs-Prompts"/>
         <Button x:Name="BtnMic" Content="Mic" Width="54" ToolTip="Diktat: Klick = Aufnahme starten (rot), nochmal = Stopp + Transkription ins Eingabefeld. Braucht ffmpeg + STT-Key (z.B. Groq whisper)."/>
         <Button x:Name="BtnSpeak" Content="Spricht: aus" Width="94" Margin="4,0,0,0" ToolTip="Sprachausgabe umschalten - Antworten werden vorgelesen (System-TTS offline oder Provider-TTS)."/>
         <Button x:Name="BtnListen" Content="Lausch: aus" Width="80" Margin="4,0,0,0" ToolTip="Lausch-Modus (Voice-Chat): nimmt 6s-Fenster auf, transkribiert und sendet automatisch. Klick = an/aus."/>
         <Button x:Name="BtnSend" Content="Senden" Width="76" Margin="8,0,0,0"/>
+        <Button x:Name="BtnCopyLast" Content="Kopie" Width="56" Margin="10,0,0,0" ToolTip="Letzte Herbert-Antwort in die Zwischenablage kopieren"/>
+        <Button x:Name="BtnSaveChat" Content="Speichern" Width="72" Margin="4,0,0,0" ToolTip="Gesamten Chat als Textdatei speichern"/>
       </StackPanel>
       <TextBox x:Name="TxtStatus" IsReadOnly="True" IsTabStop="False" BorderThickness="0" Background="Transparent"
                Padding="0" FontSize="10" Foreground="#FF9E9E9E" Margin="0,2,0,0" Text="bereit"
@@ -10789,7 +12562,9 @@ function Show-SysPilotHerbertAssistant {
         <StackPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
           <Separator Margin="0,0,0,6" Background="#FF4A4A6A"/>
           <TextBlock Text="STATUS" FontWeight="Bold" Foreground="#FF9E9E9E" FontSize="10" Margin="0,0,0,4"/>
-          <TextBlock x:Name="TxtSideStatus" FontSize="10" Foreground="#FFB0B0C0" TextWrapping="Wrap"/>
+          <TextBox x:Name="TxtSideStatus" IsReadOnly="True" IsTabStop="False" BorderThickness="0" Background="Transparent"
+                   Padding="0" FontSize="10" Foreground="#FFB0B0C0" TextWrapping="Wrap"
+                   ToolTip="Status - markierbar und kopierbar (Strg+C)"/>
         </StackPanel>
         <ListBox x:Name="LstChats" Background="#FF14141E" Foreground="#FFEAEAF2"
                  BorderThickness="0" FontSize="10" Margin="0,0,0,0"
@@ -10862,7 +12637,7 @@ function Show-SysPilotHerbertAssistant {
     if (-not $ctxLabel) { $ctxLabel = 'SysPilot' }
 
     $fc = @{}
-    foreach ($n in 'TxtCtx','TxtInput','BtnSend','BtnMic','BtnSpeak','BtnListen','BtnRoute','BtnFs','ChkPlanSep','CmbPlanProvider','CmbPlanModel','ChatBox','ChatScroll','BtnNewChat','BtnManager','BtnPerm','BtnExt','BtnChats','CmbProvider','CmbModel','CmbAgent','BtnAgents','BtnPrompts','TxtStatus','TxtRoute','SideBar','BtnSideProviders','BtnSideSuggest','BtnSideManager','BtnSidePerm','BtnSideExt','BtnSideNew','TxtSideStatus','LstChats') { $fc[$n] = $win.FindName($n) }
+    foreach ($n in 'TxtCtx','TxtInput','BtnSend','BtnMic','BtnSpeak','BtnListen','BtnRoute','BtnFs','ChkPlanSep','CmbPlanProvider','CmbPlanModel','ChatBox','ChatScroll','BtnNewChat','BtnManager','BtnPerm','BtnExt','BtnChats','CmbProvider','CmbModel','CmbAgent','BtnAgents','BtnPrompts','BtnChains','BtnAttach','BtnCmds','BtnSkills','BtnSettings','TxtStatus','TxtRoute','SideBar','BtnSideProviders','BtnSideSuggest','BtnSideManager','BtnSidePerm','BtnSideExt','BtnSideNew','TxtSideStatus','LstChats','BtnCopyLast','BtnSaveChat') { $fc[$n] = $win.FindName($n) }
     $fc.TxtCtx.Text = "Kontext: $ctxLabel"
 
     # Buttons in BlockUIContainern (Uebernehmen/Aktionen, Vorschlag-
@@ -10907,6 +12682,32 @@ function Show-SysPilotHerbertAssistant {
             $s.Cursor = $(if ($b) { [Windows.Input.Cursors]::Hand } else { [Windows.Input.Cursors]::Arrow })
         } catch {}
     })
+
+    # Rechtsklick-Menue (minimal): Text kopieren - Auswahl oder alles.
+    $chatTextAll = {
+        try {
+            $r = New-Object Windows.Documents.TextRange($fc.ChatBox.Document.ContentStart, $fc.ChatBox.Document.ContentEnd)
+            return [string]$r.Text
+        } catch { return '' }
+    }
+    try {
+        $cm = New-Object Windows.Controls.ContextMenu
+        $miCopySel = New-Object Windows.Controls.MenuItem
+        $miCopySel.Header = 'Kopieren'
+        $miCopySel.Add_Click({
+            try {
+                $sel = $fc.ChatBox.Selection
+                if ($sel -and "$($sel.Text)".Trim()) { [Windows.Clipboard]::SetText([string]$sel.Text) }
+                else { [Windows.Clipboard]::SetText((& $chatTextAll)) }
+            } catch {}
+        })
+        $miCopyAll = New-Object Windows.Controls.MenuItem
+        $miCopyAll.Header = 'Alles kopieren'
+        $miCopyAll.Add_Click({ try { [Windows.Clipboard]::SetText((& $chatTextAll)) } catch {} })
+        [void]$cm.Items.Add($miCopySel)
+        [void]$cm.Items.Add($miCopyAll)
+        $fc.ChatBox.ContextMenu = $cm
+    } catch {}
 
     # --- Provider-/Modell-Auswahl ---
     # Alle aktiven Provider + lokale Presets auch dann anzeigen, wenn
@@ -11075,7 +12876,13 @@ function Show-SysPilotHerbertAssistant {
         & $loadModelsForProvider $(if ($sel) { $sel.Prov } else { $null })
         & $updateRoute
     })
-    $fc.CmbModel.Add_SelectionChanged({ & $updateRoute })
+    $fc.CmbModel.Add_SelectionChanged({
+        & $updateRoute
+        # Auch Dropdown-Auswahl sofort persistieren (Crash-sicher,
+        # LostKeyboardFocus reicht nicht bei sofortigem Schliessen).
+        $mv = "$($fc.CmbModel.Text)".Trim()
+        if ($mv -and $mv -notlike '(auto*') { try { Set-SysPilotAiLastSelection -Model $mv } catch {} }
+    })
     $fc.CmbModel.Add_LostKeyboardFocus({
         & $updateRoute
         $mv = "$($fc.CmbModel.Text)".Trim()
@@ -11238,9 +13045,445 @@ function Show-SysPilotHerbertAssistant {
     $fc.BtnPrompts.Add_Click({
         try {
             $pt = Show-SysPilotPromptPickerWpf -Owner $win
-            if ($pt) { $fc.TxtInput.Text = $pt; try { $fc.TxtInput.Focus() | Out-Null } catch {} }
+            if ($pt) {
+                # {{variablen}} in eigenen Prompts -> Fuell-Dialog
+                $pt = Resolve-SysPilotPromptVarsInteractive -Text ([string]$pt) -Owner $win
+                if ($null -eq $pt) { return }
+                $fc.TxtInput.Text = [string]$pt; try { $fc.TxtInput.Focus() | Out-Null } catch {}
+            }
         } catch {}
     })
+    $fc.BtnChains.Add_Click({
+        try {
+            Show-SysPilotHerbertPromptChainsWindow -Owner $win -OnRun {
+                param([string]$chainName, [string[]]$prompts)
+                if (-not $prompts -or @($prompts).Count -eq 0) { return }
+                $st.chain = @{ name=$chainName; queue=@($prompts | Select-Object -Skip 1); total=@($prompts).Count; idx=1; active=$true }
+                $p0 = Resolve-SysPilotPromptVarsInteractive -Text ([string]$prompts[0]) -Owner $win
+                if ($null -eq $p0) { $st.chain.active=$false; return }
+                $fc.TxtInput.Text = [string]$p0
+                try { & $send } catch {}
+            } | Out-Null
+        } catch {}
+    })
+
+    # === '+' Anhaengen (Devin-Style): Bild/Datei/Ordner/Clipboard ===
+    $fc.BtnAttach.Add_Click({
+        $mi = New-Object Windows.Controls.ContextMenu
+        $mi.PlacementTarget = $fc.BtnAttach
+        $mi.Placement = 'Top'
+        $act = {
+            param($s,$e)
+            $kind = [string]$s.Tag
+            try {
+                switch ($kind) {
+                    'clip' {
+                        if ([Windows.Clipboard]::ContainsImage()) {
+                            $bmp = [Windows.Clipboard]::GetImage()
+                            if ($bmp) { & $addImageMsg $bmp }
+                        } else { & $addMsg 'System' 'Keine Bild-Daten in der Zwischenablage.' '#FFFF8A80' }
+                    }
+                    'img' {
+                        $dlg = New-Object Microsoft.Win32.OpenFileDialog
+                        $dlg.Title = 'Bild anhaengen'; $dlg.Filter = 'Bilder|*.png;*.jpg;*.jpeg;*.gif;*.bmp;*.webp|Alle Dateien|*.*'
+                        if ($dlg.ShowDialog() -ne $true) { return }
+                        $bi = New-Object Windows.Media.Imaging.BitmapImage
+                        $bi.BeginInit(); $bi.UriSource = [Uri]$dlg.FileName
+                        $bi.CacheOption = 'OnLoad'; $bi.EndInit(); $bi.Freeze()
+                        & $addImageMsg $bi
+                    }
+                    'file' {
+                        $dlg = New-Object Microsoft.Win32.OpenFileDialog
+                        $dlg.Title = 'Textdatei anhaengen'; $dlg.Filter = 'Text/Code|*.txt;*.md;*.ps1;*.psm1;*.js;*.ts;*.py;*.json;*.csv;*.log;*.xml;*.yaml;*.yml;*.html;*.css;*.ini;*.cfg;*.toml|Alle Dateien|*.*'
+                        $dlg.CheckFileExists = $true
+                        if ($dlg.ShowDialog() -ne $true) { return }
+                        $raw = [IO.File]::ReadAllText($dlg.FileName)
+                        if ($raw.Length -gt 150000) { $raw = $raw.Substring(0,150000) + "`n...[gekuerzt]" }
+                        $name = [IO.Path]::GetFileName($dlg.FileName)
+                        $ins = "[Datei: $name]`n`````n$raw`n`````n`n"
+                        $fc.TxtInput.Text = $(if ($fc.TxtInput.Text) { $fc.TxtInput.Text + "`n" + $ins } else { $ins })
+                        try { $fc.TxtInput.Focus() | Out-Null } catch {}
+                    }
+                    'any' {
+                        $dlg = New-Object Microsoft.Win32.OpenFileDialog
+                        $dlg.Title = 'Datei anhaengen (exe, apk, zip, ...)'; $dlg.Filter = 'Alle Dateien|*.*'
+                        $dlg.CheckFileExists = $true
+                        if ($dlg.ShowDialog() -ne $true) { return }
+                        $fi = Get-Item $dlg.FileName
+                        $sz = '{0:N1} MB' -f ($fi.Length/1MB)
+                        if ($fi.Length -lt 1MB) { $sz = '{0:N0} KB' -f ($fi.Length/1KB) }
+                        $ins = "[Datei: $($fi.FullName) ($sz)]`n"
+                        # Archive (zip/apk/jar/...): Inhaltliste als Kontext
+                        if ($fi.Extension -match '(?i)^\.(zip|apk|jar|xapk|docx|xlsx|pptx|vsix|nupkg)$') {
+                            try {
+                                Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction Stop
+                                $zf = [IO.Compression.ZipFile]::OpenRead($fi.FullName)
+                                try {
+                                    $names = @($zf.Entries | Select-Object -First 40 | ForEach-Object { $_.FullName })
+                                    if ($names.Count) { $ins += "Inhalt ($($zf.Entries.Count) Eintraege, erste $($names.Count)):`n" + (($names | ForEach-Object { '- ' + $_ }) -join "`n") + "`n" }
+                                } finally { $zf.Dispose() }
+                            } catch {}
+                        }
+                        $ins += "`n"
+                        $fc.TxtInput.Text = $(if ($fc.TxtInput.Text) { $fc.TxtInput.Text + "`n" + $ins } else { $ins })
+                        try { $fc.TxtInput.Focus() | Out-Null } catch {}
+                    }
+                    'dir' {
+                        try { Add-Type -AssemblyName System.Windows.Forms -ErrorAction Stop } catch {}
+                        $dlg = New-Object System.Windows.Forms.FolderBrowserDialog
+                        $dlg.Description = 'Ordner anhaengen (Dateiliste als Kontext)'
+                        if ($dlg.ShowDialog() -ne 'OK') { return }
+                        $files = @(Get-ChildItem $dlg.SelectedPath -Recurse -File -ErrorAction SilentlyContinue |
+                                   Where-Object { $_.Length -lt 2MB } | Select-Object -First 300)
+                        if (-not $files.Count) { & $addMsg 'System' 'Ordner ist leer (oder nur grosse Dateien).' '#FFFF8A80'; return }
+                        $lines = $files | ForEach-Object { '- ' + $_.FullName.Substring($dlg.SelectedPath.Length).TrimStart('\','/') + " ($([math]::Round($_.Length/1KB)) KB)" }
+                        $ins = "[Ordner: $($dlg.SelectedPath) - $($files.Count) Dateien]`n" + ($lines -join "`n") + "`n`n"
+                        $fc.TxtInput.Text = $(if ($fc.TxtInput.Text) { $fc.TxtInput.Text + "`n" + $ins } else { $ins })
+                        try { $fc.TxtInput.Focus() | Out-Null } catch {}
+                    }
+                }
+            } catch { & $addMsg 'System' "Anhaengen fehlgeschlagen: $($_.Exception.Message)" '#FFFF8A80' }
+        }
+        foreach ($pair in @(
+            @('Bild aus Datei...','img'),
+            @('Bild aus Zwischenablage','clip'),
+            @('Datei (Text)...','file'),
+            @('Beliebige Datei... (exe, apk, zip, ...)','any'),
+            @('Ordner (Dateiliste)...','dir')
+        )) {
+            $m = New-Object Windows.Controls.MenuItem
+            $m.Header = $pair[0]; $m.Tag = $pair[1]
+            $m.Add_Click($act)
+            [void]$mi.Items.Add($m)
+        }
+        $mi.IsOpen = $true
+    })
+
+    # === 'Befehle': !/ -Shortcuts ins Eingabefeld ===
+    $fc.BtnCmds.Add_Click({
+        $mi = New-Object Windows.Controls.ContextMenu
+        $mi.PlacementTarget = $fc.BtnCmds
+        $mi.Placement = 'Top'
+        $cmds = @(
+            @('remember - etwas merken','!/remember '),
+            @('memories - Erinnerungen','!/memories'),
+            @('forget - Erinnerung loeschen','!/forget '),
+            @('agent - Agent wechseln','!/agent '),
+            @('agents - Agentenliste','!/agents'),
+            @('skin - Skin wechseln','!/skin '),
+            @('skins - Skin-Liste','!/skins'),
+            @('skinformat - Skin-Format','!/skinformat'),
+            @('addonformat - Addon-Format','!/addonformat'),
+            @('addons - Addons','!/addons'),
+            @('help - Befehlsliste','!/help')
+        )
+        foreach ($pair in $cmds) {
+            $m = New-Object Windows.Controls.MenuItem
+            $m.Header = $pair[0]; $m.Tag = $pair[1]
+            $m.Add_Click({
+                param($s,$e)
+                $fc.TxtInput.Text = [string]$s.Tag
+                try { $fc.TxtInput.Focus() | Out-Null; $fc.TxtInput.CaretIndex = $fc.TxtInput.Text.Length } catch {}
+            })
+            [void]$mi.Items.Add($m)
+        }
+        $mi.IsOpen = $true
+    })
+
+    # === 'Skills': Manager (skills.sh + MCP) ===
+    $fc.BtnSkills.Add_Click({ try { Show-SysPilotHerbertManager | Out-Null } catch {} })
+
+    # === 'Settings': Skins & Addons verwalten ===
+    $fc.BtnSettings.Add_Click({
+        try { Show-SysPilotSettingsWindow -Owner $win -HerbertWin $win | Out-Null } catch {}
+    })
+
+    # === Rechtsklick: Text als Prompt speichern + KI-Refiner ===
+    # $saveTextAsPrompt: Dialog (Titel + Kategorie, neue Kategorien
+    # frei eintragbar) -> Save-SysPilotUserPrompt (Upsert-Speicher
+    # %LOCALAPPDATA%\SysPilot\herbert-user-prompts.json).
+    $saveTextAsPrompt = {
+        param([string]$txt, [string]$defTitle)
+        $txt = "$txt".Trim()
+        if (-not $txt) { return }
+        $cats = @(Get-SysPilotUserPrompts | ForEach-Object { $_.UserCat } | Sort-Object -Unique)
+        $title = "$defTitle".Trim()
+        if (-not $title) {
+            $title = @(($txt -split "`r?`n") | Where-Object { $_.Trim() } | Select-Object -First 1) -join ''
+            $title = ($title -replace '\s+',' ').Trim()
+            if ($title.Length -gt 60) { $title = $title.Substring(0,60) }
+        }
+        $d = Show-SysPilotPromptSaveDialog -Owner $win -Title $title -DefaultCategory 'Allgemein' -Categories $cats
+        if (-not $d) { return }
+        $r = Save-SysPilotUserPrompt -Title $d.Title -Text $txt -Category $d.Category -Source 'Herbert-Chat'
+        if ($r.Ok) { try { $fc.TxtStatus.Text = "Prompt gespeichert: $($r.Category) / $($d.Title)" } catch {} }
+        else { try { [Windows.MessageBox]::Show("Speichern fehlgeschlagen: $($r.Error)", 'Pilot Herbert', 'OK', 'Warning') | Out-Null } catch {} }
+    }
+
+    # Eingabefeld: Rechtsklick -> Standard-Edit (Kopieren/Einfügen),
+    # Prompt aus Bibliothek, markierten/Gesamt-Text speichern,
+    # KI-Refiner.
+    $miIn = New-Object Windows.Controls.ContextMenu
+    $miInCopy = New-Object Windows.Controls.MenuItem
+    $miInCopy.Header = 'Kopieren'
+    $miInPaste = New-Object Windows.Controls.MenuItem
+    $miInPaste.Header = 'Einfuegen'
+    $miInPick = New-Object Windows.Controls.MenuItem
+    $miInPick.Header = 'Prompt aus Bibliothek einfuegen...'
+    $miInSep1 = New-Object Windows.Controls.Separator
+    $miInSel = New-Object Windows.Controls.MenuItem
+    $miInSel.Header = 'Markierten Text als Prompt speichern...'
+    $miInAll = New-Object Windows.Controls.MenuItem
+    $miInAll.Header = 'Gesamte Eingabe als Prompt speichern...'
+    $miInRef = New-Object Windows.Controls.MenuItem
+    $miInRef.Header = 'Eingabe verbessern (KI-Refiner)...'
+    $miInProf = New-Object Windows.Controls.MenuItem
+    $miInProf.Header = 'Textprofil anwenden'
+    foreach ($pr in @(Get-SysPilotTextProfiles)) {
+        $miP = New-Object Windows.Controls.MenuItem
+        $miP.Header = [string]$pr.Name
+        $miP.Tag = [string]$pr.Id
+        [void]$miInProf.Items.Add($miP)
+    }
+    $miInScore = New-Object Windows.Controls.MenuItem
+    $miInScore.Header = 'Prompt bewerten (KI-Score)...'
+    $miInCtx = New-Object Windows.Controls.MenuItem
+    $miInCtx.Header = 'Chat als Kontext einfuegen (@@)...'
+    [void]$miIn.Items.Add($miInCopy)
+    [void]$miIn.Items.Add($miInPaste)
+    [void]$miIn.Items.Add($miInPick)
+    [void]$miIn.Items.Add($miInCtx)
+    [void]$miIn.Items.Add($miInSep1)
+    [void]$miIn.Items.Add($miInSel)
+    [void]$miIn.Items.Add($miInAll)
+    [void]$miIn.Items.Add($miInRef)
+    [void]$miIn.Items.Add($miInProf)
+    [void]$miIn.Items.Add($miInScore)
+    $fc.TxtInput.ContextMenu = $miIn
+    $miInCopy.Add_Click({
+        try {
+            $t = "$($fc.TxtInput.SelectedText)"
+            if (-not $t.Trim()) { $t = "$($fc.TxtInput.Text)" }
+            if ($t) { [Windows.Clipboard]::SetText($t) }
+        } catch {}
+    })
+    $miInPaste.Add_Click({
+        try {
+            if ([Windows.Clipboard]::ContainsImage()) {
+                $bmp = [Windows.Clipboard]::GetImage()
+                if ($bmp) { & $addImageMsg $bmp; return }
+            }
+            if ([Windows.Clipboard]::ContainsText()) {
+                $fc.TxtInput.SelectedText = [Windows.Clipboard]::GetText()
+                try { $fc.TxtInput.Focus() | Out-Null } catch {}
+            }
+        } catch {}
+    })
+    $miInCtx.Add_Click({
+        try {
+            $cid = Show-SysPilotChatContextPicker -Owner $win -CurrentChatId $st.chatId
+            if ($cid) {
+                $tok = "@@$cid "
+                $fc.TxtInput.SelectedText = $tok
+                try { $fc.TxtInput.Focus() | Out-Null } catch {}
+                try { $fc.TxtStatus.Text = "Kontext-Chat verlinkt: $cid - wird beim Senden mitgeschickt" } catch {}
+            }
+        } catch {}
+    })
+    $miInPick.Add_Click({
+        try {
+            $p = Show-SysPilotPromptPickerWpf -Owner $win
+            if ($p) {
+                # {{variablen}} in eigenen Prompts -> Fuell-Dialog
+                $p = Resolve-SysPilotPromptVarsInteractive -Text ([string]$p) -Owner $win
+                if ($null -eq $p) { return }
+                # SelectedText ersetzt Markierung bzw. fuegt an der
+                # Cursorposition ein
+                $fc.TxtInput.SelectedText = [string]$p
+                try { $fc.TxtInput.Focus() | Out-Null } catch {}
+            }
+        } catch {}
+    })
+    $miInSel.Add_Click({
+        $sel = ''
+        try { if ($fc.TxtInput.SelectionLength -gt 0) { $sel = $fc.TxtInput.SelectedText } } catch {}
+        if (-not $sel.Trim()) {
+            try { [Windows.MessageBox]::Show('Kein Text markiert - zuerst im Feld markieren.', 'Pilot Herbert', 'OK', 'Information') | Out-Null } catch {}
+            return
+        }
+        & $saveTextAsPrompt $sel ''
+    })
+    $miInAll.Add_Click({ & $saveTextAsPrompt $fc.TxtInput.Text '' })
+    $miInRef.Add_Click({
+        $src = "$($fc.TxtInput.Text)".Trim(); if (-not $src) { return }
+        try {
+            # Markierung hat Vorrang vor dem Gesamtkontext
+            $sel = ''
+            try { if ($fc.TxtInput.SelectionLength -gt 0) { $sel = $fc.TxtInput.SelectedText.Trim() } } catch {}
+            if ($sel) { $src = $sel }
+            $ref = Show-SysPilotPromptRefiner -Owner $win -InitialText $src
+            if ($ref) {
+                if ($sel) {
+                    # Verbesserten Text als Markierung zurueckschreiben
+                    try {
+                        $fc.TxtInput.Select($fc.TxtInput.SelectionStart, $fc.TxtInput.SelectionLength)
+                        $fc.TxtInput.SelectedText = $ref
+                    } catch { $fc.TxtInput.Text = $ref }
+                } else {
+                    $fc.TxtInput.Text = $ref
+                }
+                try { $fc.TxtInput.Focus() | Out-Null } catch {}
+                try { $fc.TxtStatus.Text = 'Prompt verbessert - pruefen und senden' } catch {}
+            }
+        } catch {}
+    })
+    # Textprofil: Markierung (sonst gesamtes Feld) per KI-Job
+    # umschreiben, Ergebnis an derselben Stelle zurueck.
+    $applyProfileToInput = {
+        param([string]$profId)
+        $src = ''; $hadSel = $false; $selStart = 0; $selLen = 0
+        try {
+            if ($fc.TxtInput.SelectionLength -gt 0) {
+                $src = $fc.TxtInput.SelectedText.Trim(); $hadSel = $true
+                $selStart = $fc.TxtInput.SelectionStart; $selLen = $fc.TxtInput.SelectionLength
+            }
+        } catch {}
+        if (-not $src.Trim()) { $src = "$($fc.TxtInput.Text)".Trim() }
+        if (-not $src) { & $addMsg 'System' 'Kein Text im Eingabefeld.' '#FFFF8A80'; return }
+        & $addMsg 'System' "Textprofil laeuft ..." '#FF9E9E9E'
+        try { $fc.TxtStatus.Text = 'Herbert: Textprofil ...' } catch {}
+        $st.profJob = Start-Job -ScriptBlock {
+            param($modDir,$pid2,$txt)
+            Import-Module (Join-Path $modDir 'Common.psm1') -Force -WarningAction SilentlyContinue
+            Import-Module (Join-Path $modDir 'AiAssist.psm1') -Force -WarningAction SilentlyContinue
+            Invoke-SysPilotTextProfile -ProfileId $pid2 -Text $txt
+        } -ArgumentList $modDir,$profId,$src
+        $st.profId = $profId
+        $st.profHadSel = $hadSel; $st.profSelStart = $selStart; $st.profSelLen = $selLen
+        if ($st.profTimer) { try { $st.profTimer.Stop() } catch {} }
+        $st.profTimer = New-Object System.Windows.Threading.DispatcherTimer
+        $st.profTimer.Interval = [timespan]::FromMilliseconds(900)
+        $st.profTimer.Add_Tick({
+            if (-not $st.profJob -or $st.profJob.State -eq 'Running') { return }
+            try {
+                $res = [string](@(Receive-Job $st.profJob -ErrorAction Stop) | Select-Object -First 1)
+                if ($res.Trim()) {
+                    if ($st.profHadSel) {
+                        try {
+                            $fc.TxtInput.Select([int]$st.profSelStart, [int]$st.profSelLen)
+                            $fc.TxtInput.SelectedText = $res
+                        } catch { $fc.TxtInput.Text = $res }
+                    } else { $fc.TxtInput.Text = $res }
+                    try { $fc.TxtInput.Focus() | Out-Null } catch {}
+                    & $addMsg 'System' "Textprofil '$($st.profId)' angewendet." '#FF9CCC65'
+                } else { & $addMsg 'System' 'Profil lieferte kein Ergebnis.' '#FFFF8A80' }
+            } catch { & $addMsg 'System' "Profil-Fehler: $($_.Exception.Message)" '#FFFF8A80' }
+            try { $fc.TxtStatus.Text = 'bereit' } catch {}
+            try { $st.profTimer.Stop() } catch {}
+            Remove-Job $st.profJob -Force -ErrorAction SilentlyContinue
+            $st.profJob = $null
+        })
+        $st.profTimer.Start()
+    }
+    foreach ($miP in $miInProf.Items) {
+        $miP.Add_Click({ param($s,$e) & $applyProfileToInput ([string]$s.Tag) })
+    }
+    $miInScore.Add_Click({
+        try {
+            $src = ''; try { if ($fc.TxtInput.SelectionLength -gt 0) { $src = $fc.TxtInput.SelectedText.Trim() } } catch {}
+            if (-not $src.Trim()) { $src = "$($fc.TxtInput.Text)".Trim() }
+            if (-not $src) { $src = [string]$script:_lastQ }
+            if (-not $src.Trim()) { & $addMsg 'System' 'Nichts zu bewerten.' '#FFFF8A80'; return }
+            $st.scoreJob = Start-Job -ScriptBlock {
+                param($modDir,$txt)
+                Import-Module (Join-Path $modDir 'Common.psm1') -Force -WarningAction SilentlyContinue
+                Import-Module (Join-Path $modDir 'AiAssist.psm1') -Force -WarningAction SilentlyContinue
+                Show-SysPilotPromptScore -Text $txt
+            } -ArgumentList $modDir,$src
+            if ($st.scoreTimer) { try { $st.scoreTimer.Stop() } catch {} }
+            $st.scoreTimer = New-Object System.Windows.Threading.DispatcherTimer
+            $st.scoreTimer.Interval = [timespan]::FromMilliseconds(900)
+            $st.scoreTimer.Add_Tick({
+                if (-not $st.scoreJob -or $st.scoreJob.State -eq 'Running') { return }
+                try {
+                    $res = [string](@(Receive-Job $st.scoreJob -ErrorAction Stop) -join "`n")
+                    if ($res.Trim()) {
+                        try { [Windows.MessageBox]::Show($res, 'Prompt-Score', 'OK', 'Information') | Out-Null } catch {}
+                        & $addMsg 'System' 'Prompt-Score erstellt (Details im Dialog).' '#FF9CCC65'
+                    } else { & $addMsg 'System' 'Score lieferte keine Antwort.' '#FFFF8A80' }
+                } catch { & $addMsg 'System' "Score-Fehler: $($_.Exception.Message)" '#FFFF8A80' }
+                try { $fc.TxtStatus.Text = 'bereit' } catch {}
+                try { $st.scoreTimer.Stop() } catch {}
+                Remove-Job $st.scoreJob -Force -ErrorAction SilentlyContinue
+                $st.scoreJob = $null
+            })
+            $st.scoreTimer.Start()
+            & $addMsg 'System' 'Prompt-Score laeuft ...' '#FF9E9E9E'
+        } catch {}
+    })
+
+    # Chat: Rechtsklick -> Kopieren, Markierung, Nachricht unter
+    # Cursor oder letzte Herbert-Antwort als Prompt speichern.
+    $miChat = New-Object Windows.Controls.ContextMenu
+    $miChatCopy = New-Object Windows.Controls.MenuItem
+    $miChatCopy.Header = 'Kopieren'
+    $miChatSel = New-Object Windows.Controls.MenuItem
+    $miChatSel.Header = 'Markierten Text als Prompt speichern...'
+    $miChatMsg = New-Object Windows.Controls.MenuItem
+    $miChatMsg.Header = 'Nachricht unter Cursor als Prompt speichern...'
+    $miChatLast = New-Object Windows.Controls.MenuItem
+    $miChatLast.Header = 'Letzte Herbert-Antwort als Prompt speichern...'
+    [void]$miChat.Items.Add($miChatCopy)
+    [void]$miChat.Items.Add($miChatSel)
+    [void]$miChat.Items.Add($miChatMsg)
+    [void]$miChat.Items.Add($miChatLast)
+    $fc.ChatBox.ContextMenu = $miChat
+    $miChatCopy.Add_Click({
+        try {
+            $t = "$($fc.ChatBox.Selection.Text)"
+            if (-not $t.Trim()) {
+                # Keine Markierung: ganzen Chat-Text kopieren
+                $tr = New-Object Windows.Documents.TextRange($fc.ChatBox.Document.ContentStart, $fc.ChatBox.Document.ContentEnd)
+                $t = $tr.Text
+            }
+            if ($t) { [Windows.Clipboard]::SetText($t) }
+        } catch {}
+    })
+    $miChatSel.Add_Click({
+        $sel = ''
+        try { $sel = "$($fc.ChatBox.Selection.Text)" } catch {}
+        if (-not $sel.Trim()) {
+            try { [Windows.MessageBox]::Show('Kein Text markiert - zuerst im Chat markieren.', 'Pilot Herbert', 'OK', 'Information') | Out-Null } catch {}
+            return
+        }
+        # Rollen-Praefix entfernen, falls die Markierung eine ganze
+        # Nachricht mit 'Wer : ' am Anfang erfasst
+        $sel = [regex]::Replace($sel.Trim(), '^\s*(Du|Herbert|System|Herbert denkt|Herbert fragt)\s*:\s*', '')
+        & $saveTextAsPrompt $sel ''
+    })
+    $miChatMsg.Add_Click({
+        $txt = ''
+        try {
+            $pt = [Windows.Input.Mouse]::GetPosition($fc.ChatBox)
+            $hit = $fc.ChatBox.InputHitTest($pt)
+            $tp = $null
+            if ($hit -is [Windows.Documents.TextPointer]) { $tp = $hit }
+            elseif ($hit -and $hit.PSObject.Properties['TextPointer'] -and $hit.TextPointer) { $tp = $hit.TextPointer }
+            if ($tp) {
+                $el = $tp.Parent
+                while ($el -and $el -isnot [Windows.Documents.Paragraph]) { $el = $el.Parent }
+                if ($el) {
+                    $tr = New-Object Windows.Documents.TextRange($el.ContentStart, $el.ContentEnd)
+                    $txt = $tr.Text
+                }
+            }
+        } catch {}
+        # Rollen-Praefix ('Herbert : ' etc.) aus dem Speicher-Text entfernen
+        $txt = [regex]::Replace("$txt", '^\s*(Du|Herbert|System|Herbert denkt|Herbert fragt)\s*:\s*', '')
+        if (-not $txt.Trim()) { $txt = [string]$script:_herbLastAnswer }
+        & $saveTextAsPrompt $txt ''
+    })
+    $miChatLast.Add_Click({ & $saveTextAsPrompt ([string]$script:_herbLastAnswer) '' })
 
     # === Chat-Verlauf (persistent unter %LOCALAPPDATA%\SysPilot\herbert-chats) ===
     # Geteilter Fenster-State: Event-Handler-Scriptbloecke laufen in
@@ -11251,7 +13494,8 @@ function Show-SysPilotHerbertAssistant {
         rs=$null; ps=$null; async=$null
         micActive=$false; listenOn=$false; listenState='idle'
         trJob=$null; trAction=''; speakJobs=@()
-        provName=''; modelSel=''; agentId='herbert' }
+        provName=''; modelSel=''; agentId='herbert'
+        chain=@{ name=''; queue=@(); total=0; idx=0; active=$false } }
     $st.chatId = [guid]::NewGuid().ToString('N')
     $st.chatCreated = (Get-Date).ToString('o')
     $st.chatTitle = ''
@@ -11289,7 +13533,10 @@ function Show-SysPilotHerbertAssistant {
         try {
             $st.history = @($j.Messages | ForEach-Object { @{ role=[string]$_.role; content=[string]$_.content } })
             $st.pendingImages = @()
+            $st.chain = @{ name=''; queue=@(); total=0; idx=0; active=$false }
             $st.chatId = [string]$j.Id; $st.chatCreated = [string]$j.Created; $st.chatTitle = [string]$j.Title
+            $st.jumpMsgs = @()
+            if ($cmbJump) { try { $cmbJump.Items.Clear() } catch {} }
             try { $fc.ChatBox.Document.Blocks.Clear() } catch {}
             & $addMsg 'System' "Chat geladen: $($j.Title) ($(@($st.history).Count) Nachrichten) - zum Loeschen im Chat-Menu" '#9CCC65'
             foreach ($m in $st.history) {
@@ -11303,7 +13550,10 @@ function Show-SysPilotHerbertAssistant {
     $newChat = {
         & $saveCurrentChat
         $st.history = @(); $st.pendingImages = @()
+        $st.chain = @{ name=''; queue=@(); total=0; idx=0; active=$false }
         $st.chatId = [guid]::NewGuid().ToString('N'); $st.chatCreated = (Get-Date).ToString('o'); $st.chatTitle = ''
+        $st.jumpMsgs = @()
+        if ($cmbJump) { try { $cmbJump.Items.Clear() } catch {} }
         try { $fc.ChatBox.Document.Blocks.Clear() } catch {}
         & $addMsg 'System' 'Neuer Chat gestartet - Verlauf ist leer.' '#9CCC65'
         & $refreshChatList
@@ -11311,7 +13561,10 @@ function Show-SysPilotHerbertAssistant {
 
     # === Vollbild-Modus: Sidebar + Maximized (Claude/PocketAI-Style) ===
     if ($fsMode) {
-        try { $win.WindowState = 'Maximized' } catch {}
+        # WindowState VOR Show() kann auf manchen Setups (Owner,
+        # Topmost, manuelle Position) nicht greifen - Maximized erst
+        # NACH dem Laden setzen (Handle existiert dann sicher).
+        $win.Add_Loaded({ param($s,$e) try { $s.WindowState = 'Maximized' } catch {} })
         try { $fc.SideBar.Visibility = 'Visible' } catch {}
         try {
             $sp = $fc.CmbProvider.SelectedItem
@@ -11378,6 +13631,16 @@ function Show-SysPilotHerbertAssistant {
                 $win.WindowState = 'Maximized'
                 try { $fc.SideBar.Visibility = 'Visible' } catch {}
             }
+            # Fallback: WindowState griff nicht (z.B. Owner/Topmost-
+            # Setups) -> Win32 ShowWindow SW_MAXIMIZE direkt.
+            if (-not $isFs -and $win.WindowState -ne 'Maximized') {
+                try {
+                    $hwnd = (New-Object Windows.Interop.WindowInteropHelper($win)).Handle
+                    if ($hwnd -ne [IntPtr]::Zero -and ('SysPilotWin32' -as [type])) {
+                        [SysPilotWin32]::ShowWindow($hwnd, 3) | Out-Null  # SW_MAXIMIZE
+                    }
+                } catch {}
+            }
             Set-SysPilotHerbertFullscreen -Enabled (-not $isFs)
             try { $fc.TxtStatus.Text = $(if($isFs){'Vollbild aus'}else{'Vollbild an'}) } catch {}
         } catch {}
@@ -11441,7 +13704,118 @@ function Show-SysPilotHerbertAssistant {
             }
         }
         [void]$fc.ChatBox.Document.Blocks.Add($tb)
+        # Jump-Liste: eigene Nachrichten fuer die 'Springe zu'-Navigation
+        if ($who -eq 'Du') {
+            try {
+                if (-not $st.jumpMsgs) { $st.jumpMsgs = @() }
+                $pv = ([string]$text) -replace '\s+',' '
+                if ($pv.Length -gt 60) { $pv = $pv.Substring(0,60) + '...' }
+                $jidx = $fc.ChatBox.Document.Blocks.Count-1
+                $st.jumpMsgs += [pscustomobject]@{ Idx=$jidx; Label="Du: $pv" }
+                if ($st.jumpMsgs.Count -gt 200) { $st.jumpMsgs = @($st.jumpMsgs | Select-Object -Last 200) }
+                if ($cmbJump) {
+                    $ci = New-Object Windows.Controls.ComboBoxItem
+                    $ci.Content = "Du: $pv"; $ci.Tag = $jidx
+                    [void]$cmbJump.Items.Add($ci)
+                    if ($cmbJump.Items.Count -gt 200) { $cmbJump.Items.RemoveAt(0) }
+                    $cmbJump.IsEnabled = $true
+                }
+            } catch {}
+        }
         try { $fc.ChatScroll.ScrollToEnd() } catch {}
+    }
+
+    # Devin-Style Aktionsleiste unter einer Herbert-Antwort:
+    # Kopieren / Wiederholen / Zitieren (Text -> Eingabefeld).
+    $addAnswerActions = {
+        param([string]$txt)
+        if (-not $txt) { return }
+        $panel = New-Object Windows.Controls.WrapPanel
+        $panel.Margin = '0,0,0,6'
+        $mk = {
+            param($label,$tip)
+            $b = New-Object Windows.Controls.Button
+            $b.Content = $label; $b.FontSize = 10; $b.Padding = '8,2'; $b.Margin = '0,0,6,0'
+            $b.ToolTip = $tip
+            [void]$panel.Children.Add($b)
+            try { $script:_herbChatBtns += $b } catch {}
+            return $b
+        }
+        $bCopy = & $mk 'Kopieren' 'Diese Antwort in die Zwischenablage kopieren'
+        $bCopy.Tag = $txt
+        $bCopy.Add_Click({ param($bs,$be)
+            try { [Windows.Clipboard]::SetText([string]$bs.Tag) } catch {}
+        })
+        $bRetry = & $mk 'Wiederholen' 'Letzte Frage erneut an Herbert senden'
+        $bRetry.Add_Click({ param($bs,$be)
+            try {
+                if ($script:_lastQ) { $fc.TxtInput.Text = [string]$script:_lastQ; & $send }
+            } catch {}
+        })
+        $bQuote = & $mk 'Zitieren' 'Antwort ins Eingabefeld uebernehmen (zum Nachfragen)'
+        $bQuote.Tag = $txt
+        $bQuote.Add_Click({ param($bs,$be)
+            try {
+                $q = "$($fc.TxtInput.Text)".Trim()
+                $ref = [string]$bs.Tag
+                if ($ref.Length -gt 1500) { $ref = $ref.Substring(0,1500) + ' ...' }
+                $fc.TxtInput.Text = $(if ($q) { "$q`n`n> $($ref -replace "`r?`n","`n> ")" } else { "> $($ref -replace "`r?`n","`n> ")" })
+                $fc.TxtInput.Focus() | Out-Null
+            } catch {}
+        })
+        $para = New-Object Windows.Documents.Paragraph; $para.Margin = '0,0,0,2'
+        [void]$fc.ChatBox.Document.Blocks.Add((New-Object Windows.Documents.BlockUIContainer($panel)))
+        try { $fc.ChatScroll.ScrollToEnd() } catch {}
+    }
+
+    # MCP-Tool-Call direkt im Herbert-Fenster ausfuehren (vorher nur
+    # im Hauptfenster-Chat moeglich). Permission-Check wie im GUI:
+    # deny -> blockiert, ask -> Bestaetigungs-Dialog, auto/bypass ->
+    # direkt. Async via Start-Job (eigener Prozess, importiert alle
+    # Module), Ergebnis als Chat-Nachricht.
+    $runMcpTool = {
+        param([string]$srv, [string]$tool, [string]$argsJson)
+        $perm = 'ask'
+        try { $perm = Test-SysPilotKiPermission -Kind 'mcp' -Id "$srv/$tool" -Risk 'high' } catch {}
+        if ($perm -eq 'deny') { & $addMsg 'System' "MCP-Werkzeug '$tool' ist in den Permissions blockiert." '#FFFFB74D'; return }
+        if ($perm -eq 'ask') {
+            $at = "$argsJson"; if ($at.Length -gt 400) { $at = $at.Substring(0,400) + '...' }
+            $wr = [Windows.MessageBox]::Show("MCP-WERKZEUG AUSFUEHREN`n`nServer:  $srv`nWerkzeug: $tool`nArgumente: $at`n`nMCP-Werkzeuge koennen das System direkt beeinflussen (Dateien, Shell, Browser). Dein Klick gilt als bewusste Entscheidung.`n`nTrotzdem ausfuehren?", 'MCP-Werkzeug bestaetigen', 'YesNo', 'Warning')
+            if ($wr -ne 'Yes') { & $addMsg 'System' "MCP-Werkzeug '$tool' abgebrochen." '#FF9E9E9E'; return }
+        }
+        if ($st.mcpJob -and $st.mcpJob.State -eq 'Running') { & $addMsg 'System' 'MCP-Aufruf laeuft noch - bitte warten.' '#FFFFB74D'; return }
+        & $addMsg 'System' "Fuehre MCP-Werkzeug '$srv/$tool' aus - bitte warten ..." '#FF7A7A8C'
+        $st.mcpJob = Start-Job -ScriptBlock {
+            param($md, $s, $t, $a)
+            Get-ChildItem $md -Filter '*.psm1' | ForEach-Object { if (-not (Get-Module $_.BaseName)) { Import-Module $_.FullName -Force -Global -WarningAction SilentlyContinue } }
+            Invoke-SysPilotMcpTool -Server $s -Tool $t -Arguments $a -TimeoutSec 90
+        } -ArgumentList $modDir, $srv, $tool, $argsJson
+        if ($st.mcpTimer) { try { $st.mcpTimer.Stop() } catch {} }
+        $st.mcpTimer = New-Object System.Windows.Threading.DispatcherTimer
+        $st.mcpTimer.Interval = [timespan]::FromMilliseconds(600)
+        $st.mcpTimer.Add_Tick({
+            $j = $st.mcpJob
+            if (-not $j -or $j.State -eq 'Running') { return }
+            try { $st.mcpTimer.Stop() } catch {}
+            $res = @(); try { $res = @($j | Receive-Job) } catch {}
+            try { Remove-Job $j -Force -ErrorAction SilentlyContinue } catch {}
+            $st.mcpJob = $null
+            try {
+            # Letztes Hashtable = Tool-Ergebnis (Leak-Outputs koennten
+            # vorher kommen - wie beim Chat-Poll).
+            $r = $res | Where-Object { $_ -is [hashtable] -and $_.Ok -ne $null } | Select-Object -Last 1
+            if ($r -and $r.Ok) {
+                $txt = [string]$r.Text; if ($txt.Length -gt 1500) { $txt = $txt.Substring(0,1500) + ' ...' }
+                & $addMsg 'System' "MCP-Ergebnis ($($r.Server)/$($r.Tool)):`n$txt" '#FF9CCC65'
+            } else {
+                $e = if ($r -and $r.Error) { [string]$r.Error } else { 'keine Antwort' }
+                & $addMsg 'System' "MCP-Werkzeug fehlgeschlagen: $e" '#FFFFB74D'
+            }
+            } catch {
+                try { Write-SysPilotLog "Herbert-McpTimer-Fehler: $($_.Exception.Message) | $($_.ScriptStackTrace)" } catch {}
+            }
+        })
+        $st.mcpTimer.Start()
     }
 
     # Nur die Pipeline stoppen - der Runspace bleibt offen, damit das
@@ -11485,18 +13859,36 @@ function Show-SysPilotHerbertAssistant {
             return
         }
         if($st.async.IsCompleted){
+            try {
             $poll.Stop()
             $res=@()
             try{$res=@($st.ps.EndInvoke($st.async))}catch{}
             & $stopJob
             $st.busy=$false;$fc.BtnSend.IsEnabled=$true;$fc.TxtInput.IsEnabled=$true
             try { $fc.TxtStatus.Text = 'bereit' } catch {}
-            $r = $res | Where-Object {$_ -is [hashtable]} | Select-Object -First 1
+            # Letztes Hashtable = das eigentliche Chat-Ergebnis.
+            # Fruehere Hashtables koennen Leck-Outputs von Helpern
+            # (Usage/Latency/Cooldown) sein - First 1 griff frueher
+            # den falschen und zeigte dessen Error als "Fehler:".
+            $r = $res | Where-Object {$_ -is [hashtable]} | Select-Object -Last 1
             if($r -and $r.Ok){
                 $fullText = [string]$r.Text
                 # Alle Marker aus dem Fliesstext entfernen
                 $clean = [regex]::Replace($fullText, '\s*<<<(AKTION|DENK|VORSCHLAG|FRAGE):[\s\S]*?>>>\s*', "`n").Trim()
                 & $addMsg 'Herbert' $clean '#FFEAEAF2'
+                $script:_herbLastAnswer = $clean
+                & $addAnswerActions $clean
+                # Audio-Benachrichtigung bei fertiger Antwort
+                # (NotifySound in ai-assist.json, Default: an;
+                #  '!/ton aus' schaltet stumm)
+                try {
+                    $ns = $true
+                    if (Test-Path $script:AiAssistConfigPath) {
+                        $nc = Get-Content $script:AiAssistConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
+                        if ($nc.PSObject.Properties['NotifySound'] -and $null -ne $nc.NotifySound) { $ns = [bool]$nc.NotifySound }
+                    }
+                    if ($ns) { [System.Media.SystemSounds]::Asterisk.Play() }
+                } catch {}
                 # Sprachausgabe (VoiceMode 'speak'): Antwort vorlesen - async
                 try {
                     if ((Get-SysPilotAiVoiceMode) -eq 'speak' -and $clean) {
@@ -11536,11 +13928,34 @@ function Show-SysPilotHerbertAssistant {
                 if($denks.Count -gt 0){
                     foreach($d in $denks){ & $addMsg 'Herbert denkt' $d '#FF7A7A8C' }
                 }
-                # MCP-Toolcalls sichtbar machen (Ausfuehrung per Klick im
-                # SysPilot-Hauptfenster-Chat - hier nur Info)
+                # MCP-Toolcalls als klickbare Buttons direkt hier im
+                # Herbert-Fenster (Permission + Bestaetigung in
+                # $runMcpTool - wie im Hauptfenster-Chat).
                 if ($r.ToolCalls -and @($r.ToolCalls).Count -gt 0) {
                     $tn = (@($r.ToolCalls) | ForEach-Object { [string]$_.Name }) -join ', '
-                    & $addMsg 'System' "MCP-Werkzeuge angefragt: $tn`n(Ausfuehrung per Klick im Hauptfenster-Chat moeglich)" '#FF9E9E9E'
+                    & $addMsg 'System' "MCP-Werkzeuge angefragt: $tn" '#FF9E9E9E'
+                    $panel = New-Object Windows.Controls.WrapPanel
+                    $panel.Margin = '0,2,0,6'
+                    foreach ($call in @($r.ToolCalls)) {
+                        $def = $null
+                        try { $def = Find-SysPilotMcpToolDef -OpenAiName ([string]$call.Name) } catch {}
+                        $srv = if ($def) { [string]$def.Server } else { '?' }
+                        $tool = if ($def) { [string]$def.Tool } else { [string]$call.Name }
+                        $b = New-Object Windows.Controls.Button
+                        $b.Content = "MCP: $srv/$tool"; $b.FontSize = 11; $b.Padding = '8,3'; $b.Margin = '0,0,6,4'
+                        $argTxt = [string]$call.Arguments
+                        if ($argTxt.Length -gt 300) { $argTxt = $argTxt.Substring(0,300) + '...' }
+                        $b.ToolTip = "Server: $srv`nWerkzeug: $tool`nArgumente: $argTxt`n`nKlick = ausfuehren (Bestaetigung je nach Permission-Modus)"
+                        $b.Tag = @{ Server=$srv; Tool=$tool; Arguments=[string]$call.Arguments }
+                        $b.Add_Click({ param($bs,$be)
+                            try { & $runMcpTool $bs.Tag.Server $bs.Tag.Tool $bs.Tag.Arguments } catch {}
+                        })
+                        [void]$panel.Children.Add($b)
+                        try { $script:_herbChatBtns += $b } catch {}
+                    }
+                    $para = New-Object Windows.Documents.Paragraph; $para.Margin = '0,0,0,2'
+                    [void]$fc.ChatBox.Document.Blocks.Add((New-Object Windows.Documents.BlockUIContainer($panel)))
+                    try { $fc.ChatScroll.ScrollToEnd() } catch {}
                 }
                 # VORSCHLAG-Marker -> klickbare Chips (senden Text als Nachricht)
                 $sugg = @([regex]::Matches($fullText, '<<<VORSCHLAG:([^<>|]+)>>>') | ForEach-Object { $_.Groups[1].Value.Trim() } | Select-Object -Unique)
@@ -11596,9 +14011,42 @@ function Show-SysPilotHerbertAssistant {
                 $st.history += @{ role='assistant'; content=$clean }
                 if($st.history.Count -gt 20){ $st.history=@($st.history | Select-Object -Last 20) }
                 & $saveCurrentChat
+                # Prompt-Kette: naechsten Schritt automatisch senden
+                # (jeder baut auf der soeben gespeicherten Antwort auf)
+                if ($st.chain.active) {
+                    if (@($st.chain.queue).Count -gt 0) {
+                        $nxt = [string]$st.chain.queue[0]
+                        $st.chain.queue = @($st.chain.queue | Select-Object -Skip 1)
+                        $st.chain.idx = [int]$st.chain.idx + 1
+                        $prev = $nxt; if ($prev.Length -gt 110) { $prev = $prev.Substring(0,110) + '...' }
+                        & $addMsg 'System' "Kette '$($st.chain.name)' - Schritt $($st.chain.idx)/$($st.chain.total)`n$prev" '#FF4FC3F7'
+                        $nxt = Resolve-SysPilotPromptVarsInteractive -Text $nxt -Owner $win
+                        if ($null -eq $nxt) {
+                            $st.chain.queue = @(); $st.chain.active = $false
+                            & $addMsg 'System' "Kette '$($st.chain.name)' abgebrochen (Variablen-Abbruch)." '#FFFF8A80'
+                            return
+                        }
+                        $fc.TxtInput.Text = $nxt
+                        try { & $send } catch {}
+                    } else {
+                        & $addMsg 'System' "Kette '$($st.chain.name)' abgeschlossen - $($st.chain.total) Schritt(e)." '#FF9CCC65'
+                        $st.chain = @{ name=''; queue=@(); total=0; idx=0; active=$false }
+                    }
+                }
             } else {
                 $err = $(if($r){$r.Error}else{'Keine Antwort'})
+                if ($st.chain.active) {
+                    & $addMsg 'System' "Kette '$($st.chain.name)' abgebrochen (Schritt $($st.chain.idx)/$($st.chain.total) fehlgeschlagen: $err)" '#FFFF8A80'
+                    $st.chain = @{ name=''; queue=@(); total=0; idx=0; active=$false }
+                }
                 & $addMsg 'System' "Fehler: $err`nTipp: SysPilot -> KI-Assistenz -> Provider einrichten." '#FFFF8A80'
+                try { Write-SysPilotLog "Herbert-Antwortfehler: $err (Provider=$($r.Provider) Model=$($r.Model))" } catch {}
+            }
+            } catch {
+                # Fehler im Erfolgs-/Fehlerpfad selbst (UI-Render,
+                # Marker-Parsing) - Dispatcher-Tick-Exceptions sind
+                # sonst unsichtbar. Stack ins Log fuer Diagnose.
+                try { Write-SysPilotLog "Herbert-Poll-Tick-Fehler: $($_.Exception.Message) | $($_.ScriptStackTrace)" } catch {}
             }
         }
     })
@@ -11647,6 +14095,20 @@ function Show-SysPilotHerbertAssistant {
         if(-not $q -and $st.pendingImages.Count -eq 0){return}
         if($st.busy){return}
         if(-not $q){$q='(siehe Bild)'}
+        # @@-Kontext-Erwaehnungen: '@@<chatId>' wird fuer die ANZEIGE
+        # entfernt, fuer den Prompt durch Kontext-Bloecke ersetzt.
+        $qDisp = $q; $qSend = $q; $ctxN = 0
+        if ($q -match '@@') {
+            try {
+                $pp = @(Expand-SysPilotChatMentions -Text $q)
+                if ($pp.Count -gt 1) {
+                    $ctxN = $pp.Count - 2   # Bloecke + Leerzeile + Rest
+                    $qSend = ($pp -join "`n")
+                    $qDisp = [string]($pp[-1])
+                    if (-not $qDisp.Trim()) { $qDisp = '(Kontext-Chat)'; $ctxN = $pp.Count - 1 }
+                }
+            } catch {}
+        }
         # '!/browse <url>' - Herbert-Augen: Seite im eigenen Browser
         # (BrowserOS neo o.ae. via MCP) oeffnen, lesen, per KI zusammenfassen.
         if ($q -match '^!/(browse|seite|page)\s+(\S+)') {
@@ -11698,6 +14160,103 @@ function Show-SysPilotHerbertAssistant {
         # '!/'-Befehle: Skins, Agenten-Erinnerungen, Agentenwechsel
         # (lokal, kein KI-Call)
         if ($q.StartsWith('!/')) {
+            # '!/ton an|aus' - Audio-Benachrichtigung bei Antworten
+            if ($q -match '^!/(ton|sound|notify)\s+(an|aus|on|off)\s*$') {
+                $on = ($Matches[2] -match 'an|on')
+                try {
+                    $cfg = [ordered]@{}
+                    if (Test-Path $script:AiAssistConfigPath) {
+                        try {
+                            $j = Get-Content $script:AiAssistConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
+                            foreach ($p in $j.PSObject.Properties) { $cfg[$p.Name] = $p.Value }
+                        } catch {}
+                    }
+                    $cfg['NotifySound'] = $on
+                    ($cfg | ConvertTo-Json -Depth 8) | Set-Content $script:AiAssistConfigPath -Encoding UTF8
+                } catch {}
+                $fc.TxtInput.Text=''
+                & $addMsg 'System' "Audio-Benachrichtigung: $(if($on){'AN'}else{'AUS'})" '#9CCC65'
+                return
+            }
+            # '!/score [text]' - Prompt-Bewertung via KI
+            # (Prompt-Score-Style: Score + konkrete Fixes).
+            # Ohne Text: bewertet die letzte gesendete Nachricht.
+            if ($q -match '^!/(score|bewerte|checkprompt)\b\s*(.*)$') {
+                $sText = [string]$Matches[2]
+                if (-not $sText.Trim()) { $sText = [string]$script:_lastQ }
+                $fc.TxtInput.Text=''
+                if (-not $sText.Trim()) {
+                    & $addMsg 'System' 'Nichts zu bewerten - !/score <prompt> oder zuerst eine Nachricht senden.' '#FFFF8A80'
+                    return
+                }
+                & $addMsg 'System' "Prompt-Score laeuft ..." '#FF9E9E9E'
+                try { $fc.TxtStatus.Text = 'Herbert: Prompt-Score ...' } catch {}
+                $st.scoreJob = Start-Job -ScriptBlock {
+                    param($modDir,$txt)
+                    Import-Module (Join-Path $modDir 'Common.psm1') -Force -WarningAction SilentlyContinue
+                    Import-Module (Join-Path $modDir 'AiAssist.psm1') -Force -WarningAction SilentlyContinue
+                    Show-SysPilotPromptScore -Text $txt
+                } -ArgumentList $modDir,$sText
+                if ($st.scoreTimer) { try { $st.scoreTimer.Stop() } catch {} }
+                $st.scoreTimer = New-Object System.Windows.Threading.DispatcherTimer
+                $st.scoreTimer.Interval = [timespan]::FromMilliseconds(900)
+                $st.scoreTimer.Add_Tick({
+                    if (-not $st.scoreJob -or $st.scoreJob.State -eq 'Running') { return }
+                    try {
+                        $res = @(Receive-Job $st.scoreJob -ErrorAction Stop) -join "`n"
+                        if ($res.Trim()) { & $addMsg 'Herbert' $res '#FFEAEAF2' }
+                        else { & $addMsg 'System' 'Score lieferte keine Antwort.' '#FFFF8A80' }
+                    } catch { & $addMsg 'System' "Score-Fehler: $($_.Exception.Message)" '#FFFF8A80' }
+                    try { $fc.TxtStatus.Text = 'bereit' } catch {}
+                    try { $st.scoreTimer.Stop() } catch {}
+                    Remove-Job $st.scoreJob -Force -ErrorAction SilentlyContinue
+                    $st.scoreJob = $null
+                })
+                $st.scoreTimer.Start()
+                return
+            }
+            # '!/profil <id> [text]' - Schreib-Profil (PromptDC-Style)
+            # auf den angegebenen Text anwenden, Ergebnis ins Feld.
+            if ($q -match '^!/(profil|profile|textprofil)\s+(\S+)\s*(.*)$') {
+                $profId = $Matches[2].ToLower(); $pText = [string]$Matches[3]
+                if (-not $pText.Trim()) { $pText = [string]$script:_lastQ }
+                $fc.TxtInput.Text=''
+                $pr = @(Get-SysPilotTextProfiles | Where-Object { $_.Id -eq $profId -or $_.Name -match [regex]::Escape($profId) } | Select-Object -First 1)
+                if (-not $pr.Count -or -not $pText.Trim()) {
+                    $ids = (@(Get-SysPilotTextProfiles) | ForEach-Object { $_.Id }) -join ', '
+                    & $addMsg 'System' "Profil unbekannt oder kein Text. Verfuegbar: $ids" '#FFFF8A80'
+                    return
+                }
+                & $addMsg 'System' "Textprofil '$($pr[0].Name)' laeuft ..." '#FF9E9E9E'
+                try { $fc.TxtStatus.Text = 'Herbert: Textprofil ...' } catch {}
+                $st.profJob = Start-Job -ScriptBlock {
+                    param($modDir,$pid2,$txt)
+                    Import-Module (Join-Path $modDir 'Common.psm1') -Force -WarningAction SilentlyContinue
+                    Import-Module (Join-Path $modDir 'AiAssist.psm1') -Force -WarningAction SilentlyContinue
+                    Invoke-SysPilotTextProfile -ProfileId $pid2 -Text $txt
+                } -ArgumentList $modDir,$profId,$pText
+                $st.profId = $profId
+                if ($st.profTimer) { try { $st.profTimer.Stop() } catch {} }
+                $st.profTimer = New-Object System.Windows.Threading.DispatcherTimer
+                $st.profTimer.Interval = [timespan]::FromMilliseconds(900)
+                $st.profTimer.Add_Tick({
+                    if (-not $st.profJob -or $st.profJob.State -eq 'Running') { return }
+                    try {
+                        $res = [string](@(Receive-Job $st.profJob -ErrorAction Stop) | Select-Object -First 1)
+                        if ($res.Trim()) {
+                            $fc.TxtInput.Text = $res
+                            try { $fc.TxtInput.Focus() | Out-Null } catch {}
+                            & $addMsg 'System' "Textprofil '$($st.profId)' angewendet - Ergebnis im Eingabefeld." '#FF9CCC65'
+                        } else { & $addMsg 'System' 'Profil lieferte kein Ergebnis.' '#FFFF8A80' }
+                    } catch { & $addMsg 'System' "Profil-Fehler: $($_.Exception.Message)" '#FFFF8A80' }
+                    try { $fc.TxtStatus.Text = 'bereit' } catch {}
+                    try { $st.profTimer.Stop() } catch {}
+                    Remove-Job $st.profJob -Force -ErrorAction SilentlyContinue
+                    $st.profJob = $null
+                })
+                $st.profTimer.Start()
+                return
+            }
             $mc = Invoke-SysPilotHerbertSkinCommand -Line $q
             if (-not $mc.Handled) { $mc = Invoke-SysPilotHerbertMemoryCommand -Line $q -AgentId $st.agentId }
             $fc.TxtInput.Text=''
@@ -11715,9 +14274,20 @@ function Show-SysPilotHerbertAssistant {
         $fc.TxtInput.Text=''
         $imgsToSend = @($st.pendingImages)
         $st.pendingImages = @()
-        & $addMsg 'Du' $q '#FFB0B0C0'
+        & $addMsg 'Du' $qDisp '#FFB0B0C0'
+        if ($ctxN -gt 0) { & $addMsg 'System' "$ctxN Kontext-Chat(s) werden mitgesendet (@@)." '#FF9CCC65' }
         if ($imgsToSend.Count -gt 0) { & $addMsg 'System' "$($imgsToSend.Count) Bild(er) werden mitgesendet." '#FF9CCC65' }
-        $script:_lastQ = $q
+        # Proaktive Aktions-Hinweise: Keyword-Match auf die Frage zeigt
+        # passende "Uebernehmen"-Buttons SOFORT - der User muss nicht
+        # erst nachfragen oder auf Modell-Marker warten.
+        try {
+            $hints = @(Get-SysPilotChatActionHints -Text $qDisp)
+            if ($hints.Count -gt 0) {
+                & $addMsg 'System' 'Passt zu deiner Frage - bei Interesse uebernehmen:' '#FF7A7A8C'
+                & $renderActions $hints
+            }
+        } catch {}
+        $script:_lastQ = $qDisp
         $st.busy=$true;$fc.BtnSend.IsEnabled=$false;$fc.TxtInput.IsEnabled=$false
         $st.issueCount=0
         $script:_busySince = Get-Date
@@ -11751,7 +14321,7 @@ function Show-SysPilotHerbertAssistant {
             $hookCtx = ''
             try { $hookCtx = Invoke-SysPilotHerbertPromptHooks -Prompt $q } catch {}
             if ($hookCtx) { $sysFull += "`n`nHOOK-KONTEXT (aus hooks.v1.json-Dateien):`n$hookCtx" }
-            $st.rs.SessionStateProxy.SetVariable('prompt',$q)
+            $st.rs.SessionStateProxy.SetVariable('prompt',$qSend)
             $st.rs.SessionStateProxy.SetVariable('sysPrompt',$sysFull)
             $st.rs.SessionStateProxy.SetVariable('agentRole', $(if ($agent) { [string]$agent.Role } else { 'act' }))
             $st.rs.SessionStateProxy.SetVariable('agentFusion', $(if ($agent) { [bool]$agent.Fusion } else { $false }))
@@ -11844,6 +14414,13 @@ function Show-SysPilotHerbertAssistant {
         } catch {
             $st.busy=$false;$fc.BtnSend.IsEnabled=$true;$fc.TxtInput.IsEnabled=$true
             try { $fc.TxtStatus.Text = 'bereit' } catch {}
+            # Vollstaendige Diagnose ins Log (Message + Stack + Inner),
+            # damit ParameterBinding-Fehler etc. nicht spurlos bleiben.
+            try {
+                $sex = $_.Exception
+                $inner = if ($sex.InnerException) { " | inner: $($sex.InnerException.Message)" } else { '' }
+                Write-SysPilotLog "Herbert-Send-Fehler: $($sex.Message)$inner | $($_.ScriptStackTrace)"
+            } catch {}
             & $addMsg 'System' "Fehler: $($_.Exception.Message)" '#FFFF8A80'
         }
     }
@@ -11879,6 +14456,21 @@ function Show-SysPilotHerbertAssistant {
     # Reihe, dort wurde die WrapPanel zu einer unbrauchbaren Einzeile.
     $outer = $fc.BtnSend.Parent.Parent
     if ($outer -is [Windows.Controls.Panel]) { [void]$outer.Children.Insert(0,$suggPanel) }
+
+    # 'Springe zu' - Navigation zu eigenen Nachrichten in langen Chats
+    $cmbJump = New-Object Windows.Controls.ComboBox
+    $cmbJump.Width = 240; $cmbJump.Margin = '0,0,8,0'; $cmbJump.ToolTip = 'Zu einer eigenen Nachricht springen'
+    $cmbJump.IsEnabled = $false
+    $cmbJump.Add_SelectionChanged({ param($s,$e)
+        $it = $s.SelectedItem
+        if (-not $it -or $null -eq $it.Tag) { return }
+        try {
+            $blk = $fc.ChatBox.Document.Blocks[[int]$it.Tag]
+            if ($blk) { $blk.BringIntoView() }
+        } catch {}
+        try { $s.SelectedIndex = -1; $s.IsEnabled = ($s.Items.Count -gt 0) } catch {}
+    })
+    if ($outer -is [Windows.Controls.Panel]) { [void]$outer.Children.Insert(1,$cmbJump) }
 
     $fc.BtnSend.Add_Click({ & $send })
     $fc.TxtInput.Add_KeyDown({ param($s,$e)
@@ -12008,6 +14600,26 @@ function Show-SysPilotHerbertAssistant {
         }
     })
 
+    # Utility-Buttons: Kopie (letzte Antwort) + Speichern (Chat-Export)
+    $fc.BtnCopyLast.Add_Click({
+        if ($script:_herbLastAnswer) {
+            try { [Windows.Clipboard]::SetText([string]$script:_herbLastAnswer) } catch {}
+        }
+    })
+    $fc.BtnSaveChat.Add_Click({
+        try {
+            $dlg = New-Object Microsoft.Win32.SaveFileDialog
+            $dlg.Title = 'Herbert-Chat speichern'
+            $dlg.Filter = 'Textdatei (*.txt)|*.txt|Markdown (*.md)|*.md'
+            $dlg.FileName = "herbert-chat-$(Get-Date -Format 'yyyyMMdd-HHmmss').txt"
+            if ($dlg.ShowDialog() -eq $true) {
+                $r = New-Object Windows.Documents.TextRange($fc.ChatBox.Document.ContentStart, $fc.ChatBox.Document.ContentEnd)
+                [IO.File]::WriteAllText($dlg.FileName, [string]$r.Text, [Text.Encoding]::UTF8)
+                & $addMsg 'System' "Chat gespeichert: $($dlg.FileName)" '#9CCC65'
+            }
+        } catch { & $addMsg 'System' "Speichern fehlgeschlagen: $($_.Exception.Message)" '#FFFF8A80' }
+    })
+
     $win.Add_Closing({
         & $stopJob; $poll.Stop(); $voiceTimer.Stop()
         if($st.rs){try{$st.rs.Close();$st.rs.Dispose()}catch{}};$st.rs=$null
@@ -12117,7 +14729,9 @@ function Show-SysPilotHerbertOnboarding {
         </Border>
         <TextBlock Text="OPTIONALE ERWEITERUNGEN (Haeckchen = installieren):" FontWeight="Bold" Foreground="#FF9E9E9E" FontSize="10" Margin="0,0,0,4"/>
         <StackPanel x:Name="PnlExtras"/>
-        <TextBlock x:Name="TxtStatus" FontSize="10" Foreground="#FF9CCC65" TextWrapping="Wrap" Margin="0,8,0,0" Text=""/>
+        <TextBox x:Name="TxtStatus" IsReadOnly="True" IsTabStop="False" BorderThickness="0" Background="Transparent"
+                 Padding="0" FontSize="10" Foreground="#FF9CCC65" TextWrapping="Wrap" Margin="0,8,0,0" Text=""
+                 ToolTip="Status - markierbar und kopierbar (Strg+C)"/>
         <Border x:Name="LogBorder" Background="#FF0A0A12" BorderBrush="#FF4A4A6A" BorderThickness="1" CornerRadius="4" Margin="0,6,0,0" Padding="4">
           <Grid>
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
@@ -12304,7 +14918,7 @@ function Find-SysPilotSkillsRemote {
         }
     }
     if ($cur) { $res += $cur }
-    return @($res | Select-Object -First 30)
+    return @($res | Select-Object -First 100)
 }
 
 function Find-SysPilotSkillsPopular {
@@ -12332,7 +14946,88 @@ function Find-SysPilotSkillsPopular {
         $out += [pscustomobject]@{ Name=$seg[2]; Desc=''; Ref=$ref; Url="https://skills.sh/$p"; Installs=''; Source='skills.sh popular'; Installed=$false; Path='' }
         if ($out.Count -ge $Limit) { break }
     }
+    # Zusaetzlich die /trending-Seite parsen (mehr Popular-Eintraege als die Startseite)
+    try {
+        $tr = (Invoke-WebRequest -Uri 'https://www.skills.sh/trending' -TimeoutSec 20 -UseBasicParsing `
+              -Headers @{ 'User-Agent'='Mozilla/5.0 (SysPilot)' } -ErrorAction Stop).Content
+        foreach ($m in [regex]::Matches($tr,'href="(/[\w.-]+/[\w.-]+/[\w.-]+)"')) {
+            $p = $m.Groups[1].Value.Trim('/')
+            $seg = $p -split '/'
+            if ($seg.Count -ne 3) { continue }
+            if ($seg[0] -notmatch '^[A-Za-z0-9][A-Za-z0-9-]*$') { continue }
+            if ($seg[1] -notmatch '^[\w.-]+$' -or $seg[2] -notmatch '^[\w.-]+$') { continue }
+            $ref = "$($seg[0])/$($seg[1])@$($seg[2])"
+            $key = $ref.ToLower()
+            if ($seen.ContainsKey($key)) { continue }
+            if ($out.Count -ge $Limit) { break }
+            $seen[$key]=$true
+            $out += [pscustomobject]@{ Name=$seg[2]; Desc=''; Ref=$ref; Url="https://skills.sh/$p"; Installs=''; Source='skills.sh trending'; Installed=$false; Path='' }
+        }
+    } catch {}
     return @($out)
+}
+
+function Get-SysPilotSkillsCatalogAll {
+    <# Vollstaendiger skills.sh-Katalog (~20.000 Skills) aus den
+       Sitemap-Dateien sitemap-skills-1.xml + -2.xml.
+       Ergebnis wird 7 Tage in %LOCALAPPDATA%\SysPilot\skills-catalog.json
+       gecacht (1,7 MB Download beim ersten Mal). #>
+    $cache = Join-Path $env:LOCALAPPDATA 'SysPilot\skills-catalog.json'
+    if (Test-Path $cache) {
+        $fi = Get-Item $cache -ErrorAction SilentlyContinue
+        if ($fi -and $fi.LastWriteTime -gt (Get-Date).AddDays(-7)) {
+            try {
+                $cached = @((Get-Content $cache -Raw -Encoding UTF8) | ConvertFrom-Json)
+                if ($cached.Count -gt 1000) { return @($cached) }
+            } catch {}
+        }
+    }
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $seen=@{}; $out=@()
+    foreach ($n in 1,2) {
+        try {
+            $xml = (Invoke-WebRequest -Uri "https://www.skills.sh/sitemap-skills-$n.xml" -TimeoutSec 60 `
+                   -UseBasicParsing -Headers @{ 'User-Agent'='Mozilla/5.0 (SysPilot)' } -ErrorAction Stop).Content
+        } catch { continue }
+        foreach ($m in [regex]::Matches($xml,'<loc>https://www\.skills\.sh/([\w.-]+)/([\w.-]+)/([\w.-]+)</loc>')) {
+            $owner=$m.Groups[1].Value; $repo=$m.Groups[2].Value; $skill=$m.Groups[3].Value
+            $ref = "$owner/$repo@$skill"
+            $key = $ref.ToLower()
+            if ($seen.ContainsKey($key)) { continue }
+            $seen[$key]=$true
+            $out += [pscustomobject]@{
+                Name=$skill; Desc=''; Ref=$ref
+                Url="https://skills.sh/$owner/$repo/$skill"
+                Installs=''; Source='skills.sh Katalog'; Installed=$false; Path=''
+            }
+        }
+    }
+    if ($out.Count -gt 0) {
+        try {
+            $dir = Split-Path $cache -Parent
+            if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+            ($out | Select-Object Name,Desc,Ref,Url,Installs,Source,Installed,Path | ConvertTo-Json -Compress -Depth 3) |
+                Set-Content $cache -Encoding UTF8
+        } catch {}
+    }
+    return @($out)
+}
+
+function Find-SysPilotSkillsCatalogFilter {
+    <# Filtert den lokalen Vollkatalog (Get-SysPilotSkillsCatalogAll)
+       clientseitig - sofort, kein netz noetig.
+       Parameter: -Query (Suchbegriff), -Limit (max. Treffer). #>
+    param([string]$Query = '', [int]$Limit = 500)
+    $all = @(Get-SysPilotSkillsCatalogAll)
+    if (-not $Query) { return @($all | Select-Object -First $Limit) }
+    $terms = @($Query.ToLower() -split '\s+' | Where-Object { $_ })
+    $res = @($all | Where-Object {
+        $hay = "$($_.Name) $($_.Ref) $($_.Url)".ToLower()
+        $hit = $true
+        foreach ($t in $terms) { if ($hay -notlike "*$t*") { $hit = $false; break } }
+        $hit
+    } | Select-Object -First $Limit)
+    return $res
 }
 
 function Get-SysPilotSkillDescription {
@@ -12432,13 +15127,23 @@ function Show-SysPilotHerbertManager {
             <Button x:Name="McpSearch" Content="Katalog suchen" Margin="8,0,0,0"/>
             <Button x:Name="McpCatalog" Content="Empfehlungen (14 kuratiert)" Margin="8,0,0,0"/>
             <Button x:Name="McpTop" Content="Top 40 Remote" Margin="8,0,0,0"/>
+            <Button x:Name="McpAll" Content="Alle Remote" Margin="8,0,0,0" ToolTip="Laedt den kompletten MCP-Katalog (Registry-Pagination, kann laenger dauern)"/>
             <Button x:Name="McpRefresh" Content="Installierte laden" Margin="8,0,0,0"/>
             <Button x:Name="McpMenu" Content="MCP-Menue" Margin="8,0,0,0"/>
+            <TextBlock Text="Kategorie:" VerticalAlignment="Center" Foreground="#FF9E9E9E" FontSize="11"/>
+            <ComboBox x:Name="CmbMcpCat" Width="200" Margin="4,0,0,0" VerticalAlignment="Center"
+                      ToolTip="Kategorie-Filter: waehle eine Kategorie, um nur deren MCP-Server anzuzeigen (z.B. Entwicklung &amp; Git, Dateien &amp; System, KI &amp; LLM)"/>
+            <ComboBox x:Name="CmbMcpSort" Width="130" Margin="6,0,0,0" VerticalAlignment="Center"
+                      ToolTip="Sortierung der Trefferliste"/>
           </DockPanel>
-          <ListBox x:Name="McpList" Grid.Row="1" Margin="0,8">
+          <ListBox x:Name="McpList" Grid.Row="1" Margin="0,8"
+                   VirtualizingStackPanel.IsVirtualizing="True"
+                   VirtualizingStackPanel.VirtualizationMode="Recycling"
+                   ScrollViewer.CanContentScroll="True"
+                   ScrollViewer.HorizontalScrollBarVisibility="Disabled">
             <ListBox.ItemTemplate><DataTemplate>
               <StackPanel>
-                <TextBlock Foreground="#FFE0E0E0" FontWeight="SemiBold"><Run Text="{Binding Name}"/><Run Text="  " Foreground="#FF666688"/><Run Text="{Binding Source}"/></TextBlock>
+                <TextBlock Foreground="#FFE0E0E0" FontWeight="SemiBold"><Run Text="{Binding Name}"/><Run Text="  " Foreground="#FF666688"/><Run Text="{Binding Category}"/><Run Text="  " Foreground="#FF666688"/><Run Text="{Binding Source}"/></TextBlock>
                 <TextBlock Text="{Binding Desc}" TextWrapping="Wrap" Foreground="#FF9E9E9E"/>
                 <TextBlock FontSize="10" Foreground="#FF666688"><Run Text="{Binding Package}"/><Run Text="  {Binding RemoteUrl}"/><Run Text="  {Binding RepoUrl}"/></TextBlock>
               </StackPanel>
@@ -12448,7 +15153,9 @@ function Show-SysPilotHerbertManager {
             <Button x:Name="McpInstall" Content="Installieren"/>
             <Button x:Name="McpOpen" Content="Seite oeffnen"/>
             <Button x:Name="McpRemove" Content="Entfernen"/>
-            <TextBlock x:Name="McpStatus" VerticalAlignment="Center" Margin="12,0,0,0"/>
+            <TextBox x:Name="McpStatus" IsReadOnly="True" IsTabStop="False" BorderThickness="0" Background="Transparent"
+                     Padding="0,0,0,1" VerticalAlignment="Center" Margin="12,0,0,0" MinWidth="120"
+                     ToolTip="Status - markierbar und kopierbar (Strg+C)"/>
           </StackPanel>
         </Grid>
       </TabItem>
@@ -12459,9 +15166,14 @@ function Show-SysPilotHerbertManager {
             <TextBox x:Name="SkillQuery" Width="340" ToolTip="Suchbegriff (z.B. pdf, github, translate)"/>
             <Button x:Name="SkillSearch" Content="Registry suchen" Margin="8,0,0,0"/>
             <Button x:Name="SkillPopular" Content="Popular laden" Margin="8,0,0,0"/>
+            <Button x:Name="SkillAll" Content="Alle (~20k)" Margin="8,0,0,0" ToolTip="Laedt den kompletten skills.sh-Katalog aus der Sitemap (~20.000 Skills, einmalig ~2 MB, 7 Tage gecacht)"/>
             <Button x:Name="SkillRefresh" Content="Lokale laden" Margin="8,0,0,0"/>
           </DockPanel>
-          <ListBox x:Name="SkillList" Grid.Row="1" Margin="0,8">
+          <ListBox x:Name="SkillList" Grid.Row="1" Margin="0,8"
+                   VirtualizingStackPanel.IsVirtualizing="True"
+                   VirtualizingStackPanel.VirtualizationMode="Recycling"
+                   ScrollViewer.CanContentScroll="True"
+                   ScrollViewer.HorizontalScrollBarVisibility="Disabled">
             <ListBox.ItemTemplate><DataTemplate>
               <StackPanel>
                 <TextBlock Foreground="#FFE0E0E0" FontWeight="SemiBold"><Run Text="{Binding Name}"/><Run Text="  " Foreground="#FF666688"/><Run Text="{Binding Source}"/></TextBlock>
@@ -12473,22 +15185,82 @@ function Show-SysPilotHerbertManager {
           <StackPanel Grid.Row="2" Orientation="Horizontal">
             <Button x:Name="SkillInstall" Content="Installieren"/>
             <Button x:Name="SkillOpen" Content="Seite oeffnen"/>
-            <TextBlock x:Name="SkillStatus" VerticalAlignment="Center" Margin="12,0,0,0"/>
+            <TextBox x:Name="SkillStatus" IsReadOnly="True" IsTabStop="False" BorderThickness="0" Background="Transparent"
+                     Padding="0,0,0,1" VerticalAlignment="Center" Margin="12,0,0,0" MinWidth="120"
+                     ToolTip="Status - markierbar und kopierbar (Strg+C)"/>
           </StackPanel>
         </Grid>
       </TabItem>
     </TabControl>
-    <TextBlock x:Name="Status" Grid.Row="3" Foreground="#FF9CCC65"/>
+    <TextBox x:Name="Status" Grid.Row="3" IsReadOnly="True" IsTabStop="False" BorderThickness="0" Background="Transparent"
+             Padding="0" FontSize="11" Foreground="#FF9CCC65"
+             ToolTip="Status - markierbar und kopierbar (Strg+C)"/>
   </Grid>
 </Window>
 "@
     $reader = New-Object System.Xml.XmlNodeReader ([xml]$xaml)
     $win = [Windows.Markup.XamlReader]::Load($reader)
     $fc = @{}
-    foreach ($n in 'McpQuery','McpSearch','McpCatalog','McpTop','McpRefresh','McpMenu','McpList','McpInstall','McpOpen','McpRemove','McpStatus','SkillQuery','SkillSearch','SkillPopular','SkillRefresh','SkillList','SkillInstall','SkillOpen','SkillStatus','Status') {
+    foreach ($n in 'McpQuery','McpSearch','McpCatalog','McpTop','McpAll','McpRefresh','McpMenu','McpList','McpInstall','McpOpen','McpRemove','McpStatus','CmbMcpCat','CmbMcpSort','SkillQuery','SkillSearch','SkillPopular','SkillAll','SkillRefresh','SkillList','SkillInstall','SkillOpen','SkillStatus','Status') {
         $fc[$n] = $win.FindName($n)
     }
     $say = { param($t,$c='#FF9CCC65') $fc.Status.Text=$t; $fc.Status.Foreground=[Windows.Media.BrushConverter]::new().ConvertFromString($c) }
+
+    # Kategorie + Sortierung fuer die MCP-Liste. $script:mcpViewAll
+    # haelt die ungefilterte Trefferliste; CmbMcpCat filtert,
+    # CmbMcpSort sortiert (Beliebtheit = Stars, dann Name).
+    $applyMcpView = {
+        # Reentrancy-Guard: CmbMcpCat.ItemsSource-Reset feuert
+        # SelectionChanged -> wuerde sonst endlos rekursieren
+        # (dauernder Ladekreis beim Scrollen/Laden).
+        if ($script:_mcpViewBusy) { return }
+        $script:_mcpViewBusy = $true
+        try {
+        $items = @($script:mcpViewAll)
+        # Kategorie nachtragen (fehlende Property -> klassifizieren)
+        foreach ($it in $items) {
+            if (-not $it.PSObject.Properties['Category']) {
+                $it | Add-Member -NotePropertyName Category -NotePropertyValue '' -Force
+            }
+            if (-not $it.Category) {
+                $it.Category = if ($it.Source -eq 'lokal') { 'Installiert' } else { Get-SysPilotMcpAutoCategory "$($it.Name) $($it.Desc) $($it.Package)" }
+            }
+        }
+        # Kategorie-Combo befuellen - ItemsSource nur neu setzen,
+        # wenn sich die Kategorien tatsaechlich geaendert haben
+        # (jedes Reset feuert SelectionChanged -> applyMcpView).
+        $cats = @($items | ForEach-Object { $_.Category } | Where-Object { $_ } | Select-Object -Unique | Sort-Object)
+        $catSig = ($cats -join '|')
+        if ($script:_mcpCatSig -ne $catSig) {
+            $script:_mcpCatSig = $catSig
+            # Anzeige mit Anzahl: "Entwicklung & Git (397)"
+            $catCounts = @{}
+            foreach ($it in $items) { $catCounts[$it.Category] = [int]$catCounts[$it.Category] + 1 }
+            $curCat = [string]$fc.CmbMcpCat.SelectedItem
+            $curCatName = ($curCat -replace ' \(\d+\)$','')
+            $fc.CmbMcpCat.ItemsSource = @("Alle Kategorien ($($items.Count))") + @($cats | ForEach-Object { "$_ ($($catCounts[$_]))" })
+            $hit = @($fc.CmbMcpCat.ItemsSource | Where-Object { "$_" -eq $curCat -or "$_" -like "$curCatName (*)" } | Select-Object -First 1)
+            if ($hit.Count -gt 0) { $fc.CmbMcpCat.SelectedItem = $hit[0] }
+            elseif ($fc.CmbMcpCat.SelectedIndex -lt 0) { $fc.CmbMcpCat.SelectedIndex = 0 }
+        }
+        # Filtern (Anzeige "Name (n)" -> Kategorie-Name extrahieren)
+        $selCat = ([string]$fc.CmbMcpCat.SelectedItem) -replace ' \(\d+\)$',''
+        if ($selCat -and $selCat -ne 'Alle Kategorien') { $items = @($items | Where-Object { $_.Category -eq $selCat }) }
+        # Sortieren
+        switch ([string]$fc.CmbMcpSort.SelectedItem) {
+            'Name (A-Z)'   { $items = @($items | Sort-Object Name) }
+            'Quelle'       { $items = @($items | Sort-Object Source, Name) }
+            default        { $items = @($items | Sort-Object @{e={if($_.Source -match 'installiert|^lokal'){0}else{1}}}, @{e={-[double]$_.Stars}}, Name) }  # Beliebtheit (installierte zuerst)
+        }
+        $fc.McpList.ItemsSource = $items
+        } finally { $script:_mcpViewBusy = $false }
+    }
+    $fc.CmbMcpSort.ItemsSource = @('Beliebtheit','Name (A-Z)','Quelle')
+    $fc.CmbMcpSort.SelectedIndex = 0
+    $fc.CmbMcpCat.SelectedIndex = 0
+    $fc.CmbMcpCat.Add_SelectionChanged({ try { & $applyMcpView } catch {} })
+    $fc.CmbMcpSort.Add_SelectionChanged({ try { & $applyMcpView } catch {} })
+    $script:mcpViewAll = @()
 
     function Load-McpInstalled {
         $items = @()
@@ -12524,7 +15296,7 @@ function Show-SysPilotHerbertManager {
         try {
             foreach ($s in @(Get-SysPilotMcpServers)) { $script:mcpInstalled[$s.Name.ToLower()] = $true }
         } catch {}
-        $fc.McpList.ItemsSource = @(Load-McpCatalog)
+        $script:mcpViewAll = @(Load-McpCatalog); & $applyMcpView
         & $say "$($fc.McpList.Items.Count) kuratierte MCP-Server - 'Installieren' traegt ein, 'Installierte laden' zeigt den Ist-Stand"
     })
     # Merge mehrerer Remote-Quellen, Dedupe nach Name (erste Quelle
@@ -12534,7 +15306,11 @@ function Show-SysPilotHerbertManager {
         $seen = @{}; $merged = @()
         foreach ($r in @($items)) {
             if (-not $r -or -not $r.Name) { continue }
-            $k = $r.Name.ToLower()
+            # Dedupe-Schluessel: eindeutige URL/Paket statt Kurzname -
+            # Registry-Namen sind oft generisch ('mcp','server') und
+            # kollidieren massiv (nur 59 von ~2000 kamen an).
+            $u = [string]$(if ($r.RemoteUrl) { $r.RemoteUrl } elseif ($r.Package) { $r.Package } else { $r.RepoUrl })
+            $k = if ($u) { $u.ToLower() } else { "$($r.Name)".ToLower() }
             if ($seen.ContainsKey($k)) { continue }
             $seen[$k] = 1; $merged += $r
         }
@@ -12551,13 +15327,47 @@ function Show-SysPilotHerbertManager {
             $all += @(Find-SysPilotMcpSmitheryServers -Query '' -Limit 40)
             $all += @(Find-SysPilotMcpRemoteServers -Query '' -Limit 40)
             $res = @(& $mergeMcpRemote $all | Select-Object -First 120)
-            $fc.McpList.ItemsSource = $res
+            $script:mcpViewAll = @($res); & $applyMcpView
             & $say "$($res.Count) Remote-Treffer - Registry/Smithery/GitHub; [kostenpflichtig]+[Token] markiert"
         } catch { & $say "Fehler: $($_.Exception.Message)" '#FFF44336' }
     })
+    $fc.McpAll.Add_Click({
+        if ($script:mcpAllJob -and $script:mcpAllJob.State -eq 'Running') { & $say 'Katalog-Ladevorgang laeuft bereits im Hintergrund.' '#FFFFB74D'; return }
+        $fc.McpList.ItemsSource = @()
+        $modDir = $PSScriptRoot
+        # Alles laeuft im Hintergrund-Job (Registry 24h-Cache,
+        # Smithery/awesome 12h-Cache, sonst Live-Fetch) - die
+        # UI bleibt frei statt bei HTTP-Fetches zu haengen.
+        & $say 'Lade MCP-Kataloge im Hintergrund (Registry + Smithery + awesome/GitHub)...'
+        $script:mcpAllJob = Start-Job -ScriptBlock {
+            param($mod)
+            Import-Module (Join-Path $mod 'McpClient.psm1') -Force -WarningAction SilentlyContinue
+            $all = @()
+            $all += @(Get-SysPilotMcpRegistryAll)
+            $all += @(Find-SysPilotMcpSmitheryServers -Query '' -Limit 100)
+            $all += @(Find-SysPilotMcpRemoteServers -Query '' -Limit 200)
+            , $all
+        } -ArgumentList $modDir
+        $script:mcpAllTimer = New-Object Windows.Threading.DispatcherTimer
+        $script:mcpAllTimer.Interval = [TimeSpan]::FromMilliseconds(1500)
+        $script:mcpAllTimer.Add_Tick({
+            if ($script:mcpAllJob.State -eq 'Running') { return }
+            $script:mcpAllTimer.Stop()
+            try {
+                $all = @(Receive-Job $script:mcpAllJob -ErrorAction Stop)
+                if ($all.Count -eq 1 -and $all[0] -is [System.Array]) { $all = @($all[0]) }
+                & $say "Kataloge geladen: $($all.Count) Eintraege - merge..."
+                $res = @(& $mergeMcpRemote $all)
+                $script:mcpViewAll = @($res); & $applyMcpView
+                & $say "$($res.Count) MCP-Server insgesamt (Registry komplett + Smithery + awesome/GitHub)"
+            } catch { & $say "Fehler: $($_.Exception.Message)" '#FFF44336' }
+            Remove-Job $script:mcpAllJob -Force -ErrorAction SilentlyContinue
+        })
+        $script:mcpAllTimer.Start()
+    })
     $fc.McpRefresh.Add_Click({
         & $say 'Lade installierte Server...'
-        $fc.McpList.ItemsSource = @(Load-McpInstalled)
+        $script:mcpViewAll = @(Load-McpInstalled); & $applyMcpView
         & $say "$($fc.McpList.Items.Count) installierte Server"
     })
     $fc.McpSearch.Add_Click({
@@ -12570,7 +15380,7 @@ function Show-SysPilotHerbertManager {
             $all += @(Find-SysPilotMcpSmitheryServers -Query $q -Limit 30)
             $all += @(Find-SysPilotMcpRemoteServers -Query $q -Limit 30)
             $res = @(& $mergeMcpRemote $all)
-            $fc.McpList.ItemsSource = $res
+            $script:mcpViewAll = @($res); & $applyMcpView
             & $say "$($res.Count) Treffer in allen Remote-Katalogen"
         } catch { & $say "Fehler: $($_.Exception.Message)" '#FFF44336' }
     })
@@ -12578,28 +15388,44 @@ function Show-SysPilotHerbertManager {
         $sel = $fc.McpList.SelectedItem
         if (-not $sel) { & $say 'Bitte einen Eintrag waehlen.' '#FFFFB74D'; return }
         if ($sel.Source -match '^lokal') { & $say 'Lokaler Eintrag - nichts zu installieren.' '#FFFFB74D'; return }
+        # Lokale Kopien - Katalog-Objekte sind teils read-only
+        # (ConvertFrom-Json) und haben nicht immer alle Felder.
+        $pkg = [string]$sel.Package; $rurl = [string]$sel.RemoteUrl
+        $envList = @(); if ($sel.EnvVars) { $envList = @($sel.EnvVars) }
+        # Kein Package/RemoteUrl im Katalog (z.B. GitHub-Suchergebnis):
+        # in der offiziellen Registry nach dem echten Server suchen.
+        if (-not $pkg -and -not $rurl) {
+            & $say "Kein Direkt-Install im Katalog - pruefe offizielle Registry..."
+            try {
+                $rr = Resolve-SysPilotMcpInstallTarget -Name $sel.Name -RepoUrl ([string]$sel.RepoUrl)
+            } catch { $rr = $null }
+            if ($rr) {
+                $pkg = [string]$rr.Package; $rurl = [string]$rr.RemoteUrl; $envList = @($rr.EnvVars)
+                & $say "Registry-Treffer: $($sel.Name) $(if($pkg){"pkg=$pkg"}else{"remote=$rurl"})"
+            }
+        }
         # Remote-Server (streamable-http) direkt registrieren
-        if ($sel.RemoteUrl) {
+        if ($rurl) {
             & $say "Registriere Remote-Server $($sel.Name) ..."
-            $r = Install-SysPilotMcpRemote -Name $sel.Name -Url $sel.RemoteUrl
+            $r = Install-SysPilotMcpRemote -Name $sel.Name -Url $rurl
             & $say $r.Message $(if($r.Ok){'#FF9CCC65'}else{'#FFF44336'})
             if ($r.Ok) { $fc.McpRefresh.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) }
             return
         }
-        if (-not $sel.Package) {
+        if (-not $pkg) {
             & $say "Kein Direkt-Install moeglich - Seite: $($sel.RepoUrl)" '#FFFFB74D'
             return
         }
         # Env-Vars (Tokens/Keys) vor dem Install abfragen
         $envH = @{}
-        if ($sel.EnvVars -and @($sel.EnvVars).Count -gt 0) {
-            foreach ($ev in @($sel.EnvVars)) {
+        if ($envList.Count -gt 0) {
+            foreach ($ev in $envList) {
                 $v = Read-SysPilotInput "Env-Variable '$ev' fuer $($sel.Name) (leer = ueberspringen)"
                 if ($v) { $envH[$ev] = $v.Trim() }
             }
         }
-        & $say "Installiere $($sel.Name) ($($sel.Package))..."
-        $r = Install-SysPilotMcpPackage -Name $sel.Name -Package $sel.Package -Env $envH
+        & $say "Installiere $($sel.Name) ($pkg)..."
+        $r = Install-SysPilotMcpPackage -Name $sel.Name -Package $pkg -Env $envH
         & $say $r.Message $(if($r.Ok){'#FF9CCC65'}else{'#FFF44336'})
         if ($r.Ok) { $fc.McpRefresh.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) }
     })
@@ -12704,15 +15530,77 @@ function Show-SysPilotHerbertManager {
         & $say 'Lade Popular-Skills von skills.sh ...'
         $fc.SkillList.ItemsSource = @()
         try {
-            $res = @(Find-SysPilotSkillsPopular -Limit 40)
+            $res = @(Find-SysPilotSkillsPopular -Limit 200)
             foreach ($r in $res) { if ($script:skillInstalled[$r.Name.ToLower()]) { $r.Source='skills.sh popular [installiert]' } }
             $fc.SkillList.ItemsSource = $res
             & $enrichSkillDescs $res
         } catch { & $say "Fehler: $($_.Exception.Message)" '#FFF44336' }
     })
+    $fc.SkillAll.Add_Click({
+        & $say 'Lade kompletten skills.sh-Katalog (~20.000 Skills, Sitemap - beim ersten Mal ~2 MB)...'
+        $fc.SkillList.ItemsSource = @()
+        try {
+            $res = @(Get-SysPilotSkillsCatalogAll)
+            foreach ($r in $res) { if ($script:skillInstalled[$r.Name.ToLower()]) { $r.Source='skills.sh Katalog [installiert]' } }
+            $script:skillFullCatalog = $true
+            $fc.SkillList.ItemsSource = $res
+            & $say "$($res.Count) Skills im Vollkatalog - Suchbegriff filtert jetzt lokal (sofort), 'Installieren' nutzt Ref"
+        } catch { & $say "Fehler: $($_.Exception.Message)" '#FFF44336' }
+    })
+    # Beschreibung on-demand: bei Auswahl eines Katalog-Eintrags ohne
+    # Desc die skills.sh-Seite im Hintergrund scrapen und im Status zeigen.
+    $fc.SkillList.Add_SelectionChanged({
+        $sel = $fc.SkillList.SelectedItem
+        if (-not $sel -or $sel.Desc -or -not $sel.Url -or $sel.Path) { return }
+        if ($script:_skillDescJob -and $script:_skillDescJob.State -eq 'Running') { return }
+        $url = $sel.Url
+        $script:_skillDescJob = Start-Job -ScriptBlock {
+            param($u)
+            try {
+                [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+                $html=''
+                foreach ($x in @($u, $(if($u -match '^https://(?!www\.)'){ 'https://www.' + $u.Substring(8) } else { '' }))) {
+                    if (-not $x) { continue }
+                    try { $html=(Invoke-WebRequest -Uri $x -TimeoutSec 15 -UseBasicParsing -MaximumRedirection 5 -Headers @{'User-Agent'='Mozilla/5.0'}).Content; break } catch {}
+                }
+                if (-not $html) { return '' }
+                $best=''
+                foreach ($m in [regex]::Matches($html,'"description"\s*:\s*"((?:[^"\\]|\\.){40,1200})"')) {
+                    $d=($m.Groups[1].Value -replace '\\"','"' -replace '\\n',' ')
+                    if($d.Length -gt $best.Length){$best=$d}
+                }
+                if(-not $best){ $m2=[regex]::Match($html,'og:description"\s+content="([^"]{40,600})'); if($m2.Success){$best=$m2.Groups[1].Value} }
+                if($best.Length -gt 400){$best=$best.Substring(0,400)+'...'}
+                return $best
+            } catch { return '' }
+        } -ArgumentList $url
+        $script:_skillDescTimer = New-Object Windows.Threading.DispatcherTimer
+        $script:_skillDescTimer.Interval = [TimeSpan]::FromMilliseconds(700)
+        $script:_skillDescTimer.Add_Tick({
+            if ($script:_skillDescJob.State -eq 'Running') { return }
+            $script:_skillDescTimer.Stop()
+            try {
+                $d = [string](Receive-Job $script:_skillDescJob -ErrorAction Stop)
+                if ($d) { $sel.Desc = $d; & $say "[$($sel.Name)] $d" '#FF9E9E9E' }
+            } catch {}
+            Remove-Job $script:_skillDescJob -Force -ErrorAction SilentlyContinue
+        })
+        $script:_skillDescTimer.Start()
+    })
     $fc.SkillSearch.Add_Click({
         $q = $fc.SkillQuery.Text.Trim()
         if (-not $q) { & $say 'Suchbegriff eingeben.' '#FFFFB74D'; return }
+        # Lokaler Vollkatalog geladen? -> sofort filtern, kein npx noetig
+        if ($script:skillFullCatalog) {
+            & $say "Filtere Vollkatalog ($q)..."
+            try {
+                $res = @(Find-SysPilotSkillsCatalogFilter -Query $q -Limit 1000)
+                foreach ($r in $res) { if ($script:skillInstalled[$r.Name.ToLower()]) { $r.Source='skills.sh Katalog [installiert]' } }
+                $fc.SkillList.ItemsSource = $res
+                & $say "$($res.Count) Treffer im Vollkatalog (gefiltert) - 'Alle (~20k)' zeigt wieder alles"
+            } catch { & $say "Filter-Fehler: $($_.Exception.Message)" '#FFF44336' }
+            return
+        }
         & $say "Durchsuche skills.sh Registry (npx - kann ~30s dauern)..."
         $fc.SkillList.ItemsSource = @()
         $script:skillJob = Start-Job -ScriptBlock {
@@ -12731,7 +15619,7 @@ function Show-SysPilotHerbertManager {
                 } elseif ($cur -and $t -match '^\S*\s*(https?://\S+)') { $cur.Url=$Matches[1]; $res+=,$cur; $cur=$null }
             }
             if ($cur) { $res+=,$cur }
-            $res | Select-Object -First 30
+            $res | Select-Object -First 100
         } -ArgumentList $q
         $script:skillTimer = New-Object Windows.Threading.DispatcherTimer
         $script:skillTimer.Interval = [TimeSpan]::FromMilliseconds(800)
@@ -12820,7 +15708,9 @@ function Show-SysPilotHerbertPermissions {
       </ListBox>
     </DockPanel>
     <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
-      <TextBlock x:Name="TxtStatus" VerticalAlignment="Center" Foreground="#FF9CCC65"/>
+      <TextBox x:Name="TxtStatus" IsReadOnly="True" IsTabStop="False" BorderThickness="0" Background="Transparent"
+               Padding="0,0,0,1" VerticalAlignment="Center" MinWidth="80"
+               ToolTip="Status - markierbar und kopierbar (Strg+C)"/>
       <Button x:Name="BtnClose" Content="Schliessen"/>
     </StackPanel>
   </Grid>
@@ -15861,6 +18751,21 @@ function Get-SysPilotGuideLinks {
             @{ Label='Sysinternals Process Explorer (Prozess-Tiefblick)';                  Url='https://learn.microsoft.com/en-us/sysinternals/downloads/process-explorer' },
             @{ Label='Sysinternals Autoruns (Autostart-Analyse)';                          Url='https://learn.microsoft.com/en-us/sysinternals/downloads/autoruns' },
             @{ Label='PowerToys (Microsoft-Official: Hosts-Editor, FancyZones uvm.)';      Url='https://learn.microsoft.com/en-us/windows/powertoys/' },
+            @{ Label='Deskmodder Wiki (DE-Standardwerk: Windows/Linux/macOS-Tutorials)'; Url='https://www.deskmodder.de/wiki/' },
+            @{ Label='Deskmodder - Windows 11 clean installieren (Key, TPM-Hack, ISO)';   Url='https://www.deskmodder.de/wiki/index.php?title=Windows_11_neu_clean_installieren_Tipps_und_Tricks' },
+            @{ Label='Deskmodder - Startmenue/Einstellungen raten';                        Url='https://www.deskmodder.de/wiki/index.php?title=Windows_11_Startmen%C3%BC_und_die_Einstellungen' },
+            @{ Label='ElevenForum Tutorials (Windows 11 HowTos, ISO-Download, Tweaks)';    Url='https://www.elevenforum.com/tutorials/' },
+            @{ Label='ElevenForum Tutorial-Index (suche nach Thema)';                      Url='https://www.elevenforum.com/tutorial-index/' },
+            @{ Label='BleepingComputer Forum (BSOD, Malware, Windows-Hilfe)';              Url='https://www.bleepingcomputer.com/forums/' },
+            @{ Label='How-To Geek - In-Place-Upgrade reparieren (Daten behalten)';        Url='https://www.howtogeek.com/windows-in-place-upgrade/' },
+            @{ Label='How-To Geek - Windows-Tipps & HowTos Uebersicht';                    Url='https://www.howtogeek.com/windows/' },
+            @{ Label='PC-Mag Windows-Tipps & HowTos';                                      Url='https://www.pcmag.com/how-to/windows-tips-and-how-tos' },
+            @{ Label='PDF: Windows 11 Tastaturkuerzel Cheat Sheet';                        Url='https://www.pc410.com/wp-content/uploads/2021/10/Keyboard-Shortcuts-WIN11-v2.pdf' },
+            @{ Label='PDF: Windows 11 alle Tastaturkuerzel (howto-connect)';               Url='https://howto-connect.com/wp-content/uploads/Windows-11-all-keyboard-shortcuts.pdf' },
+            @{ Label='PDF: Windows 11 Shortcut-Cheat-Sheet (druckbar)';                   Url='https://gadgetsnurture.com/wp-content/uploads/2026/08/Windows_11_Keyboard_Shortcuts_Printable.pdf' },
+            @{ Label='PDF: PowerShell Commands & Cmdlets Cheat Sheet';                     Url='https://technastic.com/wp-content/uploads/2023/07/Windows-PowerShell-Commands-List.pdf' },
+            @{ Label='PDF: PowerShell Genie Cheat Sheet (Objekte, Pipelines)';             Url='https://powershellgenie.com/downloads/PowerShell-Genie-Complete-Cheat-Sheet.pdf' },
+            @{ Label='PDF: PowerShell 7.x Quick Reference (practicalpowershell)';          Url='https://practicalpowershell.com/wp-content/uploads/2025/03/PowerShellQuickReference-PowerShell7.0-v1.05-3.pdf' },
             @{ Label='PREIS: PC-Reinigung/Tuning-Tools im Vergleich (idealo)';             Url='https://www.idealo.de/preisvergleich/Suche/Preise/pc%20tuning%20software.html' }
         )}
         default { return @() }
@@ -16455,7 +19360,9 @@ function Show-SysPilotRssCenter {
       </Border>
     </Grid>
     <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right">
-      <TextBlock x:Name="TxtStatus" VerticalAlignment="Center" Foreground="#FF9CCC65" Margin="0,0,12,0"/>
+      <TextBox x:Name="TxtStatus" IsReadOnly="True" IsTabStop="False" BorderThickness="0" Background="Transparent"
+               Padding="0,0,0,1" VerticalAlignment="Center" Margin="0,0,12,0" MinWidth="80"
+               ToolTip="Status - markierbar und kopierbar (Strg+C)"/>
       <Button x:Name="BtnOpml" Content="OPML exportieren"/>
       <Button x:Name="BtnMiniflux" Content="Miniflux importieren"/>
       <Button x:Name="BtnReaders" Content="Reader-Apps"/>
@@ -17592,7 +20499,9 @@ function Start-SysPilotHerbertApiServer {
         $batch=@();$item=$null
         while($h.Q.TryDequeue([ref]$item)){$batch+=$item}
         $res=$null;$err=$null
-        try{$o=@($h.Ps.EndInvoke($h.Async));$res=$o|Where-Object{$_ -is [hashtable]}|Select-Object -First 1}catch{$err=$_.Exception.Message}
+        # Letztes Hashtable = Chat-Ergebnis (Leck-Outputs von Helpern
+        # koennten vorher kommen - wie im Herbert-Fenster-Poll).
+        try{$o=@($h.Ps.EndInvoke($h.Async));$res=$o|Where-Object{$_ -is [hashtable]}|Select-Object -Last 1}catch{$err=$_.Exception.Message}
         try{$h.Ps.Dispose()}catch{}
         try{$h.Rs.Close();$h.Rs.Dispose()}catch{}
         return @{ Result=$res; Error=$err; Pending=$batch }
@@ -20065,6 +22974,137 @@ function Show-SysPilotDiscordBotSetup {
     Read-SysPilotChoice 'Fertig? Enter = zurück' | Out-Null
 }
 
+function Get-SysPilotUserPromptsFile {
+    Join-Path $env:LOCALAPPDATA 'SysPilot\herbert-user-prompts.json'
+}
+
+function Get-SysPilotUserPrompts {
+    <# Eigene Prompt-Sammlung des Users (Rechtsklick im Prompt-Picker
+       -> 'In Kategorie speichern'). Category bekommt das Praefix
+       '__user:' damit der Picker eigene Eintraege erkennen und als
+       'Meine: <kat>' anzeigen kann. #>
+    $f = Get-SysPilotUserPromptsFile
+    if (-not (Test-Path $f)) { return @() }
+    try {
+        $j = Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json
+        return @($j | Where-Object { $_.id } | ForEach-Object {
+            $u = 0; [void][int]::TryParse([string]$_.uses,[ref]$u)
+            $ttl = [string]$_.title
+            if ($u -gt 0) { $ttl = "$ttl  [x$u]" }
+            $fav = [bool]$(if ($_.fav) { $_.fav } else { $false })
+            if ($fav) { $ttl = "★ $ttl" }
+            [pscustomobject]@{
+                Id        = [string]$_.id
+                Category  = "__user:$([string]$_.category)"
+                Title     = $ttl
+                Text      = [string]$_.text
+                Source    = [string]$(if ($_.source) { $_.source } else { 'Eigen' })
+                UserId    = [string]$_.id
+                UserCat   = [string]$_.category
+                Fav       = $fav
+                Created   = [string]$_.created
+                Uses      = [int]$(if ($_.uses) { $_.uses } else { 0 })
+                LastUsed  = [string]$(if ($_.lastused) { $_.lastused } else { '' })
+            }
+        })
+    } catch { return @() }
+}
+
+function Save-SysPilotUserPrompt {
+    <# Legt einen eigenen Prompt an bzw. ueberschreibt ihn per -Id
+       (Upsert). Kategorie wird bereinigt; leer -> 'Allgemein'. #>
+    param(
+        [Parameter(Mandatory)][string]$Title,
+        [Parameter(Mandatory)][string]$Text,
+        [Parameter(Mandatory)][string]$Category,
+        [string]$Id = '',
+        [string]$Source = 'Eigen'
+    )
+    $f = Get-SysPilotUserPromptsFile
+    $dir = Split-Path $f -Parent
+    if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+    $list = @()
+    if (Test-Path $f) { try { $list = @((Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json)) } catch { $list = @() } }
+    if ($Id) { $list = @($list | Where-Object { [string]$_.id -ne $Id }) }
+    $cat = ($Category -replace '[\\/:*?"<>|]','').Trim()
+    if (-not $cat) { $cat = 'Allgemein' }
+    $title = $Title.Trim()
+    if (-not $title) { $title = $cat }
+    if ($Text.Length -gt 20000) { $Text = $Text.Substring(0,20000) + "`n...[gekuerzt]" }
+    $newId = $(if ($Id) { $Id } else { 'p' + [guid]::NewGuid().ToString('N').Substring(0,10) })
+    $list += [pscustomobject]@{ id=$newId; category=$cat; title=$title; text=$Text; source=$Source; created=(Get-Date).ToString('o') }
+    try {
+        $list | ConvertTo-Json -Depth 5 | Set-Content $f -Encoding UTF8
+        return @{ Ok=$true; Id=$newId; Category=$cat }
+    } catch { return @{ Ok=$false; Error=$_.Exception.Message } }
+}
+
+function Remove-SysPilotUserPrompt {
+    param([Parameter(Mandatory)][string]$Id)
+    $f = Get-SysPilotUserPromptsFile
+    if (-not (Test-Path $f)) { return $false }
+    try {
+        # ConvertFrom-Json gibt Arrays in Pipeline-Position als EIN
+        # Objekt aus - erst materialisieren, dann filtern.
+        $arr = @((Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json))
+        $list = @($arr | Where-Object { [string]$_.id -ne $Id })
+        if ($list.Count -eq 0) { Remove-Item $f -Force } else { $list | ConvertTo-Json -Depth 5 | Set-Content $f -Encoding UTF8 }
+        return $true
+    } catch { return $false }
+}
+
+function Show-SysPilotPromptSaveDialog {
+    <# Kleiner Dialog: Titel + Kategorie fuer einen zu speichernden
+       Prompt. CmbCat ist editierbar - bestehende Kategorien waehlen
+       ODER neue eintippen. Gibt @{Title;Category} oder $null. #>
+    param($Owner = $null, [string]$Title = '', [string]$DefaultCategory = '', [string[]]$Categories = @())
+    Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase -ErrorAction SilentlyContinue
+    $xaml = @"
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Prompt speichern" Width="440" Height="200"
+        WindowStartupLocation="CenterOwner" Background="#FF1E1E2E"
+        Foreground="#FFEAEAF2" FontFamily="Segoe UI" ResizeMode="NoResize"
+        ShowInTaskbar="False">
+  <Window.Resources>
+    <Style TargetType="Button"><Setter Property="Background" Value="#FF2D2D44"/><Setter Property="Foreground" Value="#FFEAEAF2"/><Setter Property="BorderBrush" Value="#FF4A4A6A"/><Setter Property="Padding" Value="12,4"/><Setter Property="Margin" Value="4,0,0,0"/><Setter Property="Cursor" Value="Hand"/></Style>
+    <Style TargetType="TextBox"><Setter Property="Background" Value="#FF252538"/><Setter Property="Foreground" Value="#FFEAEAF2"/><Setter Property="BorderBrush" Value="#FF4A4A6A"/><Setter Property="Padding" Value="6,3"/></Style>
+    <Style TargetType="ComboBox"><Setter Property="Background" Value="#FF252538"/><Setter Property="Foreground" Value="#FFEAEAF2"/><Setter Property="BorderBrush" Value="#FF4A4A6A"/><Setter Property="Padding" Value="6,3"/></Style>
+    <Style TargetType="TextBlock"><Setter Property="Foreground" Value="#FFEAEAF2"/></Style>
+  </Window.Resources>
+  <Grid Margin="14">
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <TextBlock Text="Titel" FontSize="11" Foreground="#FF9E9E9E"/>
+    <TextBox x:Name="TxtTitle" Grid.Row="1" Margin="0,3,0,10"/>
+    <TextBlock Grid.Row="2" Text="Kategorie (waehlen oder neue eintippen)" FontSize="11" Foreground="#FF9E9E9E"/>
+    <ComboBox x:Name="CmbCat" Grid.Row="3" Margin="0,3,0,0" IsEditable="True"/>
+    <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+      <Button x:Name="BtnOk" Content="Speichern" IsDefault="True"/>
+      <Button x:Name="BtnCancel" Content="Abbrechen" IsCancel="True"/>
+    </StackPanel>
+  </Grid>
+</Window>
+"@
+    $win = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader ([xml]$xaml)))
+    if ($Owner) { try { if ($Owner.Dispatcher.Thread -eq [System.Threading.Thread]::CurrentThread) { $win.Owner = $Owner } } catch {} }
+    $tbT = $win.FindName('TxtTitle'); $cbC = $win.FindName('CmbCat')
+    $btnOk = $win.FindName('BtnOk'); $btnCancel = $win.FindName('BtnCancel')
+    $tbT.Text = $Title
+    if ($Categories.Count -gt 0) { $cbC.ItemsSource = @($Categories) }
+    $cbC.Text = $DefaultCategory
+    $script:_promptSaveResult = $null
+    $btnOk.Add_Click({
+        $t = "$($tbT.Text)".Trim(); $c = "$($cbC.Text)".Trim()
+        if (-not $c) { $c = 'Allgemein' }
+        $script:_promptSaveResult = @{ Title=$t; Category=$c }
+        $win.DialogResult = $true
+    })
+    $btnCancel.Add_Click({ $win.DialogResult = $false })
+    [void]$win.ShowDialog()
+    $r = $script:_promptSaveResult; $script:_promptSaveResult = $null
+    return $r
+}
+
 function Get-SysPilotPromptBibliothek {
     <# Liest PROMPT-BIBLIOTHEK.md (Repo-Wurzel, liegt neben modules/)
        und zerlegt sie in Kategorien -> Prompt-Titel -> Text.
@@ -20127,6 +23167,58 @@ function Get-SysPilotImportedPrompts {
             $seen[$title] = $true
             if ($t.Length -gt 8000) { $t = $t.Substring(0,8000) + "`n...[gekuerzt]" }
             [void]$out.Add([pscustomobject]@{ Category='__import'; Title=$title; Text=$t; Source='prompts.chat' })
+        }
+    } catch {}
+    # --- Promptly community-prompts.json (kenhendricks00/Promptly,
+    #     MIT): JSON title/body/category, {{variables}}-Syntax. ---
+    try {
+        $u2 = 'https://raw.githubusercontent.com/kenhendricks00/Promptly/main/community-prompts.json'
+        $pj = (Invoke-WebRequest $u2 -TimeoutSec 30 -UseBasicParsing).Content | ConvertFrom-Json
+        $seen2 = @{}
+        foreach ($p in @($pj.prompts)) {
+            $title = [string]$p.title; $body = [string]$p.body
+            if (-not $title -or $body.Length -lt 30 -or $seen2.ContainsKey($title)) { continue }
+            $seen2[$title] = $true
+            if ($body.Length -gt 8000) { $body = $body.Substring(0,8000) + "`n...[gekuerzt]" }
+            [void]$out.Add([pscustomobject]@{ Category='__promptly'; Title=$title; Text=$body; Source='Promptly community' })
+        }
+    } catch {}
+    # --- AIPRM-Snapshot (CHENJIAMIAN/awesome-chatgpt-prompts-zh-CN,
+    #     CC0): 1536 kuratierte Prompts mit Kategorie/Teaser/Usage -
+    #     dieClassic Prompt-Bibliothek hinter vielen Browser-Exts. ---
+    try {
+        $u3 = 'https://raw.githubusercontent.com/CHENJIAMIAN/awesome-chatgpt-prompts-zh-CN/main/Aiprm_Prompts.json'
+        $aj = (Invoke-WebRequest $u3 -TimeoutSec 90 -UseBasicParsing).Content | ConvertFrom-Json
+        $seen3 = @{}
+        foreach ($p in @($aj)) {
+            $title = [string]$p.Title; $body = [string]$p.Prompt
+            if (-not $title -or $body.Length -lt 30 -or $seen3.ContainsKey($title)) { continue }
+            $seen3[$title] = $true
+            if ($body.Length -gt 8000) { $body = $body.Substring(0,8000) + "`n...[gekuerzt]" }
+            $teaser = [string]$p.Teaser
+            $head = "# $title`n" + $(if ($teaser) { "$teaser`n`n" } else { "`n" })
+            [void]$out.Add([pscustomobject]@{ Category='__aiprm'; Title=$title; Text=($head + $body); Source="AIPRM ($([string]$p.Category))" })
+        }
+    } catch {}
+    # --- EXT-PROMPTS.json (Repo-Wurzel): statisch gebuendelte
+    #     Prompts aus Chrome-Extensions. Prompt Storm (390 via
+    #     oeffentlicher API geerntet, 337 unique), PI Prompts
+    #     (Premium-Collections aus collections.json in der CRX),
+    #     Awesome Prompts (8 Starter-Prompts mit {{vars}}),
+    #     Promptly.fyi Community-Library (980 geerntet, 940 unique). ---
+    try {
+        $xp = Join-Path (Split-Path $PSScriptRoot) 'EXT-PROMPTS.json'
+        if (Test-Path $xp) {
+            $xj = Get-Content $xp -Raw -Encoding UTF8 | ConvertFrom-Json
+            foreach ($grp in 'promptstorm','piprompts','awesomeprompts','promptlyweb','bananagm','prompttrove') {
+                $cat = switch ($grp) { 'promptstorm' {'__promptstorm'} 'piprompts' {'__piprompts'} 'promptlyweb' {'__promptlyweb'} 'bananagm' {'__bananagm'} 'prompttrove' {'__prompttrove'} default {'__awesomeprompts'} }
+                foreach ($p in @($xj.$grp)) {
+                    $title = [string]$p.title; $text = [string]$p.text
+                    if (-not $title -or $text.Length -lt 10) { continue }
+                    $src = if ($p.src) { " ($([string]$p.src))" } else { '' }
+                    [void]$out.Add([pscustomobject]@{ Category=$cat; Title=$title; Text=$text; Source="$(switch ($grp) {'promptstorm' {'Prompt Storm'} 'piprompts' {'PI Prompts'} 'promptlyweb' {'Promptly.fyi'} 'bananagm' {'BananaGM'} 'prompttrove' {'Prompt Trove'} default {'Awesome Prompts'}})$src" })
+                }
+            }
         }
     } catch {}
     $list = @($out.ToArray())
@@ -20211,6 +23303,15 @@ function Get-SysPilotPromptQuellen {
         @{ Group='signup'; Name='TopFreePrompts - 30-50k Prompts gratis, Lucy+ $15/Mon. oder $109 lifetime'; Url='https://topfreeprompts.com' }
         @{ Group='signup'; Name='AIPRM - Browser-Extension, Prompts in ChatGPT (gratis/paid)'; Url='https://www.aiprm.com' }
         @{ Group='signup'; Name='ShareGPT - geteilte Konversationen/Prompts (gratis)'; Url='https://sharegpt.com' }
+        @{ Group='signup'; Name='AI Toolbox - Prompt-Library + Chat-Organisation (Chrome-Ext, gratis)'; Url='https://www.ai-toolbox.co/ai-toolbox-chatgpt-features/chatgpt-toolbox-prompt-library' }
+        @{ Group='signup'; Name='Promptly - Prompt-Manager + Community-Library (Chrome-Ext, gratis)'; Url='https://promptly.fyi/library' }
+        @{ Group='signup'; Name='Promptly (kenhendricks00) - Open-Source-Ext + community-prompts.json'; Url='https://github.com/kenhendricks00/Promptly' }
+        @{ Group='signup'; Name='Prompt Storm - Chrome-Ext, ~390 Prompts (API oeffentlich)'; Url='https://promptstorm.app' }
+        @{ Group='signup'; Name='PI Prompts - Chrome-Ext, Prompt-Library + JSON-Import/Export'; Url='https://chromewebstore.google.com/detail/pi-prompts-%C2%B7-prompt-libra/pkpcekmmpgpaiedfchfdmcimogogbeje' }
+        @{ Group='signup'; Name='Awesome Prompts - Chrome-Ext, Sidebar + {{Platzhalter}}'; Url='https://awesomeprompts.io' }
+        @{ Group='signup'; Name='Pretty Prompt - Prompt-Refiner/-Optimierer (Chrome-Ext)'; Url='https://www.pretty-prompt.com' }
+        @{ Group='signup'; Name='SpacePrompts - Prompt-Manager + Enhance + API (Pro/Team fuer API)'; Url='https://www.spaceprompts.com' }
+        @{ Group='signup'; Name='Promptly (promptly.fyi) - Optimizer + Manager + Konversations-Export'; Url='https://www.promptly.fyi' }
         @{ Group='signup'; Name='Hugging Face: Prompt-Datensaetze'; Url='https://huggingface.co/datasets?search=prompt' }
         @{ Group='paid';   Name='PromptBase - Prompt-Marktplatz (kaufen/verkaufen, text+bild+video)'; Url='https://promptbase.com' }
         @{ Group='paid';   Name='PromptPerfect - Prompt-Verbesserer + Bibliothek (Abo)'; Url='https://promptperfect.jina.ai' }
@@ -20406,6 +23507,7 @@ Export-ModuleMember -Function `
     Get-SysPilotHerbertFullscreen, Set-SysPilotHerbertFullscreen, `
     Get-SysPilotOptionalExtras, Show-SysPilotHerbertOnboarding, `
     Get-SysPilotLocalSkills, Find-SysPilotSkillsRemote, Install-SysPilotSkill, `
+    Get-SysPilotSkillsCatalogAll, Find-SysPilotSkillsCatalogFilter, `
     Read-SysPilotAiAssistConfig, Write-SysPilotAiAssistConfig, `
     Protect-SysPilotSecret, Unprotect-SysPilotSecret, `
     Get-SysPilotKiClientApps, Install-SysPilotKiClientApp, Show-SysPilotKiClientsMenu, `
@@ -20427,8 +23529,20 @@ Export-ModuleMember -Function `
     Get-SysPilotHerbertPermissionOverride, Set-SysPilotHerbertPermissionOverride, `
     Test-SysPilotKiPermission, Show-SysPilotHerbertPermissions, Show-SysPilotHerbertExtensions, `
     Get-SysPilotHerbertChatDir, Save-SysPilotHerbertChat, Get-SysPilotHerbertChats, `
-    Show-SysPilotHerbertChatsWindow, `
+    Show-SysPilotHerbertChatsWindow, ConvertTo-SysPilotChatHtml, Export-SysPilotChatToDocx, Export-SysPilotChatToPdf, `
+    Get-SysPilotUserPrompts, Save-SysPilotUserPrompt, Remove-SysPilotUserPrompt, Show-SysPilotPromptSaveDialog, `
+    Show-SysPilotSettingsWindow, Get-SysPilotThemeMap, `
     Read-SysPilotHerbertChat, Remove-SysPilotHerbertChat, `
+    Get-SysPilotHerbertChatMeta, Set-SysPilotHerbertChatMeta, Get-SysPilotHerbertChatFolders, `
+    Get-SysPilotChatSmartTags, Get-SysPilotHerbertChatText, Expand-SysPilotChatMentions, `
+    Get-SysPilotChatActionHints, `
+    Show-SysPilotChatContextPicker, Register-SysPilotUserPromptUse, `
+    Get-SysPilotPromptTemplateVars, Resolve-SysPilotPromptVars, `
+    Show-SysPilotPromptVarsDialog, Resolve-SysPilotPromptVarsInteractive, `
+    Get-SysPilotTextProfiles, Invoke-SysPilotTextProfile, Show-SysPilotPromptScore, `
+    Set-SysPilotUserPromptFav, Export-SysPilotUserPrompts, Import-SysPilotUserPrompts, `
+    Get-SysPilotHerbertPromptChains, Save-SysPilotHerbertPromptChain, `
+    Remove-SysPilotHerbertPromptChain, Show-SysPilotHerbertPromptChainsWindow, `
     Get-SysPilotHerbertAgents, Get-SysPilotHerbertAgent, Save-SysPilotHerbertAgent, `
     Remove-SysPilotHerbertAgent, Get-SysPilotHerbertAgentMemories, `
     Add-SysPilotHerbertAgentMemory, Remove-SysPilotHerbertAgentMemory, `
@@ -20450,7 +23564,7 @@ Export-ModuleMember -Function `
     Remove-SysPilotKnowledgeEntry, Find-SysPilotKnowledgeEntries, Get-SysPilotKnowledgePromptBlock, `
     Get-SysPilotKnowledgeConfig, Set-SysPilotKnowledgeConfig, Sync-SysPilotKnowledge, `
     Show-SysPilotKnowledgeMenu, Show-SysPilotKnowledgeJoinWizard, Show-SysPilotKnowledgeOwnerSetup, `
-    Get-SysPilotPromptBibliothek, Get-SysPilotImportedPrompts, Get-SysPilotPromptQuellen, Show-SysPilotPromptBibliothek, Show-SysPilotPromptQuellen, Show-SysPilotPromptPickerWpf, `
+    Get-SysPilotPromptBibliothek, Get-SysPilotImportedPrompts, Get-SysPilotPromptQuellen, Show-SysPilotPromptBibliothek, Show-SysPilotPromptQuellen, Show-SysPilotPromptPickerWpf, Show-SysPilotPromptRefiner, `
     Get-SysPilotMetasploitStatus, Show-SysPilotMetasploitMenu, `
     Get-SysPilotGuideLinks, Show-SysPilotGuideLinks, Show-SysPilotAnleitungenMenu, `
     Get-SysPilotAndroidFlashTools, Show-SysPilotAndroidFlashMenu, `

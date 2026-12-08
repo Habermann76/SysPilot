@@ -97,7 +97,95 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
 - Nicht verwenden: Simultanes $args +=-Füllen
 
 ## Aktuelle Version
-- **0.9.6.6** ist der aktuelle Stand (neu: **OneAIAPIKey +
+- **0.9.6.7** ist der aktuelle Stand (Release: **MCP-Haertung**
+  — streamable-http-Timeout-Fix via HttpClient+fruehem Abbruch,
+  Katalog-Warmup im Hintergrund-Job statt UI-Blockade,
+  Registry/Smithery/awesome-Disk-Cache (24h/12h), Katalog-Dedupe
+  ~1.935 Server, Kategorie-Filter mit Zehlern,
+  `Resolve-SysPilotMcpInstallTarget`-Registry-Fallback fuer
+  GitHub-Katalog-Installationen, Tools-Cache 30min; **Chat-Fixes**
+  — `-Last 1`-Runspace-Leak-Fix in 3 Polls (Herbert-Fenster,
+  Herbert-API, GUI), Timer-Tick try/catch + ScriptStackTrace-
+  Logging; **Proaktive Chat-Aktionen** —
+  `Get-SysPilotChatActionHints` (~30 Keyword-Regeln DE/EN)
+  zeigt Uebernehmen-Buttons SOFORT unter der Nachricht in
+  beiden Chat-UIs, System-Prompt fordert AKTION-Marker;
+  **GUI-Cleanup** — CareCenter komplett entfernt (BtnCare,
+  Toolbox, Menue, Tool-Case), DL-Suche + App-Suche aus der
+  Haupt-GUI ins SoftwareCenter (eigene Toolbar-Buttons
+  `BtnDlFind`/`BtnAppSearch`); **PC-Werkstatt** —
+  WiseCare365-inspirierte 6-Tab-Suite `modules/PcSuite.psm1`,
+  Tool-Key `pcsuite` in allen 3 Oberflaechen; **CareCenter-WPF
+  verworfen** — siehe „CareCenter-WPF: FEHLSCHLAG" unten);
+- **PC-Werkstatt (0.9.6.7)** — `modules/PcSuite.psm1`:
+  WiseCare365-inspirierte 6-Tab-Suite (Pruefen mit Score, Bereinigen
+  mit 27 Zielen + Groessen-Analyse, Optimieren mit Game-Boost/chkdsk,
+  Privatsphaere mit Freiraum-Wipe, Ueberwachen mit Live-Prozessen,
+  Werkzeuge mit BigFile-Finder + Duplikatsucher + Registry-Backup +
+  Wiederherstellungspunkte). Tool-Key `pcsuite` in allen 3 Oberflaechen
+  (Menu `-Tool pcsuite`, GUI-Button `BtnPcSuite`, Toolbox-Eintrag).
+  WPF-Fenster komplett in Code (3 XAML-Hierarchiestrings).
+  **Fallen (verbindlich):** `TrimEnd(':','\\')` crasht PS5.1 →
+  `TrimEnd([char[]]@(':','\'))`; XAML: kein `&` unescaped, kein
+  `Width`-Attribut auf `<Setter>`, ListView braucht
+  `</ListView.View>`-Close-Tag (nicht `</GridView.View>`),
+  `View="Details"` als Attribut ist ungueltig → Child-GridView reicht;
+  `Get-SysPilotPrivacyEraseTargets` gibt Hashtables → `$t['Id']`
+  nicht `$t.Id`. Skills-Katalog: `Get-SysPilotSkillsCatalogAll` lädt
+  19.999 Skills aus skills.sh-Sitemap (7-Tage-Cache);
+  `Get-SysPilotMcpAutoCategory` klassifiziert MCP-Server
+  (15 Kategorien) — beides in AiAssist/McpClient.
+- **CareCenter-WPF: FEHLSCHLAG, verworfen (0.9.6.7)** —
+  `modules/CareCenterWpf.psm1` + neue Utilities in
+  `modules/CareCenter.psm1` sind **toter Code**: Alle
+  Einstiegspunkte wurden entfernt (GUI-Button `BtnCare`,
+  Toolbox-Eintrag, Konsolen-Menuepunkt, `-Tool carecenter`-Case).
+  Die Dateien bleiben nur als Referenz/Baustelle liegen —
+  NICHT reaktivieren ohne den Closure-Befund zu beachten.
+  Grund des Scheiterns: **CareCenter war ein WPF-in-Code-
+  Page-Rebuild** (5 Kategorien, ~40 Karten) — die Klick-Handler
+  haben nie funktioniert. Siehe „CareCenter-Fallen" unten.
+  `Show-SysPilotCareCenter` (Konsolen-CareCenter in
+  CareCenter.psm1) bleibt erreichbar falls noetig.
+  **CareCenter-Fallen (verbindlich, 0.9.6.7):**
+  - **GetNewClosure in Helper-Funktionen ist kaputt:**
+    `Add-CcButton` (Helper) rief `.GetNewClosure()` auf — die
+    Closure captured den Scope der HELPER-Funktion, nicht den
+    der aufrufenden Page-Funktion → alle `$lv`/`$st`-Locals in
+    Handlern waren `$null`. Selbst `Get-Variable -Scope 1`-
+    Injection half nicht: `& $sb` UND `. $sb` sehen Caller-
+    Locals NICHT ueber die Session-State-Grenze (Closure lebt
+    in dynamischem Modul). **Regel: GetNewClosure IMMER in
+    der Scope aufrufen, die die Variablen besitzt** — bei
+    Helper-basiertem UI-Code heisst das: Closures am Call-Site
+    erzeugen (`{...}.GetNewClosure()` als Argument), nie im
+    Helper. Der PC-Werkstatt-Ansatz (XAML-Hierarchiestringe +
+    `$fc`-Hashtable-State) funktioniert, weil er genau das
+    macht.
+  - WPF-Closures: Variablen die Button-Scriptbloecke nutzen muessen
+    VOR dem Add_CcButton-Aufruf existieren (GetNewClosure bindet den
+    Scope zum Erstellungszeitpunkt — z.B. `$lv3` vor Buttons).
+  - `Registry::HKCR` existiert nicht als PSDrive → Pfade als
+    `HKEY_CLASSES_ROOT\...` mit `Registry::`-Praefix aufrufen;
+    `(Get-Item "Registry::$p").GetValue('')` fuer Default-Wert.
+  - `HKEY_CLASSES_ROOT\*\shell` als Get-ChildItem-Pfad enumeriert
+    ZEHNTAUSENDE HKCR-Keys → CareCenter haengt ewig. Nur explizite
+    Unterbaeume (Directory/Folder/Drive/AllFilesystemObjects/lnkfile
+    etc.) scannen.
+  - `-replace 'a','b'` in Hashtables braucht `$(...)`-Klammern
+    (Komma parsed sonst als Hashtabellen-Trenner).
+  - **Return-Pollution (verbindlich):** PowerShell-Funktionen geben
+    ALLE uncaptured Outputs zurueck. Ein WPF-Content-Control zeigt
+    bei `Object[]` den Text „Object Array" — Therefore Builder-Outputs
+    IMMER mit `| Out-Null` unterdruecken (`Build-CcXPage ... | Out-Null`),
+    nie das Roh-Array an `.Content` zuweisen. Gleiches gilt fuer
+    Helper wie `Add-CcButton`, die Controls zurueckgeben.
+  - Autostart-Deaktivierung: JSON-Store `%LOCALAPPDATA%\SysPilot\
+    cc-disabled-startup.json` via Get-CcDisabledStartupStore
+    (add/remove/read); Startup-Ordner via `.disabled`-Rename.
+  - Checkup-Zeitplan: Scheduled Task importiert CareCenterWpf.psm1
+    direkt + schreibt Get-CcCheckupItems nach checkup-last.txt.
+- **0.9.6.6** ist der bisherige Stand (neu: **OneAIAPIKey +
   OpenCode** — KiAction 'oneai-opencode-setup' schreibt
   opencode.json mit 19 Modellen (8 Uncensored), reasoning:false-
   Fix, Key-Seiten-Öffnung; OpenCode im ki-apps-Katalog +
@@ -624,6 +712,16 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
   ggf. unter „Weitere anzeigen".
 
 ### Bewährte Methoden (verbindlich für alle neuen Features)
+- **Erfolgreiche Methoden dokumentieren (verbindlich, 0.9.6.7):**
+  Jede Methode/Technik, die im Projekt **nachweislich funktioniert**
+  (verifiziert durch Test oder reale Nutzung — z.B. Docx-via-ZipArchive,
+  headless-Edge-PDF, CRX-Extraktion, Cursor-Pagination-API, Windows-API-
+  Tricks, ConPTY-Fixes), MUSS als Regel in **AGENTS.md** (detailliert,
+  mit Datei/Funktion) UND in **.clinerules** (kurz, verbindlich)
+  vermerkt werden — inklusive der Fallen, die dabei aufgetreten sind.
+  Ziel: Wissen überlebensfähig machen, damit KI-Modelle dieselben
+  erprobten Wege nehmen statt sie neu zu erraten. Gleiches gilt für
+  als falsch erkannte Ansätze („NIEMALS X"-Regeln).
 - **GUI-Toolbox-Buttons**: `Get-SysPilotToolbox` (Toolbox.psm1) ist die
   EINZIGE Quelle für GUI-Toolbox-Buttons — `SysPilot-GUI.ps1` generiert
   sie automatisch nach Kategorie. Ein neuer Toolbox-Eintrag mit `Key`
@@ -1099,7 +1197,35 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
   browseros-neo. `Invoke-SysPilotMcpRpc` = Dispatcher stdio
   (`Invoke-SysPilotMcpStdioRpc`, Server pro Aufruf) vs. alles andere
   = streamableHttp (`Invoke-SysPilotMcpHttpRpc`, initialize->session-
-  id->Request, JSON+SSE). **PS5.1-Falle**: `ProcessStartInfo.
+  id->Request, JSON+SSE). **HTTP-Fix (0.9.6.7)**: IWR hat bei
+  streamable-http gehaengt (SSE-Stream bleibt offen) ->
+  `Invoke-SysPilotMcpHttpPost` (HttpClient, harter Timeout,
+  inkrementelles Lesen, frueher Abbruch sobald die gewuenschte
+  JSON-RPC-id als komplette `data:`-Zeile geparst ist;
+  `-NoBody` fuer Notifications). **Katalog-Cache (0.9.6.7)**:
+  `%LOCALAPPDATA%\SysPilot\mcp-catalog-cache.json` — pro Key
+  (registry/smithery/awesome/registryAll) Items+Fetched+Category;
+  `Get/Set-SysPilotMcpCatalogCached/Entry`, TTL 12h (registryAll
+  24h), nur leere Queries cachen (Suchen bleiben live).
+  `Get-SysPilotMcpRegistryAll` = komplette Registry-Pagination
+  (~1900 Server, ~3min) — wird vom GUI-Warmup-Job beim Start
+  (15s verzoegert, `SysPilot-GUI.ps1` vor ShowDialog) sowie vom
+  'Alle Remote'-Button genutzt; **'Alle Remote'-Button (0.9.6.7)**
+  laedt Registry+Smithery+awesome jetzt komplett im Hintergrund-Job
+  (vorher nacheinander auf dem UI-Thread → GUI-Optik haengt),
+  Cache-Checks gelockert auf `Count -gt 0` (Teil-Caches OK statt
+  Live-Fetch), Doppel-Klick-Guard. **Install-Fallback (0.9.6.7)**:
+  `Resolve-SysPilotMcpInstallTarget` — Katalog-Eintraege ohne
+  Direkt-Install (`Package`-Feld, z.B. GitHub-Repo-Eintraege wie
+  chrome-devtools-mcp) werden ueber die offizielle Registry
+  namentlich aufgeloest (`npx -y <pkg>`) statt „Kein Direkt-Install"
+  zu zeigen; bei Registry-Treffern wird der Package-Name fuer den
+  npx-Start verwendet. Manager-Fenster
+  `applyMcpView` hat Reentrancy-Guard + Kategorie-Signatur
+  (ItemsSource-Reset feuerte sonst SelectionChanged-Endlosschleife
+  = Dauer-Ladekreis). Dedupe in `mergeMcpRemote` per
+  RemoteUrl/Package/RepoUrl (Registry-Kurznamen kollidieren:
+  'mcp','server' u.ae.). **PS5.1-Falle**: `ProcessStartInfo.
   ArgumentList` existiert in .NET Framework NICHT -> `Arguments`-
   String mit eigenem Quoting verwenden. `Get-SysPilotMcpTools` =
   tools/list mit 10-Min-Cache (Datei `%TEMP%\syspilot-mcp-tools.json`,
@@ -1229,6 +1355,206 @@ Statuskonsole live? Modul-Links hinterlegt? Herbert-Vorschläge
 modulspezifisch? User-Schritte via StepGuide? Aktionen anklickbar?
 Wenn nein → Lücke schließen, bevor als fertig gilt.
 
+### 7. Herbert-Chat-UI (0.9.6.7, verbindlich)
+- **Rechtsklick auf ChatBox** = minimales Kontextmenü: „Kopieren"
+  (Auswahl, sonst ganzer Chat) + „Alles kopieren" — bewusst KEIN
+  Ausschneiden/Einfügen (read-only RichTextBox, Buttons werden über
+  `_herbChatBtns`-Bounds-Test geklickt).
+- **Utility-Buttons** unten in der Eingabezeile: `BtnCopyLast`
+  (letzte Antwort → `$script:_herbLastAnswer` → Clipboard),
+  `BtnSaveChat` (SaveFileDialog → ganzer Dokument-Text via
+  `TextRange(ContentStart,ContentEnd)` → UTF-8-Datei).
+- **Antwort-Aktionsleiste** (`$addAnswerActions`, Devin-Style): unter
+  jeder Herbert-Antwort ein WrapPanel mit Kopieren / Wiederholen
+  (`$script:_lastQ` → `$send`) / Zitieren (Antwort als `>`-Block in
+  `TxtInput`). Buttons IMMER in `$script:_herbChatBtns` registrieren,
+  sonst sind sie im read-only ChatBox nicht klickbar.
+
+### 8. Chat-Organisation & Prompt-Ketten (AI-Toolbox-Style, 0.9.6.7)
+- **Metadaten-Store** `herbert-chat-meta.json` (chatId → folder/tags/
+  bookmark) via `Get/Set-SysPilotHerbertChatMeta`,
+  `Get-SysPilotHerbertChatFolders`. Set räumt Meta-Einträge toter
+  Chat-IDs automatisch auf — NIEMALS Meta für nicht-existente Chats
+  setzen (wird sofort gelöscht).
+- **`Show-SysPilotHerbertChatsWindow`**: Volltextsuche (Titel +
+  komplette Nachrichten via `$chatHaystack`), Ansicht-Filter
+  (Alle/Ohne Ordner/Nur Lesezeichen/je Ordner), Checkbox-Massen-
+  auswahl (`$checkedIds`/`$targetIds`), Export MD/TXT/JSON (einzeln
+  via SaveFileDialog, Massen via FolderBrowserDialog —
+  `System.Windows.Forms` in Add-Type nicht vergessen), Ordner-
+  Zuweisung per InputBox, Lesezeichen-Toggle, Meta-Cleanup nach
+  Löschen. Dunkle ComboBox-Template (ComboDarkToggle) ist Pflicht,
+  sonst unlesbares Dropdown.
+- **Prompt-Ketten** `herbert-prompt-chains.json` via
+  `Get/Save/Remove-SysPilotHerbertPromptChain` +
+  `Show-SysPilotHerbertPromptChainsWindow` (Editor = Name +
+  ein Prompt pro Zeile, `-OnRun`-Callback). Button `BtnChains` im
+  Assistant; `$st.chain` (Hashtable in `$st` — referenziert über
+  Handler-Scopes hinweg) steuert Queue: Poll-Handler sendet nach
+  jeder erfolgreichen Antwort automatisch den nächsten Schritt
+  (`& $send` mit `TxtInput.Text`), bei Fehler Abbruch + System-msg.
+  Chain-State wird in `$newChat`/`$loadChat` zurückgesetzt.
+- **Eingabe-Leiste (unter TxtInput):** `BtnAttach` (+, ContextMenu:
+  Bild Datei/Clipboard via `$addImageMsg`+`pendingImages`, Textdatei
+  ≤150KB + Ordner-Dateiliste ≤300 Dateien werden als `[Datei:]`/
+  `[Ordner:]`-Block ins Eingabefeld eingefügt), `BtnCmds` (Befehle =
+  `!/`-Shortcuts als ContextMenu ins Feld), `BtnSkills` (= BtnManager).
+  `Prompts`/`Ketten` sitzen seit 0.9.6.7 direkt LINKS vom Eingabefeld
+  (DockPanel im Bottom-StackPanel) — Button-Namen unverändert,
+  `$fc`-FindName-Liste um BtnAttach/BtnCmds/BtnSkills ergänzt.
+- **Prompt-Speicher + Refiner im Chat (0.9.6.7):** eigene Prompts in
+  `%LOCALAPPDATA%\SysPilot\herbert-user-prompts.json` (`Get-/Save-/
+  Remove-SysPilotUserPrompt`, Category='__user:<name>' → Picker zeigt
+  'Meine: <name>' als eigene Kategorie, Upsert per Id). Rechtsklick:
+  Prompt-Picker → 'In Kategorie speichern...' (Dialog
+  `Show-SysPilotPromptSaveDialog`, editierbare Kategorie);
+  Herbert-Eingabefeld → 'Markierten Text...' (SelectedText)
+  / 'Gesamte Eingabe...' / 'Eingabe verbessern (KI-Refiner)...'
+  (`Show-SysPilotPromptRefiner`, Markierung hat Vorrang, Ergebnis
+  wird als Markierung zurueckgeschrieben); Herbert-Chat →
+  'Markierten Text...' (`ChatBox.Selection.Text`, Rollen-Praefix
+  gestrippt) / 'Nachricht unter Cursor...' (Paragraph via
+  InputHitTest) / 'Letzte Herbert-Antwort...'. Menues enthalten
+  zusaetzlich Kopieren/Einfuegen (Bild-Clipboard haengt an wie
+  Strg+V) und 'Prompt aus Bibliothek einfuegen...' (Picker,
+  SelectedText ersetzt Markierung). Gleiches Kontextmenue am
+  Hauptfenster-KI-Input (`KiChatInput` in SysPilot-GUI.ps1).
+  **MCP-Tool-Calls im Herbert-Fenster:** `$runMcpTool` (Permission
+  via Test-SysPilotKiPermission, ask->MessageBox, deny->Block) +
+  Start-Job der alle Module importiert + DispatcherTimer; Buttons
+  als WrapPanel/BlockUIContainer (Mapping ueber
+  Find-SysPilotMcpToolDef -OpenAiName). **+ Menue** hat zusaetzlich
+  'Beliebige Datei...' (kind 'any'): Pfad+Groesse als
+  [Datei:]-Block, bei Archiven (zip/apk/jar/docx/xlsx/...) die
+  ersten 40 Zip-Eintraege als Inhaltliste.
+  **PS5.1-Falle (verbindlich):** `ConvertFrom-Json` gibt JSON-Arrays
+  in Pipeline-Position als EIN Objekt aus — `@(pipeline|ConvertFrom-
+  Json)` liefert ein Element das selbst Object[] ist (serialisiert
+  als {"value":[...],"Count":N}); `| Where-Object` dahinter filtert
+  das Array als Ganzes. Fix: erst `@((...|ConvertFrom-Json))`
+  materialisieren, dann filtern. Und: `$list | ConvertTo-Json` mit
+  1 Element schreibt OBJECT statt Array — Leser muessen beides
+  akzeptieren.
+- **Settings-Fenster (0.9.6.7):** `Show-SysPilotSettingsWindow`
+  (BtnSettings in der Herbert-Leiste) — Tabs Skins (live anwenden
+  via Apply-SysPilotHerbertSkin -HerbertWin, Ordner), Addons
+  (.psm1-Liste/Loeschen/Ordner, 'neuer Chat noetig'), Hilfe&KI
+  (HERBERT-ADDONS.md oeffnen + Skin-/Addon-Generierungs-Prompts
+  kopieren). **SysPilot-Skin:** `Get-SysPilotThemeMap` (Hex->Hex-
+  Map aus aktivem Skin) wird in SysPilot-GUI.ps1 VOR
+  XamlReader.Load per String.Replace auf das XAML angewendet —
+  EIN Skin fuer Herbert + Hauptfenster; Statusfarben bleiben.
+- **Vollbild-Fix (0.9.6.7):** `WindowState='Maximized'` VOR `Show()`
+  griff auf manchen Setups (Owner/Topmost/Manual-Position) nicht —
+  fsMode setzt es jetzt im `Add_Loaded`-Handler (Handle existiert),
+  BtnFs-Toggle hat Win32-Fallback `SysPilotWin32::ShowWindow(hwnd,3)`.
+  NIE `Stop-Process` auf Browser-/Fensternamen als Fallback.
+- **Chat-Export** (Chats-Fenster, `CmbFmt`): Markdown (YAML-
+  Frontmatter + Rollen), Text, HTML (`ConvertTo-SysPilotChatHtml` —
+  5 Presets minimal/student/developer/research/professional,
+  druckfertig), PDF (`Export-SysPilotChatToPdf` — headless
+  Edge/Chrome `--print-to-pdf`, Start-Process + Polling bis ~15s,
+  NICHT `& $exe` (GPT-Prozess detached, Datei kommt async);
+  KEIN Stop-Process auf Browser-Namen — würde User-Edge killen!),
+  DOCX (`Export-SysPilotChatToDocx` — echtes OOXML ohne Word:
+  ZipArchive baut [Content_Types].xml + _rels/.rels +
+  word/document.xml; Titel=Title-Style, Rollen=fetter cyan-Label,
+  ```-Blöcke=Consolas. FALLE: Add-Type braucht
+  System.IO.Compression UND .FileSystem — ohne erstere fehlt
+  ZipArchiveMode), JSON. Massen-Export fängt Fehler pro Chat ab.
+  PDF-Fallback: HTML mit .html-Endung + Fehlermeldung.
+- **Smart-Tags + Notizen + #tag-Suche (0.9.6.7):**
+  `Get-SysPilotChatSmartTags` (lokaler Keyword-Klassifikator,
+  DE/EN, max. 3 Tags: code/write/recherche/media/sys/business/
+  lernen/planung/uebersetzen/daten — kein Upload, kein KI-Call),
+  gecacht in `$script:_smartTagCache` pro Chat-Mtime über
+  `$getChatTags`-Scriptblock (zeigt manuelle Meta-Tags + Smart-
+  Tags als `#tag` im Listeneintrag). `#<tag>` in der Suche
+  filtert auf Smart+manuelle Tags statt Volltext. `Note`-Feld in
+  `herbert-chat-meta.json` (Get/Set-Meta), BtnNote im Chats-
+  Fenster (Massen-Notiz für selektierte Chats), ✎-Anzeige.
+- **@@-Kontext-Erwähnungen (0.9.6.7):** `@@<chatId>` im
+  Eingabefeld → `Expand-SysPilotChatMentions` ersetzt es für den
+  Prompt durch `[KONTEXT-CHAT: ...]`-Blöcke (max. 40 Nachrichten,
+  je 2500 Zeichen); Anzeige bleibt der saubere Resttext ($qDisp),
+  gesendet wird $qSend. `Show-SysPilotChatContextPicker` =
+  Mini-Dialog zum Chat-Suchen/Einfügen (Sender-Id ≥6 Zeichen).
+- **Audio-Benachrichtigung (0.9.6.7):** `SystemSounds.Asterisk`
+  nach jeder Herbert-Antwort (Config `NotifySound` in
+  ai-assist.json, `!/ton an|aus` schaltet um).
+- **Prompt-Nutzungsstatistik (0.9.6.7):** eigene Prompts
+  (`herbert-user-prompts.json`) bekommen `uses`/`lastused` via
+  `Register-SysPilotUserPromptUse` (beim 'Verwenden' im Picker,
+  `$p.UserId`); `Get-SysPilotUserPrompts` liefert Uses/LastUsed
+  und hängt ` [xN]` an den Title (ACHTUNG: Title landet so im
+  Picker — beim Speichern unter neuem Titel nicht übernehmen).
+- **'Springe zu'-Navigation (0.9.6.7):** `$cmbJump` ComboBox
+  über dem Eingabefeld (äußere WrapPanel, Insert(1,...)) —
+  sammelt eigene ('Du')-Nachrichten als ComboBoxItem mit
+  `Tag=Block-Index` ($st.jumpMsgs parallel, Reset in
+  $loadChat/$newChat); SelectionChanged → `Blocks[idx].
+  BringIntoView()`. FALLE: $cmbJump wird NACH $addMsg definiert —
+  in $addMsg-Tracking `if ($cmbJump)`-Guard Pflicht (sonst
+  StrictMode-Abbruch).
+
+### 9. Prompt-Bibliothek: Extension-Ernte & Refiner (0.9.6.7)
+- **`EXT-PROMPTS.json`** (Repo-Wurzel, ~3MB): statisch gebündelte
+  Prompts aus Chrome-Extensions. Gruppen: `promptstorm` (337),
+  `piprompts` (94), `awesomeprompts` (8), `promptlyweb` (940 unique
+  aus promptly.fyi `/api/prompts-s3` Cursor-Pagination geerntet —
+  Felder title/text/src; Titel = Kategorie + erster Satz-Anfang,
+  Dedup nach lowercase-Titel, längerer Text gewinnt),
+  `bananagm` (401 = 304 CRX-Katalog aus `scripts/catalog/prompts-0X-*.js`
+  + `default-prompts.js` via Node-Extraktor mit Bracket-Matching,
+  `locales.en/de.title/prompt` + 63 Put!-Galerie via Supabase-Edge-
+  Function `make-server-a3aabc1b/gallery` anon-key + 34 KONMARI via
+  `konmari-prog.github.io/konmariprompt/prompts.json`; HTML-Strip +
+  Dedup). Importer
+  `Get-SysPilotImportedPrompts` (~Zeile 20995) mappt Gruppen auf
+  Kategorien `__promptstorm`/`__piprompts`/`__awesomeprompts`/
+  `__promptlyweb`/`__bananagm`/`__prompttrove` (4.119 unique aus
+  PromptTrove Public-API geerntet, Felder title/text/category) —
+  neue Gruppen MÜSSEN auch in den
+  `$catLabels`/`$special`/`$ordered`-Listen des Pickers
+  (~Zeile 11859) eingetragen werden, sonst unsichtbar.
+  **Stand: 10.700+ Prompts in 10 Gruppen.**
+- **Prompt-Refiner** `Show-SysPilotPromptRefiner` (Pretty-Prompt-
+  Style): WPF-Fenster, Job-basiert (`Start-Job` + DispatcherTimer,
+  UI bleibt frei), nutzt `Invoke-SysPilotAiChat` mit festem
+  Prompt-Engineer-Systemprompt. Gibt verbesserten Prompt als
+  Rückgabewert zurück (`ShowDialog` + `$script:_refinerResult`).
+  Button `BtnRefine` im Prompt-Picker; KiAction `prompt-refine`.
+- **Prompt-Variablen** (AIPRM-Style): `{{var}}` und
+  `{{var:opt1|opt2}}` in eigenen Prompts; beim Einfügen
+  (Picker/Bibliothek, Rechtsklick-Einfügen, Ketten-Queue) fragt
+  `Resolve-SysPilotPromptVarsInteractive` die Lücken per Mini-Dialog
+  ab ($null = Abbruch). Helper: `Get-SysPilotPromptTemplateVars`,
+  `Resolve-SysPilotPromptVars` (~Zeile 9726).
+- **`!/score`** Prompt-Bewertung (Klarheit/Kontext/Format) als
+  KI-Job im Chat; generischer `Start-Job`-Runner für `!/`-Befehle.
+- **Schreib-Profile** (PromptDC-Style): `Get-SysPilotTextProfiles`
+  (8 Profile: E-Mail/Kurz/Erklären/Code/Social…), Rechtsklick-
+  Submenü im Eingabefeld → Text umschreiben lassen.
+- **Eigene Prompt-Verwaltung**: `herbert-user-prompts.json` hat
+  `fav`/`uses`/`lastused`-Felder; Picker-Rechtsklick: Favorit
+  toggeln, Export (JSON/MD/CSV via `Export-SysPilotUserPrompts`),
+  Import (`Import-SysPilotUserPrompts`); `Set-SysPilotUserPromptFav`.
+- **Proaktive Aktions-Hinweise** `Get-SysPilotChatActionHints`
+  (~Zeile 9734): Keyword-Match der Nutzernachricht gegen den
+  Aktions-Katalog (~30 Regex-Regeln, DE/EN, max. 2 Treffer,
+  nur bekannte `Get-SysPilotKiActions`-IDs). Im Herbert-Chat UND
+  GUI-Ki-Chat werden passende „Uebernehmen"-Buttons SOFORT unter
+  der Nachricht gerendert — der User muss nicht erst nachfragen
+  oder auf `<<<AKTION:>>>`-Marker schwacher Modelle warten.
+  Zusätzlich fordert der `Get-SysPilotKiActionProtocol`-Prompt
+  das Modell explizit auf, passende Aktionen proaktiv zu bieten.
+- **Nicht erntebar** (User-Daten/Cloud-only, kein Bundle):
+  SpacePrompts (API Pro-only), Prompt Book (Supabase-Projekt tot),
+  Snack Prompt, Prompt Generator, AI-Prompt-Assistent, RCP,
+  Gemini Folders, Toolbox for Claude, MagicPrompt, AutoGPT,
+  AI Workspace Pro — allesamt persönliche Bibliotheken/Optimizer,
+  SysPilot-Refiner + Bibliothek deckt die Funktion ab.
+
 ## Netzwerk-Robustheit & TV/Mobil-Sideload (0.9.5.0, verbindlich)
 
 ### Instabile Netze (Hotspot/Mobilfunk)
@@ -1320,6 +1646,15 @@ Wenn nein → Lücke schließen, bevor als fertig gilt.
   eigene Assistenten `Show-SysPilotOmniRouteSetup` etc.,
   `routersync` = Gesamtmenü-Fallback). Detail-Ansicht mappt Key →
   Assistent; unbekannte Keys = saubere Fehlermeldung.
+- **SoftwareCenter-Toolbar (0.9.6.7)**: `BtnDlFind` + `BtnAppSearch`
+  in `Show-SysPilotUpdateCenterWindow` (SoftwareUpdateCenter.psm1,
+  XAML-Toolbar neben `BtnMore`, `$fc`-FindName-Liste, Click-Handler
+  ~Z.5046). Rufen `Show-SysPilotDownloadFinder`/`Show-SysPilotAppSearchWindow`
+  mit demselben Kontext wie die „Mehr"-Menue-Eintraege auf
+  (SmartDownload lazy-import, `-Owner $ucw`). DL-Suche/App-Suche
+  wurden aus der Haupt-GUI entfernt (Buttons, Handler,
+  Tastatur-Navigation) — leben jetzt NUR im SoftwareCenter +
+  Konsolen-Vollmenue.
 - **Bordansagen separat**: `Get/Set-SysPilotHerbertAnnouncementsEnabled`
   (Default = ProcessHints-Status), GUI `ChkKiAnn`, Konsole
   `kiannouncements`, KI-Menü `ansagen`. Branding `PILOT HERBERT -
@@ -1473,6 +1808,27 @@ Wenn GitHub MCP nicht funktioniert, nicht abbrechen: `scripts\github-fallback.ps
   nur an einer Stelle, wurde aber als Systemic-Risk dokumentiert.
 - **Module-Import-Warnung** "nicht genehmigte Verben" ist KOSMETISCH
   (PowerShell-Verbliste) - kein Handlungsbedarf, nicht mit Bugs verwechseln.
+- **Runspace/Async-Ergebnisse (`EndInvoke`, `Receive-Job`)**: Die
+  Output-Pipeline kann LECK-Objekte enthalten - jeder Helper-Aufruf in
+  `try { Func } catch {}` OHNE Zuweisung gibt dessen Return-Wert an den
+  Stream weiter (z.B. Usage-/Latency-/Cooldown-Helper in
+  `Invoke-SysPilotAiChat`). Ergebnis-Hashtables daher IMMER filtern und
+  das LETZTE nehmen: `$o | ?{$_ -is [hashtable]} | Select-Object -Last 1`.
+  `-First 1` griff frueher den Leak an und zeigte dessen `Error`-Feld als
+  "Fehler:" im Chat (Beobachtung 2026-12-08, "kein Positionsparameter
+  gefunden ... Herbert"). Gefixt in Herbert-Poll (AiAssist.psm1) +
+  Herbert-API `$finishChatAsync`; GUI-KiPoll nutzte bereits `-Last 1`.
+  Zusaetzlich wurde der gesamte GUI-`$kiPoll`-Tick-Body (Ergebnis-
+  Verarbeitung) in try/catch + `Write-SysPilotLog` mit
+  ScriptStackTrace gehaertet — vorher konnte ein Leak/Exception den
+  Tick still toeten.
+- **DispatcherTimer-Tick-Handler**: Der GESAMTE Tick-Body gehoert in
+  try/catch mit `Write-SysPilotLog "...: $($_.Exception.Message) |
+  $($_.ScriptStackTrace)"` - Tick-Exceptions werden vom WPF-Dispatcher
+  geschluckt (kein Crash, keine Fehlermeldung, nur fehlende Aktion).
+  Standard: Helper im try-Block aufrufen, Catch loggt + optional eine
+  sanfte Chat-/Status-Meldung. Nachruestung 2026-12-08: Herbert
+  `$poll`-Tick (AiAssist.psm1) + GUI `$kiPoll`-Tick (SysPilot-GUI.ps1).
 - **Deploy nach `C:\Program Files\SysPilot`** braucht Admin:
   `_sync_installed.ps1` oder einzelne `Copy-Item`; bei Devin-Sessions
   ohne Admin Rechte ueber `Start-Process -Verb RunAs` eskalieren

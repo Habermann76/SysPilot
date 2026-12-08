@@ -353,7 +353,7 @@ function Show-SysPilotMenu {
         @{ Label = 'TOOLBOX (alle Werkzeuge nach Kategorien)';     Color = 'Cyan';     Tag = 'toolbox' }
         @{ Label = 'SMART HEALTH MONITOR';                         Color = 'Cyan';     Tag = 'health' }
         @{ Label = 'ADVANCED DNS MANAGER';                         Color = 'Cyan';     Tag = 'dns' }
-        @{ Label = 'SYSTEMPFLEGE-CENTER (Registry-Cleaner, Shredder, Privacy-Erase, Disk, Timeline, Boot)'; Color = 'Yellow'; Tag = 'carecenter' }
+        @{ Label = 'PC-WERKSTATT (Pruefen, Bereinigen, Optimieren, Privatsphaere, Ueberwachen, Werkzeuge - WiseCare-Style)'; Color = 'Yellow'; Tag = 'pcsuite' }
         @{ Label = 'TWEAK-STUDIO (Registry-/Dienst-Tweaks, Kontextmenue, Favoriten, Backups)'; Color = 'Cyan'; Tag = 'tweakstudio' }
         @{ Label = 'REGISTRY-GALERIE (.reg-Dateien, Risiko-Scan, KI-Pruefung, Backup/Restore)'; Color = 'Magenta'; Tag = 'reggallery' }
         @{ Label = 'CLOUDFLARE (WARP 1.1.1.1, Tunnel, CF-Downloads)'; Color = 'Green'; Tag = 'cloudflare' }
@@ -935,7 +935,7 @@ function Invoke-SysPilotTool {
         'autooptimize' { Invoke-SysPilotAutoOptimize; Read-SysPilotChoice 'Weiter' | Out-Null; return }
         'dns'          { Show-SysPilotDnsWindow; Read-SysPilotChoice 'Weiter' | Out-Null; return }
         'cloudflare'   { Show-SysPilotCloudflareMenu; return }
-        'carecenter'   { Show-SysPilotCareCenter; return }
+        'pcsuite'      { Show-SysPilotPcSuite; return }
         'tweakstudio'  { Show-SysPilotTweakStudio; return }
         'reggallery'   { Show-SysPilotRegGallery; return }
         'health'       { Show-SysPilotHealthDashboard; Read-SysPilotChoice 'Weiter' | Out-Null; return }

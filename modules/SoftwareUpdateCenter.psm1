@@ -3752,6 +3752,8 @@ function Show-SysPilotUpdateCenterWindow {
       <Button x:Name="BtnAutoTask" Content="Auto-Update" ToolTip="Taegliche geplante Aufgabe an/aus"/>
       <Button x:Name="BtnFailed" Content="Fehlgeschlagene" ToolTip="Fenster mit fehlgeschlagenen Updates"/>
       <Button x:Name="BtnMore" Content="Mehr &#9662;" ToolTip="DL-Manager, volle App-Suche, App Store, Konsolen-Menue"/>
+      <Button x:Name="BtnDlSearch" Content="DL-Suche" ToolTip="Download-Suche (KI-Pseudo-Paketmanager): Download-Links ueber Paketmanager, Web-Kataloge, Suchmaschinen und Herbert-KI"/>
+      <Button x:Name="BtnAppSrch" Content="App-Suche" ToolTip="Programm-Suche in ALLEN Paketmanagern (winget/choco/scoop/npm/pip/dotnet/PSGallery) + SmartDownload Web/Katalog/Herbert - Treffer installierbar"/>
       <Button x:Name="BtnStopJob" Content="Stopp" ToolTip="Laufenden Job/Download abbrechen - erst sauber (Engine-Flag), nach 12s harter Kill" Visibility="Collapsed" FontWeight="Bold"/>
       <Button x:Name="BtnClose" Content="Schliessen" HorizontalAlignment="Right"/>
     </StackPanel>
@@ -3878,7 +3880,7 @@ function Show-SysPilotUpdateCenterWindow {
     $ucw = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader ([xml]$pxaml)))
     $script:ucWindow = $ucw
     $fc = @{}
-    foreach ($n in 'UpdList','StoreList','WebList','FilterBox','BtnScan','BtnAutoAll','BtnAutoTask','BtnFailed','BtnClose','BtnUpdSel','BtnUpdSearch','BtnPrefs','ModusBox','BtnWebOpen','BtnWebVer','BtnWebVerAll','BtnWebRss','BtnMore','StoreQuery','BtnStoreSearch','BtnStoreInstall','BtnStoreDl','BtnStorePage','BtnStoreAll','BtnStoreNone','BtnStoreMega','DCount','DHint','WName','WInfo','StatusText','ProgBar','LogBox','ResultList','BtnOpenLink','HerbBox','BtnStopJob') {
+    foreach ($n in 'UpdList','StoreList','WebList','FilterBox','BtnScan','BtnAutoAll','BtnAutoTask','BtnFailed','BtnClose','BtnUpdSel','BtnUpdSearch','BtnPrefs','ModusBox','BtnWebOpen','BtnWebVer','BtnWebVerAll','BtnWebRss','BtnMore','BtnDlSearch','BtnAppSrch','StoreQuery','BtnStoreSearch','BtnStoreInstall','BtnStoreDl','BtnStorePage','BtnStoreAll','BtnStoreNone','BtnStoreMega','DCount','DHint','WName','WInfo','StatusText','ProgBar','LogBox','ResultList','BtnOpenLink','HerbBox','BtnStopJob') {
         $fc[$n] = $ucw.FindName($n)
     }
     $fc.ucRows = @(); $fc.ucStoreRows = @(); $fc.ucStoreRemote = @(); $fc.ucBusy = $false
@@ -5041,6 +5043,24 @@ $oq.Enqueue([pscustomobject]@{Type='prog';Idx=1;Total=1;Name='';Kind='Install'})
                 Start-Process powershell.exe -ArgumentList '-NoExit','-NoProfile','-ExecutionPolicy','Bypass','-Command',$cmd
             }
         }
+    }.GetNewClosure())
+
+    # DL-Suche / App-Suche als eigene Toolbar-Buttons (aus Haupt-GUI hierher umgezogen)
+    $fc.BtnDlSearch.Add_Click({
+        $nm=''; $id=''
+        $u = $fc.UpdList.SelectedItem
+        if ($u) { $nm=[string]$u.Name; $id=[string]$u.Orig.Id }
+        else { $s = $fc.StoreList.SelectedItem; if ($s) { $nm=[string]$s.Name; $id=[string]$(if($s.Kind -eq 'winget'){$s.Orig.Id}else{$s.Orig.WingetId}) } }
+        try {
+            if (-not (Get-Command Show-SysPilotDownloadFinder -ErrorAction SilentlyContinue)) { Import-SysPilotModule -Name 'SmartDownload' -ErrorAction SilentlyContinue }
+            if (Get-Command Show-SysPilotDownloadFinder -ErrorAction SilentlyContinue) { Show-SysPilotDownloadFinder -AppName $nm -AppId $id -Owner $ucw -Title 'SysPilot - Download-Suche' }
+        } catch { & $setStatus "DL-Suche: $($_.Exception.Message)" '#FFFF5252' }
+    }.GetNewClosure())
+    $fc.BtnAppSrch.Add_Click({
+        try {
+            if (-not (Get-Command Show-SysPilotAppSearchWindow -ErrorAction SilentlyContinue)) { Import-SysPilotModule -Name 'SmartDownload' -ErrorAction SilentlyContinue }
+            if (Get-Command Show-SysPilotAppSearchWindow -ErrorAction SilentlyContinue) { Show-SysPilotAppSearchWindow -Owner $ucw -Title 'SysPilot - Programm-Suche' }
+        } catch { & $setStatus "App-Suche: $($_.Exception.Message)" '#FFFF5252' }
     }.GetNewClosure())
 
     # Web-Quellen-Handler

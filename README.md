@@ -1,4 +1,4 @@
-# SysPilot 0.9.6.6 beta — Dein intelligenter PC-Autopilot
+# SysPilot 0.9.6.7 beta — Dein intelligenter PC-Autopilot
 
 Kostenlose, offene Alternative zu Camomile Pro — aber cleverer und mit mehr Funktionen.
 Reines PowerShell, bewusst keine Electron-App: klein und schlank, ohne Telemetrie,
@@ -146,6 +146,32 @@ diese Seite hier der richtige Einstieg; die Notes sind für alle,
 die den Fortschritt von Version zu Version verfolgen wollen.
 
 ---
+
+## Version 0.9.6.7 beta
+
+### Was ist neu? (MCP-Haertung, proaktive Chat-Aktionen, PC-Werkstatt)
+
+- **MCP-Manager deutlich robuster**: „Alle Remote" lädt jetzt
+  Registry, Smithery und den awesome-GitHub-Katalog parallel
+  im Hintergrund — die Ansicht blockiert nicht mehr. Kataloge
+  werden 12–24h gecacht, ~1.935 Server ohne Duplikate mit
+  Kategorie-Filter.
+- **MCP-Server wie chrome-devtools-mcp installierbar**: Auch
+  Katalogeinträge ohne Direkt-Install werden jetzt über die
+  offizielle Registry aufgelöst und per `npx -y` eingerichtet.
+- **Chat-Fehler behoben**: Der „kein Positionsparameter
+  gefunden"-Fehler kam von Leak-Objekten in Job-Outputs —
+  alle Chat-Polls lesen jetzt das richtige Ergebnis, und
+  Timer-Fehler werden geloggt statt still verschluckt.
+- **Proaktive Aktions-Buttons**: Passt die Frage zu einer
+  SysPilot-Aktion, erscheint sofort ein Übernehmen-Button unter
+  der Nachricht — Herbert muss nicht erst nachfragen.
+- **PC-Werkstatt**: Neue 6-Tab-Systempflege-Suite im
+  WiseCare-Style (Prüfen, Bereinigen, Optimieren, Privatsphäre,
+  Überwachen, Werkzeuge) — in Vollmenü, GUI und Toolbox.
+- **GUI aufgeräumt**: Das verworfene CareCenter ist komplett
+  entfernt; DL-Suche und App-Suche liegen jetzt im
+  SoftwareCenter.
 
 ## Version 0.9.6.6 beta
 
