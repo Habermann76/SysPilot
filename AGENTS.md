@@ -447,6 +447,27 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
   Modell-Plan** `Get-SysPilotProviderModelPlan` +
   `Save-SysPilotUsableProvidersArtifact` → `usable-providers.json`
   mit model+models-Fallback-Kette in allen 4 Syncs;
+  **Router-Sync Provider-Sichtbarkeit (0.9.6.8-Baustelle)**:
+  OmniRoute-custom-nodes (`openai-compatible-chat-syspilot-*`)
+  bekommen von OmniRoute selbst KEINE Modelle —
+  `Sync-SysPilotOmniRouteModelSeeds` (AiAssist.psm1) seedet
+  `syncedAvailableModels` in `~/.omniroute/storage.sqlite`
+  direkt via better-sqlite3 (createRequire aus dem
+  omniroute-npm-Paket, Script `%LOCALAPPDATA%\SysPilot\
+  omniroute-model-seed.mjs`, Payload UTF8-ohne-BOM!);
+  Modell-Filter: chat-only, `^code-`, `^auto(:|$)`,
+  search/fetch/audio etc. raus. Slug-/Prefix-Aliase in
+  `Sync-SysPilotOmniRouteProviders`: `OneAIAPIKey`→Slug
+  `syspilot-oneaiapikey`, Prefix `oneaiapi` (sonst
+  `syspilot-oneaiapikeykey`) → /v1-IDs `oneaiapi/<modell>`.
+  FreeLLMAPI: `display_name` steuert die /v1-ID — Sync setzt
+  `<Provider> / <modell>` für alle `syspilot-sync:`-custom-Keys
+  (PATCH `/api/models/<id>` `{displayName}`), sonst erscheinen
+  Bare-Model-IDs ohne Providerbezug. `/api/keys` kann nach
+  vielen Writes eine verschachtelte Antwort liefern →
+  Flatten+Retry nötig. OmniRoute `/api/providers/<id>/sync-
+  models` ist für externen Zugriff unbrauchbar (401 — nur
+  interner Scheduler/CLI-Token).
   **0.9.5.0**: **Task-Manager**
   `ProcessManager.psm1` Key `procs` + Process-Explorer portabel;
   **Pilot Herbert (Flug 667)** = KI-Branding + Programm-Start-

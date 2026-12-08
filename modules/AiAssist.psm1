@@ -21535,6 +21535,100 @@ function Save-SysPilotUsableProvidersArtifact {
     } catch { return $null }
 }
 
+function Sync-SysPilotOmniRouteModelSeeds {
+    <# Seedet syncedAvailableModels fuer alle aktiven
+       openai-compatible-syspilot-*-Connections direkt in die
+       OmniRoute-SQLite (better-sqlite3 aus dem omniroute-Paket).
+       OmniRoutes eigene Model-Discovery liefert fuer custom
+       openai-compatible Nodes keine Modelle -> /v1/models
+       waere leer und die Provider unfindbar. #>
+    param(
+        [Parameter(Mandatory)][hashtable]$Providers,   # slug -> provider-object
+        [Parameter(Mandatory)][string]$BaseUrl,
+        [Parameter(Mandatory)][hashtable]$Headers
+    )
+    $log = @(); $seeded = 0; $modelCount = 0
+    $omniPkg = Join-Path $env:APPDATA 'npm\node_modules\omniroute\package.json'
+    if (-not (Test-Path $omniPkg)) { return @{ Ok=$false; Log=@('omniroute-Paket nicht gefunden'); Seeded=0; Models=0 } }
+    $db = @(
+        (Join-Path $env:USERPROFILE '.omniroute\storage.sqlite'),
+        (Join-Path $env:APPDATA 'omniroute\storage.sqlite')
+    ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+    if (-not $db) { return @{ Ok=$false; Log=@('storage.sqlite nicht gefunden'); Seeded=0; Models=0 } }
+    try {
+        $r = Invoke-RestMethod "$BaseUrl/api/providers" -Headers $Headers -TimeoutSec 15
+        $conns = @($r.connections)
+    } catch { return @{ Ok=$false; Log=@("GET /api/providers fehlgeschlagen: $($_.Exception.Message)"); Seeded=0; Models=0 } }
+    # Node-Script einmalig ablegen (better-sqlite3 via createRequire
+    # aus dem omniroute-Paket aufloesen - lauft unabhaengig vom cwd)
+    $scriptDir = Join-Path $env:LOCALAPPDATA 'SysPilot'
+    if (-not (Test-Path $scriptDir)) { New-Item -ItemType Directory -Force -Path $scriptDir | Out-Null }
+    $scriptPath = Join-Path $scriptDir 'omniroute-model-seed.mjs'
+    $nodeScript = @'
+import { createRequire } from 'node:module';
+import fs from 'node:fs';
+import path from 'node:path';
+const [,, payloadFile] = process.argv;
+const payload = JSON.parse(fs.readFileSync(payloadFile, 'utf8'));
+const require = createRequire(path.join(payload.pkgDir, 'package.json'));
+const Database = require('better-sqlite3');
+const db = new Database(payload.db);
+db.pragma('busy_timeout = 8000');
+const up = db.prepare("INSERT OR REPLACE INTO key_value (namespace,key,value) VALUES ('syncedAvailableModels',?,?)");
+const upd = db.prepare('UPDATE provider_connections SET synced_models_at=? WHERE id=?');
+const ts = new Date().toISOString();
+let n = 0;
+db.exec('BEGIN');
+try {
+  for (const s of payload.seeds) {
+    const entries = s.models.map(m => ({ id: m, name: m, source: 'auto-sync', apiFormat: 'chat-completions', supportedEndpoints: ['chat'], endpointCapabilitySource: 'defaulted' }));
+    up.run(s.provider + ':' + s.connectionId, JSON.stringify(entries));
+    upd.run(ts, s.connectionId);
+    n++;
+  }
+  db.exec('COMMIT');
+} catch (e) { db.exec('ROLLBACK'); throw e; }
+db.close();
+console.log('seeded=' + n);
+'@
+    Set-Content $scriptPath $nodeScript -Encoding ASCII
+    # Seeds sammeln: /models je Provider holen (Chat-Modelle only)
+    $seeds = @()
+    foreach ($slug in $Providers.Keys) {
+        $p = $Providers[$slug]
+        if (-not $p.BaseUrl -or -not $p.ApiKey) { continue }
+        $nodeId = "openai-compatible-chat-$slug"
+        $conn = @($conns | Where-Object { [string]$_.provider -eq $nodeId -and $_.isActive }) | Select-Object -First 1
+        if (-not $conn) { $log += "seed-uebersprungen (keine conn): $slug"; continue }
+        $ids = @()
+        try {
+            $h = @{}; $h.Authorization = "Bearer $($p.ApiKey)"
+            $burl = ([string]$p.BaseUrl).TrimEnd('/')
+            $resp = Invoke-RestMethod "$burl/models" -Headers $h -TimeoutSec 12
+            $raw = @(); if ($resp.data) { $raw = @($resp.data) } elseif ($resp -is [array]) { $raw = $resp }
+            $ids = @($raw | ForEach-Object { [string]$_.id } |
+                Where-Object { $_ -and ($_ -notmatch 'realtime|embedding|whisper|tts|audio|image|dall|moderation|search|fetch|^code-|^auto(:|$)') } |
+                Select-Object -First 300)
+        } catch { $log += "models-fehler $($p.Name): $($_.Exception.Message)"; continue }
+        if ($ids.Count -eq 0) { $log += "keine modelle: $($p.Name)"; continue }
+        $seeds += @{ provider=$nodeId; connectionId=[string]$conn.id; models=$ids }
+        $seeded++; $modelCount += $ids.Count
+    }
+    if ($seeds.Count -eq 0) { return @{ Ok=($log.Count -eq 0); Log=$log; Seeded=0; Models=0 } }
+    $payload = @{ db=$db; pkgDir=(Split-Path $omniPkg); seeds=$seeds } | ConvertTo-Json -Depth 6
+    $payloadFile = Join-Path $env:TEMP ("omni-seed-" + [guid]::NewGuid().ToString('N') + '.json')
+    # UTF8 ohne BOM - JSON.parse in node wirft sonst auf dem BOM
+    [System.IO.File]::WriteAllText($payloadFile, $payload, (New-Object System.Text.UTF8Encoding($false)))
+    $seedOk = $false
+    try {
+        $out = & node $scriptPath $payloadFile 2>&1 | Out-String
+        if ($out -match 'seeded=\d+') { $seedOk = $true }
+        $log += "seed-lauf: $($out.Trim())"
+    } catch { $log += "seed-fehler: $($_.Exception.Message)" }
+    finally { Remove-Item $payloadFile -Force -ErrorAction SilentlyContinue }
+    return @{ Ok=$seedOk; Log=$log; Seeded=$(if ($seedOk) { $seeded } else { 0 }); Models=$(if ($seedOk) { $modelCount } else { 0 }) }
+}
+
 function Sync-SysPilotOmniRouteProviders {
     <# Synct die BRAUCHBAREN Herbert-Provider nach OmniRoute:
        - openai-compatible-syspilot-<slug>-Connections anlegen/aktualisieren
@@ -21569,9 +21663,20 @@ function Sync-SysPilotOmniRouteProviders {
     } catch { return @{ Ok=$false; Message="GET /api/providers fehlgeschlagen: $($_.Exception.Message)" } }
     # 2) Brauchbare Provider -> gewuenschter Zustand
     $usable = @(Get-SysPilotHerbertUsableProviders).Usable
+    # Slug-Aliase: Provider-Namen, deren natuerlicher Slug nicht zum
+    # bestehenden OmniRoute-Node passt (z.B. 'OneAIAPIKey' -> der Node
+    # heisst 'syspilot-oneaiapikey'). Ohne Alias wuerde der Sync einen
+    # Zweit-Node anlegen und den gefixten loeschen.
+    $slugAlias = @{ 'oneaiapikeykey' = 'oneaiapikey' }
+    # Prefix-Aliase: kurze, lesbare Modell-Praefixe fuer /v1/models
+    # (default = slug). 'oneaiapi/glm-4.7-flash:free' statt
+    # 'syspilot-oneaiapikeykey/glm-4.7-flash:free'.
+    $prefixAlias = @{ 'syspilot-oneaiapikey' = 'oneaiapi' }
     $want = @{}
     foreach ($p in $usable) {
-        $slug = ('syspilot-' + ($p.Name -replace '[^a-zA-Z0-9]+','-')).Trim('-').ToLower()
+        $rawSlug = ($p.Name -replace '[^a-zA-Z0-9]+','-').Trim('-').ToLower()
+        if ($slugAlias.ContainsKey($rawSlug)) { $rawSlug = $slugAlias[$rawSlug] }
+        $slug = 'syspilot-' + $rawSlug
         if ($slug.Length -gt 60) { $slug = $slug.Substring(0,60) }
         if ($slug -notmatch '^[a-z0-9]') { $slug = 's' + $slug }
         $want[$slug] = $p
@@ -21608,20 +21713,25 @@ function Sync-SysPilotOmniRouteProviders {
         $p = $want[$slug]
         $nodeId = "openai-compatible-chat-$slug"
         $node = $nodeBySlug[$slug]
-        # Node fehlt -> anlegen; baseUrl geaendert -> patchen
+        $prefix = $slug; if ($prefixAlias.ContainsKey($slug)) { $prefix = $prefixAlias[$slug] }
+        # Node fehlt -> anlegen; baseUrl/prefix geaendert -> patchen
         if (-not $node) {
             $nbody = @{
                 type='openai-compatible'; apiType='chat'; name=$p.Name
-                prefix=$slug; baseUrl=[string]$p.BaseUrl; providerIdSuffix=$slug
+                prefix=$prefix; baseUrl=[string]$p.BaseUrl; providerIdSuffix=$slug
             } | ConvertTo-Json -Depth 5
             try {
                 Invoke-RestMethod "$BaseUrl/api/provider-nodes" -Method Post -Headers $hdr -ContentType 'application/json' -Body $nbody -TimeoutSec 20 | Out-Null
                 $nodeBySlug[$slug] = @{ id=$nodeId }
                 $log += "node-erstellt: $slug"
             } catch { $skipped++; $log += "node-fehler $($p.Name): $($_.Exception.Message)"; continue }
-        } elseif ([string]$node.baseUrl -ne [string]$p.BaseUrl) {
-            $nbody = @{ baseUrl=[string]$p.BaseUrl } | ConvertTo-Json
-            try { Invoke-RestMethod "$BaseUrl/api/provider-nodes/$nodeId" -Method Patch -Headers $hdr -ContentType 'application/json' -Body $nbody -TimeoutSec 15 | Out-Null } catch { $log += "node-patch-fehler $slug : $($_.Exception.Message)" }
+        } else {
+            $patch = @{}
+            if ([string]$node.baseUrl -ne [string]$p.BaseUrl) { $patch.baseUrl = [string]$p.BaseUrl }
+            if ([string]$node.prefix -ne $prefix) { $patch.prefix = $prefix }
+            if ($patch.Count -gt 0) {
+                try { Invoke-RestMethod "$BaseUrl/api/provider-nodes/$nodeId" -Method Patch -Headers $hdr -ContentType 'application/json' -Body ($patch | ConvertTo-Json) -TimeoutSec 15 | Out-Null } catch { $log += "node-patch-fehler $slug : $($_.Exception.Message)" }
+            }
         }
         $existing = @($mine | Where-Object { [string]$_.provider -eq $nodeId }) | Select-Object -First 1
         $cbody = @{ provider=$nodeId; name="syspilot/$($p.Name)"; isActive=$true }
@@ -21636,10 +21746,15 @@ function Sync-SysPilotOmniRouteProviders {
             $upserted++
         } catch { $skipped++; $log += "upsert-fehler $($p.Name): $($_.Exception.Message)" }
     }
-    # 5) Brauchbare-Liste als Artefakt (fuer FreeLLMAPI u.a.) -
+    # 5) Modell-Seed: openai-compatible-Nodes haben keine eigene
+    #    Model-Discovery -> syncedAvailableModels direkt seeden, sonst
+    #    ist /v1/models leer und die Provider unfindbar.
+    $seed = Sync-SysPilotOmniRouteModelSeeds -Providers $want -BaseUrl $BaseUrl -Headers $hdr
+    $log += $seed.Log
+    # 6) Brauchbare-Liste als Artefakt (fuer FreeLLMAPI u.a.) -
     #    mit geranktem Modell-Plan (model + models-Fallback-Kette)
     $usableFile = Save-SysPilotUsableProvidersArtifact -Providers $usable
-    $msg = "OmniRoute-Sync: $upserted upserted, $deleted entfernt, $skipped Fehler. Liste: $usableFile"
+    $msg = "OmniRoute-Sync: $upserted upserted, $deleted entfernt, $skipped Fehler, $($seed.Seeded) Modell-Seeds ($($seed.Models) Modelle). Liste: $usableFile"
     return @{ Ok=($skipped -eq 0); Message=$msg; Log=$log }
 }
 
@@ -21923,6 +22038,42 @@ function Sync-SysPilotFreeLlmApiProviders {
             }
         }
     }
+    # Display-Namen: ohne "<Provider> / <modell>"-Praefix sind Custom-
+    # Key-Modelle in /v1/models nicht einem Provider zuzuordnen
+    # (nur der Bare-Model-Name erscheint). display_name steuert die
+    # /v1-ID -> Umbenennen macht den Provider im Modell-Id lesbar.
+    # /api/keys liefert die Models des Keys direkt mit (models[]).
+    try {
+        # /api/keys kann vereinzelt eine verschachtelte/geteilte Form
+        # liefern -> flach(normieren + bei verworfenener Antwort erneut
+        # holen (dieselbe Session kann nach vielen Writes haengen).
+        $keysNow = @()
+        for ($attempt = 0; $attempt -lt 2; $attempt++) {
+            $rawKeys = Invoke-RestMethod "$base/api/keys" -Headers $hdr -TimeoutSec 25
+            $keysNow = @()
+            foreach ($item in @($rawKeys)) {
+                if ($item -is [System.Array]) { $keysNow += @($item) } else { $keysNow += $item }
+            }
+            if ($keysNow.Count -ge 10) { break }
+            Start-Sleep -Milliseconds 500
+        }
+        $renamed = 0; $seen = 0
+        foreach ($k in $keysNow) {
+            if ([string]$k.label -notlike 'syspilot-sync: *' -or [string]$k.platform -ne 'custom') { continue }
+            $disp = ([string]$k.label -replace '^syspilot-sync:\s*','') -replace 'Key$',''
+            foreach ($mm in @($k.models)) {
+                $seen++
+                $wantName = "$disp / $($mm.modelId)"
+                if ([string]$mm.displayName -ne $wantName) {
+                    try {
+                        Invoke-RestMethod "$base/api/models/$($mm.id)" -Method Patch -Headers $hdr -ContentType 'application/json' -Body (@{ displayName=$wantName } | ConvertTo-Json) -TimeoutSec 10 | Out-Null
+                        $renamed++
+                    } catch { $log += "display-name-fehler $($mm.id): $($_.Exception.Message)" }
+                }
+            }
+        }
+        $log += "display-namen: $renamed umbenannt ($seen modelle geprueft)"
+    } catch { $log += "display-name-sync fehler: $($_.Exception.Message)" }
     # Gemeinsames Router-Artefakt mit Modell-Plan auffrischen
     try { [void](Save-SysPilotUsableProvidersArtifact -Providers $usable) } catch {}
     $msg = "FreeLLMAPI-Sync: $added hinzugefuegt, $disabled deaktiviert, $skipped uebersprungen/fehler."
@@ -23577,7 +23728,7 @@ Export-ModuleMember -Function `
     Get-SysPilotHerbertApiSnippets, Install-SysPilotHerbertMcpConfig, `
     Get-SysPilotHerbertUsableProviders, Set-SysPilotHerbertApiAutoStart, `
     Get-SysPilotClaudeHerbertShortcut, Install-SysPilotContinueConfig, Sync-SysPilotHerbertApiToTools, `
-    Sync-SysPilotOmniRouteProviders, Get-SysPilotProviderModelPlan, `
+    Sync-SysPilotOmniRouteProviders, Sync-SysPilotOmniRouteModelSeeds, Get-SysPilotProviderModelPlan, `
     Save-SysPilotUsableProvidersArtifact, `
     Get-SysPilotOmniRouteClientKey, New-SysPilotOmniRouteClientKey, `
     Install-SysPilotOmniRouteKeyConfig, `
