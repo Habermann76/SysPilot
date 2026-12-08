@@ -115,8 +115,10 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
   Haupt-GUI ins SoftwareCenter (eigene Toolbar-Buttons
   `BtnDlFind`/`BtnAppSearch`); **PC-Werkstatt** —
   WiseCare365-inspirierte 6-Tab-Suite `modules/PcSuite.psm1`,
-  Tool-Key `pcsuite` in allen 3 Oberflaechen; **CareCenter-WPF
-  verworfen** — siehe „CareCenter-WPF: FEHLSCHLAG" unten);
+  Tool-Key `pcsuite` in allen 3 Oberflaechen; **CareCenter
+  endgueltig geloescht** — Moduldateien entfernt, 15
+  benoetigte Funktionen in PcSuite.psm1 uebernommen,
+  siehe „CareCenter: ENDFEUTIG GELOESCHT" unten);
 - **PC-Werkstatt (0.9.6.7)** — `modules/PcSuite.psm1`:
   WiseCare365-inspirierte 6-Tab-Suite (Pruefen mit Score, Bereinigen
   mit 27 Zielen + Groessen-Analyse, Optimieren mit Game-Boost/chkdsk,
@@ -131,22 +133,34 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
   `</ListView.View>`-Close-Tag (nicht `</GridView.View>`),
   `View="Details"` als Attribut ist ungueltig → Child-GridView reicht;
   `Get-SysPilotPrivacyEraseTargets` gibt Hashtables → `$t['Id']`
-  nicht `$t.Id`. Skills-Katalog: `Get-SysPilotSkillsCatalogAll` lädt
+  nicht `$t.Id`. **Systempflege-Funktionen (0.9.6.7)**: die 15
+  CareCenter-Funktionen (Registry-Cleaner, File-Shredder,
+  Privacy-Erase, Disk-Optimize, Activity-Timeline,
+  Passwort-Generator, Boot-Analyse + Helper
+  Get/Invoke/Backup-SysPilot*) leben seit der CareCenter-
+  Loeschung am Dateiende von PcSuite.psm1 (vor
+  Export-ModuleMember) — nicht mehr in CareCenter.psm1.
+  Skills-Katalog: `Get-SysPilotSkillsCatalogAll` lädt
   19.999 Skills aus skills.sh-Sitemap (7-Tage-Cache);
   `Get-SysPilotMcpAutoCategory` klassifiziert MCP-Server
   (15 Kategorien) — beides in AiAssist/McpClient.
-- **CareCenter-WPF: FEHLSCHLAG, verworfen (0.9.6.7)** —
-  `modules/CareCenterWpf.psm1` + neue Utilities in
-  `modules/CareCenter.psm1` sind **toter Code**: Alle
-  Einstiegspunkte wurden entfernt (GUI-Button `BtnCare`,
-  Toolbox-Eintrag, Konsolen-Menuepunkt, `-Tool carecenter`-Case).
-  Die Dateien bleiben nur als Referenz/Baustelle liegen —
-  NICHT reaktivieren ohne den Closure-Befund zu beachten.
+- **CareCenter: ENDFEUTIG GELOESCHT (0.9.6.7)** —
+  `modules/CareCenter.psm1` + `modules/CareCenterWpf.psm1`
+  sind geloescht. Alle Einstiegspunkte waren bereits entfernt
+  (GUI-Button `BtnCare`, Toolbox-Eintrag, Konsolen-Menuepunkt,
+  `-Tool carecenter`-Case). Die 15 noch benoetigten
+  Systempflege-Funktionen (Registry-Cleaner, File-Shredder,
+  Privacy-Erase, Disk-Optimize, Activity-Timeline,
+  Passwort-Generator, Boot-Analyse + Helper) wurden in
+  `modules/PcSuite.psm1` uebernommen (Sektion
+  „SYSTEMPFLEGE-FUNKTIONEN" vor Export-ModuleMember) — PcSuite
+  ist damit der alleinige Systempflege-Ort. Querverweise in
+  `Get-SysPilotModuleLinks` (Common.psm1) zeigen jetzt auf
+  `pcsuite` statt `carecenter`. PcSuite-Fallbacks
+  `Open-PcSuiteTool 'carecenter'` → `'pcsuite'`.
   Grund des Scheiterns: **CareCenter war ein WPF-in-Code-
   Page-Rebuild** (5 Kategorien, ~40 Karten) — die Klick-Handler
   haben nie funktioniert. Siehe „CareCenter-Fallen" unten.
-  `Show-SysPilotCareCenter` (Konsolen-CareCenter in
-  CareCenter.psm1) bleibt erreichbar falls noetig.
   **CareCenter-Fallen (verbindlich, 0.9.6.7):**
   - **GetNewClosure in Helper-Funktionen ist kaputt:**
     `Add-CcButton` (Helper) rief `.GetNewClosure()` auf — die
@@ -183,8 +197,8 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
   - Autostart-Deaktivierung: JSON-Store `%LOCALAPPDATA%\SysPilot\
     cc-disabled-startup.json` via Get-CcDisabledStartupStore
     (add/remove/read); Startup-Ordner via `.disabled`-Rename.
-  - Checkup-Zeitplan: Scheduled Task importiert CareCenterWpf.psm1
-    direkt + schreibt Get-CcCheckupItems nach checkup-last.txt.
+    (Beide Mechanismen starben mit CareCenterWpf.psm1 — nur
+    dokumentarisch, kein aktiver Code mehr.)
 - **0.9.6.6** ist der bisherige Stand (neu: **OneAIAPIKey +
   OpenCode** — KiAction 'oneai-opencode-setup' schreibt
   opencode.json mit 19 Modellen (8 Uncensored), reasoning:false-

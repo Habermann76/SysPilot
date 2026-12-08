@@ -19,10 +19,11 @@
   DL-Suche + App-Suche → SoftwareCenter-Toolbar
 - ✅ **PC-Werkstatt**: WiseCare365-inspirierte 6-Tab-Suite
   (`PcSuite.psm1`, Key `pcsuite` in allen 3 Oberflaechen)
-- ⚠️ **CareCenter-WPF verworfen**: Closure-Scope-Falle in
+- ✅ **CareCenter endgueltig geloescht**: Closure-Scope-Falle in
   Helper-Funktionen (GetNewClosure captured Helper-Scope,
-  nicht Caller) — toter Code in `CareCenterWpf.psm1`,
-  Einstiegspunkte entfernt, Lektionen in AGENTS.md
+  nicht Caller) — `CareCenterWpf.psm1` + `CareCenter.psm1`
+  entfernt, 15 benoetigte Systempflege-Funktionen in
+  `PcSuite.psm1` uebernommen, Lektionen in AGENTS.md
 - ✅ `version.txt` = 0.9.6.7
 
 ## Version 0.9.6.6

@@ -170,8 +170,9 @@ die den Fortschritt von Version zu Version verfolgen wollen.
   WiseCare-Style (Prüfen, Bereinigen, Optimieren, Privatsphäre,
   Überwachen, Werkzeuge) — in Vollmenü, GUI und Toolbox.
 - **GUI aufgeräumt**: Das verworfene CareCenter ist komplett
-  entfernt; DL-Suche und App-Suche liegen jetzt im
-  SoftwareCenter.
+  entfernt inkl. Moduldateien — die benötigten
+  Systempflege-Funktionen leben in der PC-Werkstatt;
+  DL-Suche und App-Suche liegen jetzt im SoftwareCenter.
 
 ## Version 0.9.6.6 beta
 

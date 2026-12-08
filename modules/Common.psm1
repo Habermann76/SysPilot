@@ -127,7 +127,7 @@ function ConvertTo-SysPilotArgString {
 }
 
 function Start-SysPilotGuiTool {
-    <# Einheitlicher, sicherer Starter für Toolbox-Aktionen aus der GUI. #>
+    <# Einheitlicher, sicherer Starter fuer Toolbox-Aktionen aus der GUI. #>
     param(
         [Parameter(Mandatory)][string]$ToolKey,
         [bool]$NeedsAdmin = $false,
@@ -803,7 +803,7 @@ function Get-SysPilotWpfPalette {
         Fg        = '#FFEAEAF2'   # Haupttext
         Muted     = '#FFB0B0C0'   # Sekundaertext
         Accent    = '#FF4FC3F7'   # primaerer Akzent (hellblau, wie Header)
-        Accent2   = '#FF9CCC65'   # HerbBox-Grün / Erfolg
+        Accent2   = '#FF9CCC65'   # HerbBox-Gruen / Erfolg
         Warn      = '#FFFFB74D'   # Warnung/Admin-Hinweis
         Ok        = '#FF9CCC65'   # Erfolg/aktiv
         BadgePriv = '#FFCE93D8'   # Kategorie Datenschutz/Werbung
@@ -1209,7 +1209,7 @@ function Set-SysPilotWindowForeground {
 function Set-SysPilotWindowAutoSize {
     <# Passt die Fenstergroesse dynamisch an den Inhalt an: misst den
        gewuenschten Platz und vergroessert Breite/Hoehe bis zu ~92%
-       der Bildschirm-Arbeitsflaeche. Fenster werden nur vergrößert,
+       der Bildschirm-Arbeitsflaeche. Fenster werden nur vergroessert,
        nie unter die XAML-Defaults verkleinert. #>
     param(
         [Parameter(Mandatory)]$Win,
@@ -1419,7 +1419,7 @@ function Read-SysPilotChoice {
     Write-Host ""
     # Pause-Aufrufe ('Weiter', 'Weiter mit Enter', ~160 Stellen) bekommen einen
     # mausfaehigen "drueck irgendwas"-Modus: Klick oder Taste = weiter.
-    # Rueckgabe ist '' - identisch zum bloßen Enter bei Read-Host.
+    # Rueckgabe ist '' - identisch zum blossen Enter bei Read-Host.
     $hadApi = $script:ConsoleInputReady
     if ($Prompt -match '^weiter' -and (Initialize-SysPilotConsoleInput)) {
         Write-Host -NoNewline "  $Prompt : " -ForegroundColor Yellow
@@ -2829,9 +2829,9 @@ function Read-SysPilotFileRaw {
 function Write-SysPilotFileRaw {
     <# Schreibt Text OHNE BOM (UTF8-Encoding($false)) mit
        FileShare.ReadWrite und Retry - Chromium-Prefs (Secure
-       Preferences/extensions.json) dürfen keinen BOM haben, sonst
+       Preferences/extensions.json) duerfen keinen BOM haben, sonst
        werte der Browser die Datei evtl. als korrupt und stellt
-       Einträge wieder her. #>
+       Eintraege wieder her. #>
     param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Content)
     $enc = New-Object System.Text.UTF8Encoding($false)
     $lastErr = $null
@@ -2892,10 +2892,10 @@ function Test-SysPilotLaunchablePath {
 }
 
 function Save-SysPilotUrlToFile {
-    <# Lädt eine URL mit sichtbarem Fortschritt (Prozent + MB/s + ETA).
+    <# Laedt eine URL mit sichtbarem Fortschritt (Prozent + MB/s + ETA).
        Haengererkennung: wenn StallWarnSec lang keine Bytes ankommen,
        wird gewarnt und Abbruch (Q) oder Weiterwarten (Enter) angeboten.
-       Gibt $true bei Erfolg zurück. #>
+       Gibt $true bei Erfolg zurueck. #>
     param(
         [Parameter(Mandatory)][string]$Uri,
         [Parameter(Mandatory)][string]$OutFile,
@@ -3336,7 +3336,7 @@ function Invoke-SysPilotSegmentedDownload {
     }
     $nActive = @($segs | Where-Object { -not $_.Done }).Count
     $doneCount = $n - $nActive
-    Write-Host "  Segment-Download: $n Segmente à $([math]::Round($segLen/1MB,1)) MB ($([math]::Round($total/1MB,1)) MB gesamt, $nActive offen, $doneCount fertig)." -ForegroundColor Cyan
+    Write-Host "  Segment-Download: $n Segmente -> $([math]::Round($segLen/1MB,1)) MB ($([math]::Round($total/1MB,1)) MB gesamt, $nActive offen, $doneCount fertig)." -ForegroundColor Cyan
     if ($ProgressQueue) { $ProgressQueue.Enqueue(@{ Pct=0; Recv=0; Total=$total; MBR=0; MBT=[math]::Round($total/1MB,1); MBS=0; Label=$Label; Segs="$doneCount/$n"; Note='Segmente werden vorbereitet' }) }
 
     # Worker-Skript (eigener Runspace, kein Modul noetig)
@@ -3918,7 +3918,7 @@ function Invoke-SysPilotSmartFileDownload {
         # mega.nz drosselt Plain-HTTP auf ~20-200 KB/s (gemessen:
         # curl+Browser-UA = 23 KB/s) - nutzbar nur ueber den MEGA-
         # JS-Client. Loesung: megatools/megadl wenn vorhanden,
-        # sonst Browser (lädt normal mit voller Geschwindigkeit).
+        # sonst Browser (laedt normal mit voller Geschwindigkeit).
         $megadl = Get-Command megadl -ErrorAction SilentlyContinue
         if ($megadl) {
             Write-Host "  mega.nz-Link: megadl (megatools) wird genutzt ..." -ForegroundColor Cyan
@@ -4158,7 +4158,7 @@ function Invoke-SysPilotMonitoredProcess {
         try {
             # Tools sind inkonsistent: winget emittiert UTF-8, aeltere
             # Konsolen-Tools ANSI/OEM. Striktes UTF-8 zuerst, ANSI-Fallback
-            # verhindert Mojibake wie 'verfÃ¼gbar'.
+            # verhindert Mojibake (UTF-8-Bytes faelschlich als ANSI gelesen).
             $bytes = [IO.File]::ReadAllBytes($outFile)
             try { $out = [Text.UTF8Encoding]::new($false, $true).GetString($bytes) }
             catch { $out = [Text.Encoding]::Default.GetString($bytes) }
@@ -4172,16 +4172,16 @@ function Invoke-SysPilotMonitoredProcess {
 }
 
 # =====================================================================
-# ASSISTENTEN-/AKTIVITAETS-PANEL (flächendeckend fuer alle WPF-Fenster)
+# ASSISTENTEN-/AKTIVITAETS-PANEL (flaechendeckend fuer alle WPF-Fenster)
 # =====================================================================
 $script:_spPanels = New-Object System.Collections.ArrayList
 
 function Add-SysPilotAssistantToWindow {
     <# Haengt an einem bestehenden WPF-Fenster eine schmale
-       Aktivitaets-Leiste unten an: Herbert-Button (öffnet den
+       Aktivitaets-Leiste unten an: Herbert-Button (oeffnet den
        schwebenden Assistenten rechts), Fortschrittsbalken und
        Konsolen-Log ( klappt bei erster Meldung auf).
-       Rückgabe: Info-Objekt; idempotent (Tag '_assistant'). #>
+       Rueckgabe: Info-Objekt; idempotent (Tag '_assistant'). #>
     param(
         [Parameter(Mandatory)]$Win,
         [string]$Context = '',
@@ -4208,7 +4208,7 @@ function Add-SysPilotAssistantToWindow {
         $border.Padding = '8,4'
 
         $sp = New-Object Windows.Controls.StackPanel
-        # Fortschrittsbalken (dünn, oben)
+        # Fortschrittsbalken (duenn, oben)
         $pb = New-Object Windows.Controls.ProgressBar
         $pb.Height = 3; $pb.Minimum=0; $pb.Maximum=100; $pb.Value=0
         $pb.Visibility='Collapsed'; $pb.Margin='0,0,0,4'
@@ -4299,7 +4299,7 @@ function Add-SysPilotAssistantToWindow {
                 }
             } catch {}
         })
-        # Herbert automatisch rechts öffnen, sobald das Fenster steht
+        # Herbert automatisch rechts oeffnen, sobald das Fenster steht
         # (nicht-modal, Owner = das Fenster). Laeuft nur einmal.
         if ($AutoHerbert) {
             $Win.Add_ContentRendered({
@@ -4365,7 +4365,7 @@ function Set-SysPilotPanelProgress {
 
 function Register-SysPilotProtocol {
     <# Registriert das syspilot://-URL-Protokoll in HKCU (kein Admin noetig).
-       Ermöglicht z.B. der Browser-Extension 'pilot-herbert' den Aufruf
+       Ermoeglicht z.B. der Browser-Extension 'pilot-herbert' den Aufruf
        'syspilot://repo/Owner/Name' -> gefuehrter KI-Installations-Assistent. #>
     param([string]$Repo = '')
     $scriptPath = Join-Path $script:SysPilotRoot 'SysPilot.ps1'
@@ -4665,14 +4665,14 @@ function Get-SysPilotModuleLinks {
        Verzahnungs-Integration"). Gibt @{Key;Label;Tag} zurueck. #>
     param([Parameter(Mandatory)][string]$Module)
     $map = @{
-        'carecenter'  = @(@{Key='tweakstudio';Label='Tweak-Studio'},@{Key='reggallery';Label='Registry-Galerie'},@{Key='privacyfix';Label='PrivacyFix (Datenschutz-Tweaks)'},@{Key='cleanup';Label='Cleanup'},@{Key='startup';Label='Startup-Manager'},@{Key='updates';Label='Softwarecenter'},@{Key='storage';Label='Speicher-Analyse'})
-        'tweakstudio' = @(@{Key='reggallery';Label='Registry-Galerie (.reg-Dateien)'},@{Key='privacyfix';Label='PrivacyFix'},@{Key='carecenter';Label='Systempflege-Center'},@{Key='startup';Label='Startup-Manager'},@{Key='sysinfo';Label='Systeminfo'})
-        'reggallery'  = @(@{Key='tweakstudio';Label='Tweak-Studio'},@{Key='carecenter';Label='Systempflege-Center'},@{Key='privacyfix';Label='PrivacyFix'},@{Key='hosts';Label='Hosts-Editor'})
-        'cleanup'     = @(@{Key='carecenter';Label='Systempflege-Center'},@{Key='storage';Label='Speicher-Analyse'},@{Key='bloat';Label='Bloatware-Manager'},@{Key='privacyfix';Label='PrivacyFix'})
-        'regclean'    = @(@{Key='carecenter';Label='Systempflege-Center'},@{Key='uninstall';Label='Deinstallations-Center'},@{Key='privacyfix';Label='PrivacyFix'})
-        'privacyfix'  = @(@{Key='carecenter';Label='Systempflege-Center'},@{Key='hosts';Label='Hosts-Editor'},@{Key='cleanup';Label='Cleanup'})
-        'privacy'     = @(@{Key='privacyfix';Label='PrivacyFix'},@{Key='cleanup';Label='Cleanup'},@{Key='carecenter';Label='Systempflege-Center'})
-        'startup'     = @(@{Key='carecenter';Label='Systempflege-Center'},@{Key='services';Label='Dienst-Manager'},@{Key='procs';Label='Task-Manager'},@{Key='boot';Label='Boot-Analyse'})
+        'pcsuite'     = @(@{Key='tweakstudio';Label='Tweak-Studio'},@{Key='reggallery';Label='Registry-Galerie'},@{Key='privacyfix';Label='PrivacyFix (Datenschutz-Tweaks)'},@{Key='cleanup';Label='Cleanup'},@{Key='startup';Label='Startup-Manager'},@{Key='updates';Label='Softwarecenter'},@{Key='storage';Label='Speicher-Analyse'})
+        'tweakstudio' = @(@{Key='reggallery';Label='Registry-Galerie (.reg-Dateien)'},@{Key='privacyfix';Label='PrivacyFix'},@{Key='pcsuite';Label='PC-Werkstatt'},@{Key='startup';Label='Startup-Manager'},@{Key='sysinfo';Label='Systeminfo'})
+        'reggallery'  = @(@{Key='tweakstudio';Label='Tweak-Studio'},@{Key='pcsuite';Label='PC-Werkstatt'},@{Key='privacyfix';Label='PrivacyFix'},@{Key='hosts';Label='Hosts-Editor'})
+        'cleanup'     = @(@{Key='pcsuite';Label='PC-Werkstatt'},@{Key='storage';Label='Speicher-Analyse'},@{Key='bloat';Label='Bloatware-Manager'},@{Key='privacyfix';Label='PrivacyFix'})
+        'regclean'    = @(@{Key='pcsuite';Label='PC-Werkstatt'},@{Key='uninstall';Label='Deinstallations-Center'},@{Key='privacyfix';Label='PrivacyFix'})
+        'privacyfix'  = @(@{Key='pcsuite';Label='PC-Werkstatt'},@{Key='hosts';Label='Hosts-Editor'},@{Key='cleanup';Label='Cleanup'})
+        'privacy'     = @(@{Key='privacyfix';Label='PrivacyFix'},@{Key='cleanup';Label='Cleanup'},@{Key='pcsuite';Label='PC-Werkstatt'})
+        'startup'     = @(@{Key='pcsuite';Label='PC-Werkstatt'},@{Key='services';Label='Dienst-Manager'},@{Key='procs';Label='Task-Manager'},@{Key='boot';Label='Boot-Analyse'})
         'smartdrv'    = @(@{Key='drvstudio';Label='DrvStudio'},@{Key='hardware';Label='PC-Analyse'},@{Key='updates';Label='Softwarecenter'})
         'drvstudio'   = @(@{Key='smartdrv';Label='Treiber-Suche'},@{Key='hardware';Label='PC-Analyse'},@{Key='drivers';Label='Treiber-Werkstatt'})
         'updates'     = @(@{Key='appstore';Label='Megastore'},@{Key='appsearch';Label='Programm-Suche'},@{Key='dlfind';Label='Download-Suche'},@{Key='smartdownload';Label='SmartDownload'})
@@ -4680,14 +4680,14 @@ function Get-SysPilotModuleLinks {
         'dlfind'      = @(@{Key='smartdownload';Label='SmartDownload'},@{Key='appsearch';Label='Programm-Suche'},@{Key='updates';Label='Softwarecenter'})
         'smartdownload'= @(@{Key='dlfind';Label='Download-Suche'},@{Key='updates';Label='Softwarecenter'},@{Key='appstore';Label='Megastore'})
         'appsearch'   = @(@{Key='updates';Label='Softwarecenter'},@{Key='appstore';Label='Megastore'},@{Key='dlfind';Label='Download-Suche'})
-        'storage'     = @(@{Key='carecenter';Label='Systempflege-Center'},@{Key='cleanup';Label='Cleanup'},@{Key='health';Label='Health-Monitor'})
+        'storage'     = @(@{Key='pcsuite';Label='PC-Werkstatt'},@{Key='cleanup';Label='Cleanup'},@{Key='health';Label='Health-Monitor'})
         'health'      = @(@{Key='hardware';Label='PC-Analyse'},@{Key='storage';Label='Speicher-Analyse'},@{Key='procs';Label='Task-Manager'},@{Key='smarthealth';Label='Smart Health'})
         'hardware'    = @(@{Key='health';Label='Health-Monitor'},@{Key='drvstudio';Label='DrvStudio'},@{Key='smartdrv';Label='Treiber-Suche'})
         'procs'       = @(@{Key='health';Label='Health-Monitor'},@{Key='startup';Label='Startup-Manager'},@{Key='memory';Label='RAM freigeben'})
         'dns'         = @(@{Key='netrepair';Label='Netzwerk-Reparatur'},@{Key='adapters';Label='Netzwerkadapter'},@{Key='hosts';Label='Hosts-Editor'})
         'kiassist'    = @(@{Key='herbert';Label='Pilot Herbert'},@{Key='mcp';Label='MCP-Server'},@{Key='herbertapimenu';Label='Herbert-API'})
-        'checkup'     = @(@{Key='carecenter';Label='Systempflege-Center'},@{Key='cleanup';Label='Cleanup'},@{Key='health';Label='Health-Monitor'})
-        'uninstall'   = @(@{Key='carecenter';Label='Systempflege-Center'},@{Key='bloat';Label='Bloatware-Manager'},@{Key='cleanup';Label='Cleanup'})
+        'checkup'     = @(@{Key='pcsuite';Label='PC-Werkstatt'},@{Key='cleanup';Label='Cleanup'},@{Key='health';Label='Health-Monitor'})
+        'uninstall'   = @(@{Key='pcsuite';Label='PC-Werkstatt'},@{Key='bloat';Label='Bloatware-Manager'},@{Key='cleanup';Label='Cleanup'})
         'cloudflare'  = @(@{Key='dns';Label='DNS-Manager'},@{Key='netrepair';Label='Netzwerk-Reparatur'},@{Key='adapters';Label='Netzwerkadapter'})
         'herbertonboard' = @(@{Key='kiassist';Label='KI-Assistenz'},@{Key='herbert';Label='Pilot Herbert'},@{Key='kimgr';Label='Herbert-Manager'})
     }
