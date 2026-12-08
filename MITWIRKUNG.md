@@ -79,6 +79,16 @@ dazu (Wissensdatenbank wächst mit jedem gelösten Problem).
 Ich bin Markus, Jahrgang 【10.03.1976】, und SysPilot ist mein
 Beitrag zu etwas Größerem: **kostenlose Werkzeuge für alle**.
 
+### Wie es anfing
+
+Es fing klein an: ein **automatisch umschaltender Energiesparplan**
+plus ein paar Tools. Dann wurde daraus eine **Systemsuite** — und
+irgendwann dachte ich, ein **KI-Assistent** wäre nett. Daraus ist
+ein **vollwertiges KI-Tool** geworden, an dem ich immer noch
+arbeite. Zwischendurch habe ich zwei Android-Apps fabriziert:
+**Rumbland** funktioniert super, **Cumiland** hier und da nicht
+ ganz — aber insgesamt schon größtenteils.
+
 ### Über mich
 
 - **Strukturiertes Denken ist mein Hobby.** Ich liebe es, komplexe
