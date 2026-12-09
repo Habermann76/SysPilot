@@ -1883,6 +1883,100 @@ function Show-SysPilotBootAnalysis {
     Read-SysPilotChoice 'Weiter' | Out-Null
 }
 
+# =====================================================================
+# 4) SYSTEM TUNEUP (WiseCare365-Struktur)
+# =====================================================================
+
+function Get-SysPilotPcSuiteTuneupTargets {
+    <# System-Tuneup-Kategorien aus WiseCare365: SystemSpeedup, NetworkSpeedup, SSDSpeedup, Systemsecurity.
+       Gibt konfigurierbare Optimierungsoptionen zurueck (EIN/AUS). #>
+    $targets = @()
+    $add = { param($id,$cat,$label,$desc,$opts=@{})
+        $script:_tuneTmp += [pscustomobject]@{
+            Id=$id; Category=$cat; Label=$label; Description=$desc
+            Kind=[string]$opts.Kind; Key=[string]$opts.Key; Value=[string]$opts.Value
+            NeedsReboot=[bool]$opts.NeedsReboot; RequiresAdmin=[bool]$opts.RequiresAdmin
+            Enabled=[bool]$opts.Enabled; Notes=[string]$opts.Notes
+        }
+    }
+    $script:_tuneTmp = @()
+    
+    # === SystemSpeedup ===
+    & $add 'disable_animations' 'SystemSpeedup' 'Fenster-Animationen deaktivieren' 'Deaktiviert Fenster-Maximierungs-/Minimierungs-Animationen fuer sofortige Reaktion' @{ Kind='registry'; Key='HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects\VisualFXSetting'; Value='2'; RequiresAdmin=$false; Enabled=$true }
+    & $add 'icon_cache_expand' 'SystemSpeedup' 'Icon-Cache erweitern' 'Erweitert Icon-Cache fuer schnelleres Desktop-/Ordner-Laden' @{ Kind='registry'; Key='HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Max Cached Icons'; Value='8192'; RequiresAdmin=$true; Enabled=$true }
+    & $add 'cpu_prio_active' 'SystemSpeedup' 'CPU-Priorisierung fuer aktive Apps' 'Priorisiert CPU fuer aktive Anwendungen und Spiele' @{ Kind='registry'; Key='HKLM:\SYSTEM\CurrentControlSet\Control\PriorityControl\Win32PrioritySeparation'; Value='38'; RequiresAdmin=$true; Enabled=$true }
+    & $add 'disable_autoplay' 'SystemSpeedup' 'Autoplay deaktivieren' 'Deaktiviert Laufwerks-Autoplay zur Blockierung von Malware' @{ Kind='registry'; Key='HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer\NoDriveTypeAutoRun'; Value='0xDD'; RequiresAdmin=$false; Enabled=$true }
+    & $add 'paging_executive' 'SystemSpeedup' 'Paging Executive' 'Haelt Systemtreiber im RAM fuer schnellere Antwort (benoetigt >1GB RAM)' @{ Kind='registry'; Key='HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\LargeSystemCache'; Value='1'; RequiresAdmin=$true; Enabled=$false; Notes='Benoetigt viel RAM' }
+    & $add 'disable_debugger' 'SystemSpeedup' 'Debugger deaktivieren' 'Stoppt Hintergrund-Debugging' @{ Kind='registry'; Key='HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\AeDebug\Auto'; Value='0'; RequiresAdmin=$true; Enabled=$true }
+    & $add 'disable_error_reporting' 'SystemSpeedup' 'Fehlerberichte deaktivieren' 'Deaktiviert Fehlerberichte nach Abstuerzen' @{ Kind='registry'; Key='HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\Disabled'; Value='1'; RequiresAdmin=$true; Enabled=$true }
+    
+    # === NetworkSpeedup ===
+    & $add 'network_throttling_disable' 'NetworkSpeedup' 'Netzwerk-Drosselung deaktivieren' 'Entfernt Netzwerk-Geschwindigkeitslimit fuer Multimedia/Gaming' @{ Kind='registry'; Key='HKLM:\SOFTWARE\Policies\Microsoft\Windows\Psched\NetworkThrottlingIndex'; Value='0xFFFFFFFF'; RequiresAdmin=$true; Enabled=$true }
+    & $add 'lanman_buf' 'NetworkSpeedup' 'LAN-Buffer erweitern' 'Beschleunigt lokales Netzwerk-Sharing' @{ Kind='registry'; Key='HKLM:\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters\Size'; Value='3'; RequiresAdmin=$true; Enabled=$true }
+    & $add 'dns_optimization' 'NetworkSpeedup' 'DNS-Cache erweitern' 'Erweitert DNS-Cache fuer schnellere Web-Adressen-Aufloesung' @{ Kind='registry'; Key='HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters\MaxCacheTtl'; Value='86400'; RequiresAdmin=$true; Enabled=$true }
+    & $add 'mtu_auto' 'NetworkSpeedup' 'MTU-Autoerkennung' 'Erkennt optimale Paketgroesse' @{ Kind='action'; RequiresAdmin=$true; Enabled=$true; Notes='Benachrichtigung: Router-Reset erforderlich' }
+    
+    # === SSDSpeedup ===
+    & $add 'disable_hibernate' 'SSDSpeedup' 'Hibernate deaktivieren' 'Deaktiviert Hibernate fuer Speicherplatz und SSD-Lebensdauer (deaktiviert auch Fast Startup)' @{ Kind='registry'; Key='HKLM:\SYSTEM\CurrentControlSet\Control\Power\HibernateEnabled'; Value='0'; RequiresAdmin=$true; Enabled=$false; NeedsReboot=$true }
+    & $add 'disable_prefetch' 'SSDSpeedup' 'Prefetch deaktivieren' 'Reduziert Hintergrund-Schreibzugriffe auf SSD' @{ Kind='registry'; Key='HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters\EnablePrefetcher'; Value='0'; RequiresAdmin=$true; Enabled=$true }
+    & $add 'disable_superfetch' 'SSDSpeedup' 'Superfetch deaktivieren' 'Minimiert SSD-Aktivitaet' @{ Kind='registry'; Key='HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters\EnableSuperfetch'; Value='0'; RequiresAdmin=$true; Enabled=$true }
+    & $add 'enable_trim' 'SSDSpeedup' 'TRIM aktivieren' 'Aktiviert TRIM fuer Spitzen-SSD-Leistung' @{ Kind='registry'; Key='HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem\EnableTrim'; Value='1'; RequiresAdmin=$true; Enabled=$true }
+    & $add 'disable_boot_defrag' 'SSDSpeedup' 'Boot-Defrag deaktivieren' 'Stoppt Boot-Time-Defragmentation fuer SSD-Lebensdauer' @{ Kind='registry'; Key='HKLM:\SOFTWARE\Microsoft\Dfrg\BootOptimizeFunction\Enable'; Value='N'; RequiresAdmin=$true; Enabled=$true }
+    
+    # === Systemsecurity ===
+    & $add 'disable_telemetry' 'Systemsecurity' 'Telemetrie deaktivieren' 'Stoppt Senden von Diagnosedaten an Microsoft' @{ Kind='registry'; Key='HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection\AllowTelemetry'; Value='0'; RequiresAdmin=$true; Enabled=$true }
+    & $add 'disable_sticky_keys' 'Systemsecurity' 'Sticky-Tasten deaktivieren' 'Deaktiviert Sticky-Keys (Shift 5x druecken)' @{ Kind='registry'; Key='HKCU:\Control Panel\Accessibility\StickyKeys\Flags'; Value='506'; RequiresAdmin=$false; Enabled=$true }
+    & $add 'disable_lockscreen_notif' 'Systemsecurity' 'Lockscreen-Benachrichtigungen ausblenden' 'Schuetzt Privatsphaere' @{ Kind='registry'; Key='HKLM:\SOFTWARE\Policies\Microsoft\Windows\CloudContent\DisableWindowsConsumerFeatures'; Value='1'; RequiresAdmin=$true; Enabled=$true }
+    & $add 'disable_delivery_optimization' 'Systemsecurity' 'Delivery Optimization deaktivieren' 'Stoppt P2P-Update-Sharing' @{ Kind='registry'; Key='HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization\DODownloadMode'; Value='99'; RequiresAdmin=$true; Enabled=$true }
+    & $add 'disable_remote_assistance' 'Systemsecurity' 'Remote Assistance deaktivieren' 'Verhindert unbefugten Zugriff' @{ Kind='registry'; Key='HKLM:\SYSTEM\CurrentControlSet\Control\Remote Assistance\fAllowToGetHelp'; Value='0'; RequiresAdmin=$true; Enabled=$true }
+    
+    return @($script:_tuneTmp)
+}
+
+function Get-SysPilotPcSuiteTuneupStatus {
+    <# Prueft aktuellen Status aller Tuneup-Targets. #>
+    $res = @()
+    foreach ($t in (Get-SysPilotPcSuiteTuneupTargets)) {
+        $current = $false
+        $skip = ''
+        if ($t.Kind -eq 'registry') {
+            if ($t.RequiresAdmin -and -not (Test-SysPilotAdmin)) { $skip = 'Admin noetig' }
+            else {
+                try {
+                    $v = Get-ItemProperty -Path $t.Key -ErrorAction SilentlyContinue
+                    if ($v) {
+                        $name = ($t.Key -split '\\')[-1]
+                        $val = $v.$name
+                        if ("$val" -eq "$($t.Value)") { $current = $true }
+                    }
+                } catch { $skip = 'Registry-Zugriff fehlgeschlagen' }
+            }
+        }
+        $res += [pscustomobject]@{ Target=$t; IsEnabled=$current; SkipReason=$skip }
+    }
+    return $res
+}
+
+function Invoke-SysPilotPcSuiteTuneupApply {
+    <# Wendet Tuneup-Optimierungen an (einzeln oder alle). #>
+    param([string[]]$TargetIds = @(), [switch]$ApplyAll, [switch]$RestoreDefaults)
+    $status = Get-SysPilotPcSuiteTuneupStatus
+    $targets = if ($ApplyAll) { $status.Target } else { $status | Where-Object { $TargetIds -contains $_.Target.Id } | Select-Object -ExpandProperty Target }
+    $applied = 0; $failed = 0; $skipped = 0
+    foreach ($t in $targets) {
+        if ($t.Kind -ne 'registry') { $skipped++; continue }
+        if ($t.RequiresAdmin -and -not (Test-SysPilotAdmin)) { $skipped++; continue }
+        try {
+            $name = ($t.Key -split '\\')[-1]
+            $val = if ($RestoreDefaults) { Get-ItemProperty -Path $t.Key -ErrorAction SilentlyContinue | ForEach-Object { $_.$name } } else { $t.Value }
+            if ($null -eq $val) { $val = $t.Value }
+            Set-ItemProperty -Path $t.Key -Name $name -Value $val -Force -ErrorAction Stop
+            $applied++
+        } catch { $failed++ }
+    }
+    [pscustomobject]@{ Applied=$applied; Failed=$failed; Skipped=$skipped; NeedsReboot=(Get-SysPilotPcSuiteTuneupTargets | Where-Object { $_.NeedsReboot -and $TargetIds -contains $_.Id }).Count }
+}
+
 Export-ModuleMember -Function `
     Get-PcSuiteSizeMB, Get-PcSuiteDriveList, Open-PcSuiteTool, `
     Get-SysPilotPcSuiteCleanTargets, Get-SysPilotPcSuiteCleanAnalysis, `
@@ -1897,4 +1991,5 @@ Export-ModuleMember -Function `
     Show-SysPilotRegistryCleaner, Invoke-SysPilotFileShred, Show-SysPilotFileShredder, `
     Get-SysPilotPrivacyEraseTargets, Invoke-SysPilotPrivacyEraseItem, Show-SysPilotPrivacyErase, `
     Get-SysPilotVolumeOptimizeInfo, Invoke-SysPilotDiskOptimize, Show-SysPilotDiskOptimize, `
-    Show-SysPilotActivityTimeline, Show-SysPilotPasswordGenerator, Show-SysPilotBootAnalysis
+    Show-SysPilotActivityTimeline, Show-SysPilotPasswordGenerator, Show-SysPilotBootAnalysis, `
+    Get-SysPilotPcSuiteTuneupTargets, Get-SysPilotPcSuiteTuneupStatus, Invoke-SysPilotPcSuiteTuneupApply

@@ -1,0 +1,66 @@
+Ebene;Tab;Feature;WiseCare365-Name;SysPilot-Zielmodul;Status;Prioritaet;Notiz
+1;PC Checkup;Haupttab;PC Checkup;Checkup.psm1;vorhanden;;
+2;PC Checkup;Junk-Dateien;Useless files;PcSuite.psm1 (CleanTargets);vorhanden;;
+2;PC Checkup;Registry;Invalid registry entries;PcSuite.psm1 (RegistryJunk);vorhanden;;
+2;PC Checkup;Privacy-Spuren;Computer Traces & Browsing History;PcSuite.psm1 (PrivacyErase);vorhanden;;
+2;PC Checkup;Optimierbare Punkte;System Tuneup items;SystemTuning.psm1 + PcSuite.psm1 (Tuneup);vorhanden;;
+2;PC Checkup;Sicherheitspunkte;Security Projects (Firewall, Regedit, TaskMgr, RDP, AutoUpdate, AV, FolderOptions, IE-Shell);Checkup.psm1 + Toolbox.psm1 (SecurityCheck);partiell;MITTEL;Folder-Options & IE-Shell-Pruefung fehlen
+2;PC Checkup;Defragmentierung;Check System Disk Fragmentation;PcSuite.psm1 (DiskDefrag);vorhanden;;
+1;System Cleaner;Haupttab;System Cleaner;PcSuite.psm1;vorhanden;;
+2;System Cleaner;Registry Cleaner;Registry Cleaner;PcSuite.psm1 (Show-SysPilotRegistryCleaner);vorhanden;;
+2;System Cleaner;Common Cleaner;Common Cleaner;PcSuite.psm1 (CleanTargets/Console);vorhanden;;
+2;System Cleaner;Advanced Cleaner;Advanced Cleaner (tiefe Bereiche Browser/Apps);PcSuite.psm1 (CleanTargets erweitern);fehlend;HOCH;Bereiche aus Referenz-Liste [Area]
+2;System Cleaner;System Slimming;System Slimming (Windows-Dateien/IMEs/Samples);StorageCleanup.psm1;partiell;HOCH;WinSxS teilw., IMEs/Samples/Wallpaper fehlen
+2;System Cleaner;Big Files Manager;Big Files Manager;PcSuite.psm1 (Show-SysPilotBigFileWindow);vorhanden;;
+1;System Tuneup;Haupttab;System Tuneup;SystemTuning.psm1;vorhanden;;
+2;System Tuneup;System Optimizer;System Optimizer (6 Gruppen);SystemTuning.psm1 + TweakStudio.psm1;vorhanden;;
+3;System Tuneup;Boot & Shutdown;Boot & Shutdown Optimization (Timeout, PagingFile, BootPartition, BootDelay, Prefetch, IDE-Check);SystemTuning.psm1;vorhanden;;
+3;System Tuneup;System Stability;System Stability (Insider, AeroShake, BSOD, RemoteReg, Explorer, AutoKill);SystemTuning.psm1;vorhanden;;
+3;System Tuneup;System Speedup;System Speedup (Shortcut, Explorer, IconCache, Foreground, Paging, Power, Visuals);SystemTuning.psm1 + TweakStudio.psm1;vorhanden;;
+3;System Tuneup;Network Speedup;Network Speedup (LAN, DNS, Ethernet, MTU, TTL, TCP);DnsManager.psm1 + NetworkRepair.psm1;partiell;MITTEL;TCP/IP-Feintuning fehlt
+3;System Tuneup;SSD Optimization;SSD Optimization (Hibernate, Prefetch, TRIM, Superfetch, BootDefrag);SystemTuning.psm1;vorhanden;;
+3;System Tuneup;System Security;System Security (Telemetry, RemoteAssist, StickyKeys, LockScreen, UpdateSharing);PrivacyFix.psm1;partiell;MITTEL;
+3;System Tuneup;Memory Optimization;Memory Optimization (FreeRAM, EmptyStandby, SystemOptimization);Memory.psm1;partiell;NIEDRIG;
+2;System Tuneup;Disk Optimizer;Disk Optimizer (Defrag/Optimize/Trim/SmartOptimize);PcSuite.psm1 (Show-SysPilotDiskOptimize);vorhanden;;
+2;System Tuneup;Registry Defrag;Registry Defrag;PcSuite.psm1 (neu);fehlend;HOCH;komplette Neuerung
+2;System Tuneup;Startup Manager;Startup Manager;Startup.psm1;vorhanden;;
+3;System Tuneup;Startup-Tab;Startup Items (Run/RunOnce, Rating, Disable/Enable);Startup.psm1;vorhanden;;
+3;System Tuneup;Task-Tab;Scheduled Tasks;Startup.psm1;fehlend;MITTEL;
+3;System Tuneup;Services-Tab;Services (3rd-party, opt. deaktivieren);Services.psm1;partiell;MITTEL;
+3;System Tuneup;Records-Tab;Records (deaktivierte Items wiederherstellen);Startup.psm1;fehlend;NIEDRIG;
+3;System Tuneup;Speedup-Tab;Speedup (1-Klick Optimierung);Startup.psm1;fehlend;MITTEL;
+2;System Tuneup;Context Menu;Context Menu Manager (Bearbeiten/Loeschen von Shell-Eintraegen);TweakStudio.psm1 + RegGallery.psm1;partiell;MITTEL;dedizierter Manager fehlt
+2;System Tuneup;Game Booster;Game Booster;PcSuite.psm1 (Invoke-SysPilotGameBoost);vorhanden;;
+2;System Tuneup;Disk Repair;Disk Repair (Chkdsk planen/ausfuehren);PcSuite.psm1 (Chkdsk);vorhanden;;
+1;Privacy Protector;Haupttab;Privacy Protector;PcSuite.psm1;vorhanden;;
+2;Privacy Protector;Privacy Eraser;Privacy Eraser (Browser/System-Spuren);PcSuite.psm1 (Show-SysPilotPrivacyErase);vorhanden;;
+2;Privacy Protector;Disk Eraser;Disk Eraser (Free-Space Wipe, 1/3/7/35 Passes);PcSuite.psm1 (FreeSpaceWipe);partiell;HOCH;Pass-Auswahl Gutmann fehlt
+2;Privacy Protector;File Shredder;File Shredder (Mehrfach-Ueberschreiben);PcSuite.psm1 (Show-SysPilotFileShredder);vorhanden;;
+2;Privacy Protector;Password Generator;Password Generator;PcSuite.psm1 (Show-SysPilotPasswordGenerator);vorhanden;;
+2;Privacy Protector;Web Notifications;Web Notifications Manager;PcSuite.psm1 (neu);fehlend;MITTEL;komplette Neuerung
+1;System Monitor;Haupttab;System Monitor;HardwareCheck.psm1;vorhanden;;
+2;System Monitor;Process Monitor;Process Monitor (Kill, Netz-Block, Details);ProcessManager.psm1;vorhanden;;
+2;System Monitor;Hardware Overview;Hardware Overview (OS, Board, CPU, RAM, GPU, Disk, Net, Sound, Temperatur, Spannung, Luefter);HardwareCheck.psm1 + Temperature.psm1;vorhanden;;
+2;System Monitor;Activity Timeline;Activity Timeline (Boot/Shutdown/Sleep/Logs);PcSuite.psm1 (Show-SysPilotActivityTimeline);vorhanden;;
+1;WiseX;Haupttab;WiseX (KI-Assistent);AiAssist.psm1;partiell;NIEDRIG;KI-Assistenz vorhanden, nicht WiseX-spezifisch
+1;Einstellungen;Haupttab;Settings;Common.psm1;partiell;MITTEL;
+2;Einstellungen;General;General;Common.psm1;partiell;NIEDRIG;
+2;Einstellungen;Cleaner;Cleaner-Optionen;Common.psm1;fehlend;MITTEL;
+2;Einstellungen;Exclusion;Exclusion (Ordner/Datei/Typ/Registry-Key/Domains/Whitelist/Blacklist);Common.psm1 (neu);fehlend;HOCH;komplette Neuerung
+2;Einstellungen;Custom Checkup;Custom Checkup (eigene Pruefpunkte);Checkup.psm1;fehlend;MITTEL;
+1;Toolbox;Haupttab;Toolbox (12 Tools);Toolbox.psm1;partiell;;
+2;Toolbox;Duplicate Finder;Duplicate Finder;PcSuite.psm1 (Show-SysPilotDuplicateWindow);vorhanden;;
+2;Toolbox;Game Booster;Game Booster;PcSuite.psm1;vorhanden;;
+2;Toolbox;Program Uninstaller;Clearly Uninstaller;UninstallManager.psm1;vorhanden;;
+2;Toolbox;Memory Optimizer;Memory Optimizer;Memory.psm1;partiell;MITTEL;ausbauen
+2;Toolbox;JetSearch;JetSearch (schnelle Dateisuche);AISearch.psm1 + WizTree.psm1;partiell;NIEDRIG;
+2;Toolbox;Auto Shutdown;Auto Shutdown;;fehlend;NIEDRIG;neu oder extern
+2;Toolbox;Force Deleter;Force Deleter;;fehlend;MITTEL;neu (mit Lock-Finder)
+2;Toolbox;Folder & File Hider;Folder & File Hider;;fehlend;NIEDRIG;
+2;Toolbox;ImageX;ImageX (Bildbearbeitung);;fehlend;NIEDRIG;extern (Download-Install)
+2;Toolbox;Data Recovery;Data Recovery;;fehlend;NIEDRIG;extern
+2;Toolbox;Wise Note;Wise Note;;fehlend;NIEDRIG;extern
+2;Toolbox;Reminder;Wise Reminder;;fehlend;NIEDRIG;extern
+1;Schutz;Haupttab;Registry Protection (RegFilter);;fehlend;HOCH;komplette Neuerung
+2;Schutz;Protections;Schutzbereiche (DefaultBrowser, Startup, Services, IFEO, LSP, IE-Homepage, ContextMenu, Namespace);;fehlend;HOCH;
+2;Schutz;Protector;Reg-Protector (Allowed/Blocked Apps, Protected Keys, Logs, Blocked AD);;fehlend;MITTEL;
