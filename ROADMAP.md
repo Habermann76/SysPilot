@@ -1,5 +1,13 @@
 # SysPilot — Roadmap
 
+## Version 0.9.6.8
+
+- ✅ **WiseCare365-Modul**: `modules/WiseCare365.psm1` (6 Tabs,
+  23 Untertools), Doku in `docs/wisecare365/`
+- ✅ **PcSuite erweitert**: WiseCare365-kompatible Reinigungsdurchläufe
+- ✅ **Router-Sync**: Provider in OmniRoute + FreeLLMAPI sichtbar
+- ✅ `version.txt` = 0.9.6.8
+
 ## Version 0.9.6.7
 
 - ✅ **MCP-Haertung**: streamable-http-Timeout-Fix (HttpClient,

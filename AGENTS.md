@@ -97,7 +97,8 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
 - Nicht verwenden: Simultanes $args +=-Füllen
 
 ## Aktuelle Version
-- **0.9.6.7** ist der aktuelle Stand (Release: **MCP-Haertung**
+- **0.9.6.8** ist der aktuelle Stand (WiseCare365-Modul, PcSuite-Erweiterungen, Router-Sync). Vorheriger Stand:
+- **0.9.6.7** (Release: **MCP-Haertung**
   — streamable-http-Timeout-Fix via HttpClient+fruehem Abbruch,
   Katalog-Warmup im Hintergrund-Job statt UI-Blockade,
   Registry/Smithery/awesome-Disk-Cache (24h/12h), Katalog-Dedupe

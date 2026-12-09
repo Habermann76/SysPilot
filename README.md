@@ -1,4 +1,4 @@
-# SysPilot 0.9.6.7 beta — Dein intelligenter PC-Autopilot
+# SysPilot 0.9.6.8 beta — Dein intelligenter PC-Autopilot
 
 Kostenlose, offene Alternative zu Camomile Pro — aber cleverer und mit mehr Funktionen.
 Reines PowerShell, bewusst keine Electron-App: klein und schlank, ohne Telemetrie,
@@ -146,6 +146,20 @@ diese Seite hier der richtige Einstieg; die Notes sind für alle,
 die den Fortschritt von Version zu Version verfolgen wollen.
 
 ---
+
+## Version 0.9.6.8 beta
+
+### Was ist neu? (WiseCare365-Modul, PC-Werkstatt, Router-Sync)
+
+- **WiseCare365-Modul**: Nachbau der Funktionspalette mit 6 Tabs
+  (PC Checkup, System Cleaner, System Tuneup, Privacy Protector,
+  System Monitor, WiseX) und 23 Untertools - Doku unter
+  `docs/wisecare365/`.
+- **PC-Werkstatt erweitert**: `PcSuite.psm1` um
+  WiseCare365-kompatible Reinigungsdurchläufe und
+  Überprüfungen ergänzt.
+- **Router-Sync**: Provider in OmniRoute und FreeLLMAPI werden
+  sichtbar gemacht.
 
 ## Version 0.9.6.7 beta
 
