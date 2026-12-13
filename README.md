@@ -1,4 +1,4 @@
-# SysPilot 0.9.6.8 beta — Dein intelligenter PC-Autopilot
+# SysPilot 0.9.6.9 beta — Dein intelligenter PC-Autopilot
 
 Kostenlose, offene Alternative zu Camomile Pro — aber cleverer und mit mehr Funktionen.
 Reines PowerShell, bewusst keine Electron-App: klein und schlank, ohne Telemetrie,
@@ -146,6 +146,10 @@ diese Seite hier der richtige Einstieg; die Notes sind für alle,
 die den Fortschritt von Version zu Version verfolgen wollen.
 
 ---
+
+## Version 0.9.6.9 beta
+
+- Neu: KI-Tools mit OmniRoute pruefen, einrichten und reparieren (Cline, Kilo Code, OpenCode, Claude Code, Copilot) - als Button, im Menue, in der Toolbox und als Herbert-Chat-Aktion.
 
 ## Version 0.9.6.8 beta
 

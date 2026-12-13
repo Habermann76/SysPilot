@@ -417,6 +417,9 @@ function Get-SysPilotToolbox {
     $tools += @{ Category = 'System optimieren'; Key = 'herbert'; Name = 'Pilot Herbert (schwebender Assistent)'
         Desc = 'KI-Bordassistent als schwebendes Fenster - Rechtspositionierung, Kontext pro Tool, Schnellfragen, SysPilot-Aktionen per Uebernehmen-Button.'
         NeedsAdmin = $false; Action = { Show-SysPilotHerbertAssistant -Context 'SysPilot Toolbox'; Read-SysPilotChoice 'Weiter' | Out-Null } }
+    $tools += @{ Category = 'System optimieren'; Key = 'aiclients'; Name = 'KI-Tools mit OmniRoute einrichten'
+        Desc = 'Cline, Kilo Code, OpenCode, Claude Code und Copilot pruefen, einrichten und reparieren (401, models blocked, API-Key-Konflikt).'
+        NeedsAdmin = $false; Action = { Start-Process powershell.exe -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path (Split-Path $PSScriptRoot) 'SysPilot.ps1'),'-Tool','aiclients') } }
     $tools += @{ Category = 'System optimieren'; Key = 'pcsuite'; Name = 'PC-Werkstatt (WiseCare-Style Suite)'
         Desc = '6-Tab-Hauptfenster: Pruefen (Score + Checkup), Bereinigen (25+ Bereiche mit Groessen-Analyse), Optimieren (Game-Boost, chkdsk, Autostart), Privatsphaere (Spuren-Purge, Freiraum-Wipe, Shredder), Ueberwachen (Prozesse, Hardware), Werkzeuge (Grosse Dateien, Duplikate, Registry-Backup, Wiederherstellungspunkte).'
         NeedsAdmin = $false; Action = { Start-Process powershell.exe -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path (Split-Path $PSScriptRoot) 'SysPilot.ps1'),'-Tool','pcsuite') } }

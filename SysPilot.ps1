@@ -359,6 +359,7 @@ function Show-SysPilotMenu {
         @{ Label = 'CLOUDFLARE (WARP 1.1.1.1, Tunnel, CF-Downloads)'; Color = 'Green'; Tag = 'cloudflare' }
         @{ Label = 'KI-Suche';                                     Color = 'White';    Tag = 'aisearch' }
         @{ Label = 'KI-ASSISTENZ (Chat, Provider, kostenlose Cloud-KIs)'; Color = 'Green'; Tag = 'kiassist' }
+        @{ Label = 'KI-TOOLS MIT OMNIROUTE (Cline, Kilo, Claude Code, Copilot einrichten/reparieren)'; Color = 'Green'; Tag = 'aiclients' }
         @{ Label = 'MCP-SERVER (desktop-commander, powershell, github, browseros)'; Color = 'Cyan'; Tag = 'mcp' }
         @{ Label = 'HERBERT-API + MCP (Provider + MCP fuer VS Code/Cline)'; Color = 'Green'; Tag = 'herbertapimenu' }
         @{ Label = 'HERBERT-WISSEN + TEAM (lokal/Team-Sync, Discord-Bot-Setup)'; Color = 'Magenta'; Tag = 'wissen' }
@@ -935,6 +936,7 @@ function Invoke-SysPilotTool {
         'autooptimize' { Invoke-SysPilotAutoOptimize; Read-SysPilotChoice 'Weiter' | Out-Null; return }
         'dns'          { Show-SysPilotDnsWindow; Read-SysPilotChoice 'Weiter' | Out-Null; return }
         'cloudflare'   { Show-SysPilotCloudflareMenu; return }
+        'aiclients'    { Import-Module (Join-Path $script:Root 'modules\AiClients.psm1') -Force; Show-SysPilotAiClientsMenu; return }
         'pcsuite'      { Show-SysPilotPcSuite; return }
         'tweakstudio'  { Show-SysPilotTweakStudio; return }
         'reggallery'   { Show-SysPilotRegGallery; return }

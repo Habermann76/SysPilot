@@ -3097,6 +3097,15 @@ function Get-SysPilotKiActions {
        NICHT-interaktive Funktionen verwenden (kein Confirm/Read-Host,
        das wuerde im Chat-Runspace haengen). #>
     return @(
+        @{ Id='aiclients-check'; Label='KI-Tools pruefen (OmniRoute, Cline, Kilo, Claude Code, Copilot)'; Risk='low'; NeedsAdmin=$false
+           Desc='Nur lesen: laeuft OmniRoute, ist der Key gueltig, welche Route nutzt jedes Tool, gibt es Konflikte.'
+           Run={ Import-Module (Join-Path $PSScriptRoot 'AiClients.psm1') -Force; Test-SysPilotAiClients } }
+        @{ Id='aiclients-setup'; Label='KI-Tools mit OmniRoute einrichten / reparieren'; Risk='medium'; NeedsAdmin=$false
+           Desc='Behebt 401, models blocked, falsches Modell und API-Key-Konflikt. Aendert Cline, Kilo, OpenCode, Claude Code und VS Code (mit Sicherung).'
+           Run={ Import-Module (Join-Path $PSScriptRoot 'AiClients.psm1') -Force; Invoke-SysPilotAiClientSetup } }
+        @{ Id='aiclients-copykey'; Label='OmniRoute-Key kopieren (fuer Copilot)'; Risk='low'; NeedsAdmin=$false
+           Desc='Legt den gueltigen OmniRoute-Key in die Zwischenablage, ohne ihn anzuzeigen.'
+           Run={ Import-Module (Join-Path $PSScriptRoot 'AiClients.psm1') -Force; Copy-SysPilotOmniRouteKey } }
         @{ Id='flushdns'; Label='DNS-Cache leeren'; Risk='low'; NeedsAdmin=$false
            Desc='ipconfig /flushdns - loest DNS-Aufloesungs-Probleme.'
            Run={ if (Clear-SysPilotDnsCache) { 'DNS-Cache geleert.' } else { 'DNS-Cache-Leerung uebersprungen (Admin-Rechte noetig).' } } }
@@ -3829,6 +3838,12 @@ function Get-SysPilotHerbertKnowledge {
        klare Reihenfolge, typische Fallstricke). Als Textbloecke,
        die in den System-Prompt gehaengt werden. #>
     $txt = @(
+        @'
+KI-CODING-TOOLS MIT OMNIROUTE (Cline, Kilo Code, OpenCode, Claude Code, Copilot):
+- Erst pruefen (<<<AKTION:aiclients-check>>>), dann einrichten (<<<AKTION:aiclients-setup>>>). Route: auto/best-free, Adresse http://127.0.0.1:20128 (OpenAI-Clients mit /v1).
+- 401 = Key ungueltig. 403 oder 'models blocked' = Key darf nicht alle Modelle. 'auth token and api key' = Variable ANTHROPIC_API_KEY stoert. 'supports 128 tools' = im Copilot-Chat unter Configure Tools abwaehlen (Ziel unter 40).
+- Cline nur bei geschlossenem VS Code umstellen, sonst wird die Einstellung zurueckgeschrieben.
+'@
         @'
 TV/MOBIL-SIDELOAD (Android TV, Fire TV, Smartphone, Tablet):
 - Quellen: TroyPoint (troypoint.com/best-apps), F-Droid (nur FOSS), Obtainium (GitHub-Apps + Auto-Update), Aurora Store (Play Store ohne Google-Account), APKMirror (signatur-geprueft), TechDoctorUK/DocSquiffy-Downloads.
@@ -9739,6 +9754,8 @@ function Get-SysPilotChatActionHints {
     param([Parameter(Mandatory)][string]$Text)
     $t = " $($Text.ToLower()) "
     $rules = @(
+        @{ Id='aiclients-setup';     Re='(omniroute|cline|kilo|claude.?code|copilot|opencode).*(einricht|reparier|geht nicht|fehler|401|blocked|verbind|konfig|umstell)|(einricht|reparier|verbind|umstell).*(omniroute|cline|kilo|claude.?code|copilot)|models blocked|auth token|richte.*(omniroute|cline|kilo|claude.?code|copilot).*\bein\b' }
+        @{ Id='aiclients-check';     Re='omniroute|cline|kilo.?code|claude.?code|128 tools' }
         @{ Id='mcp-install';         Re='\bmcp\b|model context protocol|modellkontext' }
         @{ Id='provider-key';        Re='api.?key|api.?schl|schlüssel|provider.?einricht|ki.?anbieter|llm.?key| Zugangsdaten.*ki' }
         @{ Id='ki-keys-import';      Re='keys?.?(import|suchen|einlesen|finden)|api.?keys?.?sich' }

@@ -1,5 +1,10 @@
 # SysPilot — Roadmap
 
+## Version 0.9.6.9
+
+- ✅ KI-Tools mit OmniRoute pruefen, einrichten und reparieren (Cline, Kilo Code, OpenCode, Claude Code, Copilot) - als Button, im Menue, in der Toolbox und als Herbert-Chat-Aktion
+- ✅ `version.txt` = 0.9.6.9
+
 ## Version 0.9.6.8
 
 - ✅ **WiseCare365-Modul**: `modules/WiseCare365.psm1` (6 Tabs,

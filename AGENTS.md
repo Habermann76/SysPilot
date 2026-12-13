@@ -97,7 +97,8 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
 - Nicht verwenden: Simultanes $args +=-Füllen
 
 ## Aktuelle Version
-- **0.9.6.8** ist der aktuelle Stand (WiseCare365-Modul, PcSuite-Erweiterungen, Router-Sync). Vorheriger Stand:
+- **0.9.6.9** ist der aktuelle Stand (KI-Tools mit OmniRoute, modules/AiClients.psm1).
+- **0.9.6.8** ist der vorherige Stand (WiseCare365-Modul, PcSuite-Erweiterungen, Router-Sync). Vorheriger Stand:
 - **0.9.6.7** (Release: **MCP-Haertung**
   — streamable-http-Timeout-Fix via HttpClient+fruehem Abbruch,
   Katalog-Warmup im Hintergrund-Job statt UI-Blockade,
@@ -2012,3 +2013,11 @@ Wenn GitHub MCP nicht funktioniert, nicht abbrechen: `scripts\github-fallback.ps
   verwenden (ConvertTo-SysPilotGithubRepo-Bug, gefixt);
   Invoke-RestMethod JSON-Arrays kommen als EIN Object[]-Element —
   in Invoke-SysPilotGithubApi explizit enumeriert (422-Fix).
+
+
+## OmniRoute-Client-Setup (0.9.6.9, modules/AiClients.psm1, Key aiclients)
+- Cline schreibt globalState.json aus laufendem VS Code zurueck: nur bei geschlossenem VS Code aendern.
+- Kilo/OpenCode: Provider in kilo.jsonc bzw. opencode.json; auth.json allein reicht NICHT.
+- Claude Code: ~/.claude/settings.json env (ANTHROPIC_BASE_URL ohne /v1 + AUTH_TOKEN); ANTHROPIC_API_KEY entfernen (Konflikt).
+- Key mit nur 1 sichtbaren Modell ist eingeschraenkt (403 / models blocked) -> neuen anlegen: omniroute api api-keys post-api-keys.
+- NIEMALS Platzhalter-Keys (sk_omniroute) eintragen; jede Einrichtung mit Testanfrage pruefen.

@@ -1,3 +1,6 @@
+## 0.9.6.9 beta
+- Neu: KI-Tools mit OmniRoute pruefen, einrichten und reparieren (Cline, Kilo Code, OpenCode, Claude Code, Copilot) - Button "KI-Tools", Menue, Toolbox und Herbert-Chat-Aktionen (modules/AiClients.psm1).
+
 # SysPilot 0.9.6.8 beta
 
 ## WiseCare365-Modul, PC-Werkstatt-Erweiterungen, Router-Sync

@@ -161,3 +161,11 @@ function Start-SysPilotToolFromGui {
 - Buffer einer Konsole lesen: AttachConsole(pid)+CONOUT$+ReadConsoleOutputCharacter; Fensterbild: PrintWindow+OCR.
 - Bei Console-/UI-Bugs IMMER repo-weit nach demselben Muster suchen und analog mitfixen.
 - Deploy nach Program Files braucht Admin (Copy-Item elevated oder Devin elevated).
+
+
+## OmniRoute-Client-Setup (0.9.6.9, modules/AiClients.psm1, Key aiclients)
+- Cline schreibt globalState.json aus laufendem VS Code zurueck: nur bei geschlossenem VS Code aendern.
+- Kilo/OpenCode: Provider in kilo.jsonc bzw. opencode.json; auth.json allein reicht NICHT.
+- Claude Code: ~/.claude/settings.json env (ANTHROPIC_BASE_URL ohne /v1 + AUTH_TOKEN); ANTHROPIC_API_KEY entfernen (Konflikt).
+- Key mit nur 1 sichtbaren Modell ist eingeschraenkt (403 / models blocked) -> neuen anlegen: omniroute api api-keys post-api-keys.
+- NIEMALS Platzhalter-Keys (sk_omniroute) eintragen; jede Einrichtung mit Testanfrage pruefen.
