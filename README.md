@@ -1,4 +1,4 @@
-# SysPilot 0.9.6.9 beta — Dein intelligenter PC-Autopilot
+# SysPilot 0.9.6.10 beta — Dein intelligenter PC-Autopilot
 
 Kostenlose, offene Alternative zu Camomile Pro — aber cleverer und mit mehr Funktionen.
 Reines PowerShell, bewusst keine Electron-App: klein und schlank, ohne Telemetrie,
@@ -146,6 +146,14 @@ diese Seite hier der richtige Einstieg; die Notes sind für alle,
 die den Fortschritt von Version zu Version verfolgen wollen.
 
 ---
+
+## Version 0.9.6.10 beta
+
+- KI-Tools mit OmniRoute stehen jetzt in Herberts Menue (Herbert-Chat und KI-Assistenz) statt als Button in der Hauptoberflaeche.
+- Installationspruefung: Node.js, VS Code, OmniRoute, Claude Code und Erweiterungen - Fehlendes wird nach Rueckfrage installiert, Anbieter mit eigenen API-Keys eingetragen.
+- OmniRoute: Gratis-Modelle anzeigen, Modelle automatisch abrufen und synchronisieren.
+- Herberts Providerliste: Modelle abrufen, Filter "Nur kostenlose", taeglicher Auto-Sync.
+- Behoben: "OmniRoute (lokal)" war in Herberts Providerliste nicht erreichbar (Key und Wartezeit).
 
 ## Version 0.9.6.9 beta
 

@@ -339,7 +339,6 @@ $xaml = @"
         <Button x:Name="BtnKi" Content="KI" FontWeight="Bold" ToolTip="KI-Assistenz: Chat mit kostenlosen Providern (lokal + Cloud), Fehleranalyse, Einstellungshilfe"/>
         <Button x:Name="BtnProcs" Content="Prozesse" ToolTip="Task-Manager: Prozesse auflisten, beenden, starten, analysieren, Process Explorer"/>
         <Button x:Name="BtnCf" Content="CF" ToolTip="Cloudflare: WARP 1.1.1.1, Tunnel (quick/named), CF-geschuetzte Downloads"/>
-        <Button x:Name="BtnAiClients" Content="KI-Tools" ToolTip="Cline, Kilo Code, Claude Code und Copilot mit OmniRoute pruefen, einrichten, reparieren"/>
         <Button x:Name="BtnPcSuite" Content="Werkstatt" ToolTip="PC-Werkstatt: Pruefen, Bereinigen, Optimieren, Privatsphaere, Ueberwachen, Werkzeuge (Grosse Dateien, Duplikate, Backups, Game-Boost)"/>
         <Button x:Name="BtnTweaks" Content="Tweak" ToolTip="Tweak-Studio: Registry-/Dienst-Tweaks, Kontextmenue (PowerShell hier/Admin), Explorer, Leistung - mit .reg-Backup und Favoriten"/>
         <Button x:Name="BtnRegGal" Content="RegGal" ToolTip="Registry-Galerie: kuratierte .reg-Dateien nach Themen, Risiko-Scan, KI-Pruefung, Backup/Restore"/>
@@ -481,7 +480,7 @@ $ctrl = @{}
 foreach ($n in 'CpuText','CpuSpeed','CpuBar','RamText','RamDetail','RamBar','DiskText','DiskDetail','DiskBar',
                  'SysCpu','SysProcs','SysBattery','SysUptime','HogList','HogTip','AdminBadge','PlanBadge','WatchBadge','VersionBadge',
                  'TempBig','TempStatus','TempSource','TempUnitLabel','SortRam','SortCpu','SortName',
-                 'BtnCheckup','BtnToolbox','BtnDns','BtnAuto','BtnCool','BtnPerf','BtnFreeRam','BtnPriorities','BtnGaming','BtnWork','BtnNight','BtnLHM','BtnMenu','BtnHealth','BtnUpdates','BtnDrvStudio','BtnAdmin','BtnUpdate','BtnKi','BtnAiClients','BtnProcs','BtnCf','BtnPcSuite','BtnTweaks','BtnRegGal','BtnDonate') {
+                 'BtnCheckup','BtnToolbox','BtnDns','BtnAuto','BtnCool','BtnPerf','BtnFreeRam','BtnPriorities','BtnGaming','BtnWork','BtnNight','BtnLHM','BtnMenu','BtnHealth','BtnUpdates','BtnDrvStudio','BtnAdmin','BtnUpdate','BtnKi','BtnProcs','BtnCf','BtnPcSuite','BtnTweaks','BtnRegGal','BtnDonate') {
     $ctrl[$n] = $win.FindName($n)
 }
 
@@ -1072,6 +1071,7 @@ foreach ($e in @(
     @{ L='Setup-Assistent (Clients, Router, Bruecke, News)'; K='kisetup' },
     @{ L='Herbert-Manager (Skills + Konnektoren)'; K='kimgr' },
     @{ L='KI-Tools installieren (Ollama, LM Studio ...)'; K='kitools' },
+    @{ L='KI-Tools mit OmniRoute (Cline, Kilo, Claude Code, Copilot)'; K='aiclients' },
     @{ L='KI-News-Feed (Reddit + HackerNews)'; K='kinews' },
     @{ L='Modelle suchen (HuggingFace GGUF)'; K='kimodels' },
     @{ L='Herbert-gestuetzte Installation'; K='kiguide' },
@@ -2926,7 +2926,6 @@ $ctrl.BtnKi.Add_Click({
 })
 $ctrl.BtnProcs.Add_Click({ Show-SysPilotProcessWindow })
 $ctrl.BtnCf.Add_Click({ Start-SysPilotToolFromGui -Tool 'cloudflare' -FromGui })
-$ctrl.BtnAiClients.Add_Click({ Start-SysPilotToolFromGui -Tool 'aiclients' -FromGui })
 $ctrl.BtnPcSuite.Add_Click({ Start-SysPilotToolFromGui -Tool 'pcsuite' -FromGui })
 $ctrl.BtnTweaks.Add_Click({ Start-SysPilotToolFromGui -Tool 'tweakstudio' -FromGui })
 $ctrl.BtnRegGal.Add_Click({ Start-SysPilotToolFromGui -Tool 'reggallery' -FromGui })
@@ -3236,7 +3235,7 @@ $win.Add_KeyDown({
     param($s, $e)
     if ($e.Key -eq 'Escape') { $win.Close(); return }
     if ($e.Key -eq 'Left' -or $e.Key -eq 'Right' -or $e.Key -eq 'Up' -or $e.Key -eq 'Down') {
-$buttons = @($ctrl.BtnCheckup,$ctrl.BtnToolbox, $ctrl.BtnDns, $ctrl.BtnHealth, $ctrl.BtnAuto, $ctrl.BtnCool, $ctrl.BtnPerf, $ctrl.BtnFreeRam, $ctrl.BtnPriorities, $ctrl.BtnGaming, $ctrl.BtnWork, $ctrl.BtnNight, $ctrl.BtnLHM, $ctrl.BtnMenu, $ctrl.BtnUpdates, $ctrl.BtnDrvStudio, $ctrl.BtnKi, $ctrl.BtnAiClients, $ctrl.BtnProcs, $ctrl.BtnCf, $ctrl.BtnPcSuite, $ctrl.BtnTweaks, $ctrl.BtnRegGal)
+$buttons = @($ctrl.BtnCheckup,$ctrl.BtnToolbox, $ctrl.BtnDns, $ctrl.BtnHealth, $ctrl.BtnAuto, $ctrl.BtnCool, $ctrl.BtnPerf, $ctrl.BtnFreeRam, $ctrl.BtnPriorities, $ctrl.BtnGaming, $ctrl.BtnWork, $ctrl.BtnNight, $ctrl.BtnLHM, $ctrl.BtnMenu, $ctrl.BtnUpdates, $ctrl.BtnDrvStudio, $ctrl.BtnKi, $ctrl.BtnProcs, $ctrl.BtnCf, $ctrl.BtnPcSuite, $ctrl.BtnTweaks, $ctrl.BtnRegGal)
         $buttons = @($ctrl.BtnUpdate) + $buttons
         if ($ctrl.BtnAdmin.Visibility -eq 'Visible') { $buttons = @($ctrl.BtnAdmin) + $buttons }
         $buttons = @($ctrl.BtnDonate) + $buttons

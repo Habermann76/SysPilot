@@ -1,5 +1,14 @@
 # SysPilot — Roadmap
 
+## Version 0.9.6.10
+
+- ✅ KI-Tools mit OmniRoute stehen jetzt in Herberts Menue (Herbert-Chat und KI-Assistenz) statt als Button in der Hauptoberflaeche
+- ✅ Installationspruefung: Node.js, VS Code, OmniRoute, Claude Code und Erweiterungen - Fehlendes wird nach Rueckfrage installiert, Anbieter mit eigenen API-Keys eingetragen
+- ✅ OmniRoute: Gratis-Modelle anzeigen, Modelle automatisch abrufen und synchronisieren
+- ✅ Herberts Providerliste: Modelle abrufen, Filter "Nur kostenlose", taeglicher Auto-Sync
+- ✅ Behoben: "OmniRoute (lokal)" war in Herberts Providerliste nicht erreichbar (Key und Wartezeit)
+- ✅ `version.txt` = 0.9.6.10
+
 ## Version 0.9.6.9
 
 - ✅ KI-Tools mit OmniRoute pruefen, einrichten und reparieren (Cline, Kilo Code, OpenCode, Claude Code, Copilot) - als Button, im Menue, in der Toolbox und als Herbert-Chat-Aktion

@@ -97,7 +97,8 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
 - Nicht verwenden: Simultanes $args +=-Füllen
 
 ## Aktuelle Version
-- **0.9.6.9** ist der aktuelle Stand (KI-Tools mit OmniRoute, modules/AiClients.psm1).
+- **0.9.6.10** ist der aktuelle Stand (Herbert-Menue, Installationspruefung, Modell-Abruf/Gratis-Filter/Auto-Sync; Zustand in herbert-models.json).
+- **0.9.6.9** war der Stand davor (KI-Tools mit OmniRoute, modules/AiClients.psm1).
 - **0.9.6.8** ist der vorherige Stand (WiseCare365-Modul, PcSuite-Erweiterungen, Router-Sync). Vorheriger Stand:
 - **0.9.6.7** (Release: **MCP-Haertung**
   — streamable-http-Timeout-Fix via HttpClient+fruehem Abbruch,

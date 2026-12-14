@@ -2330,7 +2330,105 @@ function Get-SysPilotAiRoleModelPick {
     return [pscustomobject]@{ Provider=$best.PName; Model=$best.Model; Score=$best.Score; Alternates=$alts; Cached=$false }
 }
 
+function Get-SysPilotHerbertModelFile { Join-Path (Split-Path $script:AiAssistConfigPath) 'herbert-models.json' }
+function Get-SysPilotHerbertModelState {
+    $f = Get-SysPilotHerbertModelFile
+    $s = $null
+    if (Test-Path -LiteralPath $f) { try { $s = Get-Content -LiteralPath $f -Raw -Encoding UTF8 | ConvertFrom-Json } catch {} }
+    if (-not $s) { $s = [pscustomobject]@{} }
+    foreach ($d in @(@('FreeOnly',$false), @('AutoSync',$false), @('At',''), @('OmniFree',@()), @('Providers',@()))) {
+        if (-not $s.PSObject.Properties[$d[0]]) { $s | Add-Member -NotePropertyName $d[0] -NotePropertyValue $d[1] }
+    }
+    return $s
+}
+function Save-SysPilotHerbertModelState($State) {
+    [IO.File]::WriteAllText((Get-SysPilotHerbertModelFile), ($State | ConvertTo-Json -Depth 8), (New-Object Text.UTF8Encoding($false)))
+}
+function Set-SysPilotHerbertModelOption {
+    param([ValidateSet('FreeOnly','AutoSync')][string]$Name, [bool]$Value)
+    $s = Get-SysPilotHerbertModelState
+    $s.$Name = $Value
+    Save-SysPilotHerbertModelState $s
+    if ($Name -eq 'AutoSync' -and $Value) { Start-SysPilotHerbertModelSyncIfDue }
+    return "Herbert: $(if($Name -eq 'FreeOnly'){'Nur kostenlose Modelle'}else{'Modelle automatisch synchronisieren'}) ist jetzt $(if($Value){'AN'}else{'AUS'})."
+}
+function Test-SysPilotHerbertModelFree {
+    <# Gratis, wenn: lokal/Free-Provider, Name mit :free / -free, oder in der
+       Gratis-Liste von OmniRoute fuer diesen Anbieter. #>
+    param($Provider, [string]$ModelId, $State)
+    if ($ModelId -match '(:free|-free)$' -or $ModelId -match '^auto/.*free') { return $true }
+    $url = [string]$Provider.BaseUrl
+    $isRouter = $url -match ':20128'
+    if (-not $isRouter -and ($Provider.Kind -eq 'free' -or $Provider.Kind -eq 'local')) { return $true }
+    $id = $ModelId -replace '^models/', ''
+    if ($isRouter) { return (@($State.OmniFree) -contains $id) }
+    $map = @{ 'generativelanguage.googleapis'='gemini'; 'api.groq.com'='groq'; 'api.cerebras'='cerebras'; 'api.cohere'='cohere'
+              'sambanova'='sambanova'; 'api.cloudflare.com'='cloudflare-ai'; 'api.mistral'='mistral'; 'integrate.api.nvidia'='nvidia' }
+    foreach ($k in $map.Keys) { if ($url -match [regex]::Escape($k)) { return (@($State.OmniFree) -contains "$($map[$k])/$id") } }
+    return $false
+}
 function Get-SysPilotAiProviderModels {
+    <# Modellliste mit Gratis-Filter. Kennt man fuer einen Anbieter kein
+       Gratis-Modell, bleibt die volle Liste (Preise unbekannt). #>
+    param([Parameter(Mandatory)]$Provider, [int]$TimeoutSec = 15, [switch]$CacheOnly)
+    $res = Get-SysPilotAiProviderModelsRaw -Provider $Provider -TimeoutSec $TimeoutSec -CacheOnly:$CacheOnly
+    if (-not $res.Ok) { return $res }
+    $state = Get-SysPilotHerbertModelState
+    if (-not $state.FreeOnly) { return $res }
+    $free = @($res.Models | Where-Object { Test-SysPilotHerbertModelFree -Provider $Provider -ModelId $_.Id -State $state })
+    if (-not $free.Count) { return $res }
+    return @{ Ok=$true; Models=$free; Error='' }
+}
+function Sync-SysPilotHerbertModels {
+    <# 'Modelle abrufen': holt je aktivem Anbieter die Liste, meldet neue Modelle
+       und aktualisiert die Gratis-Liste aus OmniRoute. #>
+    $state = Get-SysPilotHerbertModelState
+    try {
+        Import-Module (Join-Path $PSScriptRoot 'AiClients.psm1') -Force
+        $of = @(Get-SysPilotOmniRouteFreeModels | ForEach-Object { "$($_.provider)/$($_.modelId)" })
+        if ($of.Count) { $state.OmniFree = $of }
+        # Herberts OmniRoute-Eintrag braucht einen gueltigen Client-Key
+        $cur = [string](Get-SysPilotOmniRouteClientKey)
+        $probe = Get-SysPilotAiProviderModelsRaw -Provider ([pscustomobject]@{ BaseUrl='http://127.0.0.1:20128/v1'; ApiKey=$cur }) -TimeoutSec 30
+        if (-not $probe.Ok -or @($probe.Models).Count -le 1) {
+            $good = Get-AicKey
+            if ($good) {
+                $c = Read-SysPilotAiAssistConfig
+                $c | Add-Member -NotePropertyName OmniRouteClientKey -NotePropertyValue $good -Force
+                Write-SysPilotAiAssistConfig $c
+            }
+        }
+    } catch {}
+    $old = @{}; foreach ($p in @($state.Providers)) { $old[[string]$p.Name] = @($p.Models) }
+    $script:AiModelsCache = @{}
+    $result = @(); $log = @()
+    foreach ($p in @(Get-SysPilotAiProviders | Where-Object { $_.Enabled })) {
+        $r = Get-SysPilotAiProviderModelsRaw -Provider $p -TimeoutSec $(if ($p.BaseUrl -match ':20128') { 90 } else { 8 })
+        $ids = @(); if ($r.Ok) { $ids = @($r.Models | ForEach-Object { [string]$_.Id }) }
+        $free = @($ids | Where-Object { Test-SysPilotHerbertModelFree -Provider $p -ModelId $_ -State $state }).Count
+        $new = @(); if ($old.ContainsKey([string]$p.Name) -and $old[[string]$p.Name].Count) { $new = @($ids | Where-Object { $old[[string]$p.Name] -notcontains $_ }) }
+        if (-not $r.Ok -and $old.ContainsKey([string]$p.Name)) { $ids = $old[[string]$p.Name] }
+        $result += [pscustomobject]@{ Name=$p.Name; Ok=$r.Ok; Models=$ids }
+        $log += ('{0,-28} {1}' -f $p.Name, $(if($r.Ok){"$($ids.Count) Modelle, $free gratis" + $(if($new.Count){", neu: " + (($new | Select-Object -First 3) -join ', ')})}else{'nicht erreichbar'}))
+    }
+    $state.Providers = $result
+    $state.At = (Get-Date).ToString('o')
+    Save-SysPilotHerbertModelState $state
+    return ((@("Herbert-Anbieter synchronisiert: $($result.Count)") + $log) -join "`r`n")
+}
+function Start-SysPilotHerbertModelSyncIfDue {
+    <# Auto-Sync: hoechstens alle 24 h, unsichtbar im Hintergrund. #>
+    $s = Get-SysPilotHerbertModelState
+    if (-not $s.AutoSync) { return }
+    $last = [datetime]::MinValue
+    if ($s.At) { try { $last = [datetime]$s.At } catch {} }
+    if (((Get-Date) - $last).TotalHours -lt 24) { return }
+    $s.At = (Get-Date).ToString('o'); Save-SysPilotHerbertModelState $s
+    $cmd = "Import-Module '$(Join-Path $PSScriptRoot 'Common.psm1')' -DisableNameChecking; Import-Module '$(Join-Path $PSScriptRoot 'AiAssist.psm1')' -DisableNameChecking; Sync-SysPilotHerbertModels | Out-Null"
+    Start-Process powershell.exe -WindowStyle Hidden -ArgumentList "-NoProfile -ExecutionPolicy Bypass -Command `"$cmd`""
+}
+
+function Get-SysPilotAiProviderModelsRaw {
     <# Holt die Modellliste eines Providers via GET /models.
        Gibt @{Ok;Models;Error} zurueck; Models = @(@{Id;Context;Raw}).
        Context wird aus ueblichen Feldern gelesen (context_length,
@@ -3103,6 +3201,21 @@ function Get-SysPilotKiActions {
         @{ Id='aiclients-setup'; Label='KI-Tools mit OmniRoute einrichten / reparieren'; Risk='medium'; NeedsAdmin=$false
            Desc='Behebt 401, models blocked, falsches Modell und API-Key-Konflikt. Aendert Cline, Kilo, OpenCode, Claude Code und VS Code (mit Sicherung).'
            Run={ Import-Module (Join-Path $PSScriptRoot 'AiClients.psm1') -Force; Invoke-SysPilotAiClientSetup } }
+        @{ Id='herbert-models'; Label='Herbert: Modelle aller Anbieter abrufen'; Risk='low'; NeedsAdmin=$false
+           Desc='Holt die Modelllisten aus Herberts Providerliste und zeigt neue und kostenlose.'
+           Run={ Sync-SysPilotHerbertModels } }
+        @{ Id='herbert-free'; Label='Herbert: nur kostenlose Modelle an/aus'; Risk='medium'; NeedsAdmin=$false
+           Desc='Gratis-Filter fuer alle Modelllisten von Herbert umschalten.'
+           Run={ Set-SysPilotHerbertModelOption -Name FreeOnly -Value (-not (Get-SysPilotHerbertModelState).FreeOnly) } }
+        @{ Id='herbert-autosync'; Label='Herbert: taeglicher Modell-Abgleich an/aus'; Risk='medium'; NeedsAdmin=$false
+           Desc='Automatische Synchronisierung der Modelllisten umschalten.'
+           Run={ Set-SysPilotHerbertModelOption -Name AutoSync -Value (-not (Get-SysPilotHerbertModelState).AutoSync) } }
+        @{ Id='omniroute-free'; Label='OmniRoute: Gratis-Modelle anzeigen'; Risk='low'; NeedsAdmin=$false
+           Desc='Kostenlos-Filter von OmniRoute fuer deine eingerichteten Anbieter.'
+           Run={ Import-Module (Join-Path $PSScriptRoot 'AiClients.psm1') -Force; Show-SysPilotOmniRouteFreeModels } }
+        @{ Id='omniroute-sync'; Label='OmniRoute: Modelle automatisch abrufen + synchronisieren'; Risk='medium'; NeedsAdmin=$false
+           Desc='Schaltet beide Schalter bei allen aktiven Anbietern ein (mit Sicherung).'
+           Run={ Import-Module (Join-Path $PSScriptRoot 'AiClients.psm1') -Force; Enable-SysPilotOmniRouteAutoSync } }
         @{ Id='aiclients-copykey'; Label='OmniRoute-Key kopieren (fuer Copilot)'; Risk='low'; NeedsAdmin=$false
            Desc='Legt den gueltigen OmniRoute-Key in die Zwischenablage, ohne ihn anzuzeigen.'
            Run={ Import-Module (Join-Path $PSScriptRoot 'AiClients.psm1') -Force; Copy-SysPilotOmniRouteKey } }
@@ -4487,6 +4600,7 @@ function Invoke-SysPilotAiChat {
 function Show-SysPilotAiProviderMenu {
     <# Provider verwalten: Status, Test, aktivieren, hinzufuegen,
        Vorschlaege fuer kostenlose Cloud-Tiers. #>
+    Start-SysPilotHerbertModelSyncIfDue
     while ($true) {
         $cfg = Read-SysPilotAiAssistConfig
         $providers = @(Get-SysPilotAiProviders)
@@ -4521,12 +4635,19 @@ function Show-SysPilotAiProviderMenu {
         $items += @{ Label='[ok] Provider bereinigen (tote/knappe ausmustern)'; Color='Yellow'; Tag='clean' }
         $items += @{ Label='[H] Provider-Gesundheit (Hintergrund-Test, Auto-Kette sortiert sich)'; Color='Green'; Tag='health' }
         $items += @{ Label='[U] Brauchbare Provider (Liste + Sync-Stand + Bad-Entfernung)'; Color='Cyan'; Tag='usable' }
+        $hm = Get-SysPilotHerbertModelState
+        $items += @{ Label="[M] Modelle abrufen + abgleichen (alle Anbieter)"; Color='Cyan'; Tag='msync' }
+        $items += @{ Label="[F] Nur kostenlose Modelle: $(if($hm.FreeOnly){'AN'}else{'AUS'})"; Color='Green'; Tag='mfree' }
+        $items += @{ Label="[A] Modelle automatisch synchronisieren (taeglich): $(if($hm.AutoSync){'AN'}else{'AUS'})"; Color='Green'; Tag='mauto' }
         $bm = Get-SysPilotAiBudgetMode
         $bmLbl = @{ smart='smart (Budget-Automatik)'; sparsam='sparsam (keine teuren)'; qualitaet='qualitaet (Budget aus)'; aus='aus' }[$bm]
         $items += @{ Label="[B] Budget-Modus: $bmLbl"; Color='Green'; Tag='budget' }
         $items += @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
         $sel = Show-SysPilotArrowMenu -Items $items -Title 'KI-Provider' -Footer 'Enter = Provider-Details, Esc = zurueck'
         if ($null -eq $sel) { return }
+        if ($sel -eq 'msync') { Write-Host (Sync-SysPilotHerbertModels); Read-SysPilotChoice 'Weiter mit Enter' | Out-Null; continue }
+        if ($sel -eq 'mfree') { Write-Host (Set-SysPilotHerbertModelOption -Name FreeOnly -Value (-not $hm.FreeOnly)); continue }
+        if ($sel -eq 'mauto') { Write-Host (Set-SysPilotHerbertModelOption -Name AutoSync -Value (-not $hm.AutoSync)); continue }
         if ($sel -eq 'add') { Add-SysPilotAiProviderInteractive; continue }
         if ($sel -eq 'io') { try { Show-SysPilotAiImportExportMenu } catch { Write-Host "  Import/Export: $($_.Exception.Message)" -ForegroundColor Red }; continue }
         if ($sel -eq 'yscout') { Show-SysPilotYoutubeKeyScout; continue }
@@ -8462,6 +8583,7 @@ function Show-SysPilotAiAssist {
             @{ Label = 'Herbert-Manager: Skills + Konnektoren (kostenlose Kataloge)'; Color='Green'; Tag='manager' },
             @{ Label = 'KI-Setup-Assistent (Clients, Router, Bruecke, News)'; Color='Green'; Tag='kisetup' },
             @{ Label = 'KI-Tools installieren (Ollama, LM Studio, PocketAI, Layla, Jan ...)'; Color='Green'; Tag='apps' },
+            @{ Label = 'KI-Tools mit OmniRoute (Cline, Kilo, Claude Code, Copilot einrichten/reparieren)'; Color='Green'; Tag='aiclients' },
             @{ Label = 'KI-News-Feed (Reddit + HackerNews)'; Color='White'; Tag='kinews' },
             @{ Label = 'Herbert-gestuetzte Installation (fragt + schlaegt vor + Tool)'; Color='Green'; Tag='guided' },
             @{ Label = 'Modelle suchen + herunterladen (HuggingFace GGUF)'; Color='Green'; Tag='models' },
@@ -8486,6 +8608,7 @@ function Show-SysPilotAiAssist {
             'mcp'       { if (Get-Command Show-SysPilotMcpMenu -ErrorAction SilentlyContinue) { Show-SysPilotMcpMenu } }
             'manager'   { Show-SysPilotHerbertManager }
             'apps'      { Show-SysPilotAiAppsInstall }
+            'aiclients' { Import-Module (Join-Path $PSScriptRoot 'AiClients.psm1') -Force; Show-SysPilotAiClientsMenu }
             'kisetup'   { Show-SysPilotKiSetupWizard }
             'kinews'    { Show-SysPilotAiNews }
             'guided'    { Show-SysPilotAiGuidedInstall }
@@ -9358,7 +9481,7 @@ function Show-SysPilotAiProvidersWindow {
     <Style TargetType="TextBlock"><Setter Property="Foreground" Value="#FFE0E0E0"/></Style>
   </Window.Resources>
   <DockPanel Margin="12">
-    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
       <Button x:Name="BtnAdd" Content="+ Provider" ToolTip="Eigenen Endpoint + Key anlegen"/>
       <Button x:Name="BtnSuggest" Content="? Provider-Katalog" ToolTip="Katalog aus ca. 25 kuratierten Anbietern + deinen Key-Dateien (Get-API-Key-Links, 1-Klick-Import)"/>
       <Button x:Name="BtnModel" Content="Modelle" ToolTip="Modelle des Providers anzeigen und eines waehlen (z.B. Ollama)"/>
@@ -9367,8 +9490,11 @@ function Show-SysPilotAiProvidersWindow {
       <Button x:Name="BtnClean" Content="Bereinigen" ToolTip="Alle Provider testen und unbrauchbare deaktivieren"/>
       <Button x:Name="BtnBackup" Content="Keys sichern" ToolTip="API-Keys als .txt nach Dokumente\api keys exportieren"/>
       <Button x:Name="BtnRefresh" Content="Aktualisieren"/>
+      <Button x:Name="BtnSync" Content="Modelle abrufen" ToolTip="Modelllisten aller aktiven Anbieter neu holen"/>
+      <CheckBox x:Name="ChkFree" Content="Nur kostenlose" Foreground="#FFE0E0E0" VerticalAlignment="Center" Margin="8,0,0,0"/>
+      <CheckBox x:Name="ChkAuto" Content="Auto-Sync" Foreground="#FFE0E0E0" VerticalAlignment="Center" Margin="8,0,0,0" ToolTip="Einmal taeglich im Hintergrund abgleichen"/>
       <Button x:Name="BtnClose" Content="Schliessen" HorizontalAlignment="Right"/>
-    </StackPanel>
+    </WrapPanel>
     <Grid>
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="300"/><ColumnDefinition Width="*"/>
@@ -9404,7 +9530,7 @@ function Show-SysPilotAiProvidersWindow {
     if (Test-SysPilotWindowAlreadyOpen -Key 'syspilot-ai-providers' -Win $pwin) { return }
     if ($Owner) { $pwin.Owner = $Owner } else { $pwin.WindowStartupLocation = 'CenterScreen' }
     $pc = @{}
-    foreach ($n in 'ProviderList','DName','DKind','DUrl','DModel','DKey','DStatus','BtnAdd','BtnSuggest','BtnBackup','BtnRefresh','BtnClose','BtnTest','BtnEdit','BtnToggle','BtnDelete','StatusText','BtnModel','BtnIo','BtnClean','BtnRoute') {
+    foreach ($n in 'ProviderList','DName','DKind','DUrl','DModel','DKey','DStatus','BtnAdd','BtnSuggest','BtnBackup','BtnRefresh','BtnClose','BtnTest','BtnEdit','BtnToggle','BtnDelete','StatusText','BtnModel','BtnIo','BtnClean','BtnRoute','BtnSync','ChkFree','ChkAuto') {
         $pc[$n] = $pwin.FindName($n)
     }
     $script:aiProvItems = @()
@@ -9448,6 +9574,16 @@ function Show-SysPilotAiProvidersWindow {
 
     $pc.ProviderList.Add_SelectionChanged({ & $showDetails })
     $pc.BtnRefresh.Add_Click({ & $loadProviders; & $showDetails })
+    $hm = Get-SysPilotHerbertModelState
+    $pc.ChkFree.IsChecked = [bool]$hm.FreeOnly
+    $pc.ChkAuto.IsChecked = [bool]$hm.AutoSync
+    $pc.ChkFree.Add_Click({ & $setStatus (Set-SysPilotHerbertModelOption -Name FreeOnly -Value ([bool]$pc.ChkFree.IsChecked)) '#FF81C784' })
+    $pc.ChkAuto.Add_Click({ & $setStatus (Set-SysPilotHerbertModelOption -Name AutoSync -Value ([bool]$pc.ChkAuto.IsChecked)) '#FF81C784' })
+    $pc.BtnSync.Add_Click({
+        Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -NoExit -Command `"Import-Module '$(Join-Path $PSScriptRoot 'Common.psm1')' -DisableNameChecking; Import-Module '$(Join-Path $PSScriptRoot 'AiAssist.psm1')' -DisableNameChecking; Sync-SysPilotHerbertModels`""
+        & $setStatus 'Modelle werden in einem eigenen Fenster abgerufen.' '#FF81C784'
+    })
+    Start-SysPilotHerbertModelSyncIfDue
     $pc.BtnClose.Add_Click({ $pwin.Close() })
     $pc.BtnAdd.Add_Click({
         $e = Show-SysPilotAiProviderEditDialog -Owner $Owner
@@ -9754,7 +9890,12 @@ function Get-SysPilotChatActionHints {
     param([Parameter(Mandatory)][string]$Text)
     $t = " $($Text.ToLower()) "
     $rules = @(
-        @{ Id='aiclients-setup';     Re='(omniroute|cline|kilo|claude.?code|copilot|opencode).*(einricht|reparier|geht nicht|fehler|401|blocked|verbind|konfig|umstell)|(einricht|reparier|verbind|umstell).*(omniroute|cline|kilo|claude.?code|copilot)|models blocked|auth token|richte.*(omniroute|cline|kilo|claude.?code|copilot).*\bein\b' }
+        @{ Id='herbert-free';        Re='herbert.*(gratis|kostenlos|free)|nur.*(gratis|kostenlos).*modell' }
+        @{ Id='herbert-autosync';    Re='herbert.*auto.?sync|herbert.*automatisch.*synchron' }
+        @{ Id='herbert-models';      Re='herbert.*(modell|provider|anbieter).*(abrufen|synchron|aktualisier)|(modell|provider|anbieter).*herbert.*(abrufen|synchron)' }
+        @{ Id='omniroute-free';      Re='(gratis|kostenlos|free).*(modell|omniroute)|(modell|omniroute).*(gratis|kostenlos|free)' }
+        @{ Id='omniroute-sync';      Re='auto.?sync|upstream|modelle.*(synchron|abrufen|aktualisier)' }
+        @{ Id='aiclients-setup';     Re='(omniroute|cline|kilo|claude.?code|copilot|opencode).*(einricht|reparier|geht nicht|fehler|401|blocked|verbind|konfig|umstell)|(einricht|reparier|verbind|umstell).*(omniroute|cline|kilo|claude.?code|copilot)|models blocked|auth token|installier.*(omniroute|cline|kilo|claude.?code)|(omniroute|cline|kilo|claude.?code).*installier|richte.*(omniroute|cline|kilo|claude.?code|copilot).*\bein\b' }
         @{ Id='aiclients-check';     Re='omniroute|cline|kilo.?code|claude.?code|128 tools' }
         @{ Id='mcp-install';         Re='\bmcp\b|model context protocol|modellkontext' }
         @{ Id='provider-key';        Re='api.?key|api.?schl|schlüssel|provider.?einricht|ki.?anbieter|llm.?key| Zugangsdaten.*ki' }
@@ -21901,7 +22042,7 @@ function Resolve-SysPilotCustomModel {
     $fallback = @{
         'deepseek'='deepseek-chat'; 'openai'='gpt-4o-mini'; 'kimi'='kimi-k2-0905-preview'
         'moonshot'='kimi-k2-0905-preview'; 'ollama'='llama3.2'; 'llama.cpp'='local'
-        'herbert'='herbert'; 'omniroute'='auto'; 'venice'='venice-uncensored'
+        'herbert'='herbert'; 'omniroute'='auto/best-free'; 'venice'='venice-uncensored'
     }
     # Pseudo-Provider fuer das Ranking (BaseUrl + Key reichen fuer /models)
     $pseudo = [pscustomobject]@{ Name=$Name; BaseUrl=$BaseUrl; ApiKey=$ApiKey; Kind='cloud'; Model='' }
@@ -23598,6 +23739,7 @@ function Show-SysPilotKnowledgeMenu {
 }
 
 Export-ModuleMember -Function `
+    Sync-SysPilotHerbertModels, Set-SysPilotHerbertModelOption, Get-SysPilotHerbertModelState, Test-SysPilotHerbertModelFree, Start-SysPilotHerbertModelSyncIfDue, `
     Get-SysPilotAiProviders, Test-SysPilotAiProvider, Test-SysPilotAiPortReachable, `
     Resolve-SysPilotAiModel, Get-SysPilotAiRankedModels, Get-SysPilotAiRoleModelPick, Invoke-SysPilotAiChat, `
     Get-SysPilotAiModelCooldowns, Set-SysPilotAiModelCooldown,
