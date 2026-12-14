@@ -97,7 +97,8 @@ Copy-Item -Path 'C:\Users\haber\SysPilot\<Datei>' -Destination 'C:\Program Files
 - Nicht verwenden: Simultanes $args +=-Füllen
 
 ## Aktuelle Version
-- **0.9.6.10** ist der aktuelle Stand (Herbert-Menue, Installationspruefung, Modell-Abruf/Gratis-Filter/Auto-Sync; Zustand in herbert-models.json).
+- **0.9.6.11** ist der aktuelle Stand (DeepAI Code als installierbares KI-Tool + Preisuebersicht/Preis-Tags aller angebotenen KI-Tools inkl. SoftwareCenter-KI-Apps-Katalog).
+- **0.9.6.10** war der Stand davor (Herbert-Menue, Installationspruefung, Modell-Abruf/Gratis-Filter/Auto-Sync; Zustand in herbert-models.json).
 - **0.9.6.9** war der Stand davor (KI-Tools mit OmniRoute, modules/AiClients.psm1).
 - **0.9.6.8** ist der vorherige Stand (WiseCare365-Modul, PcSuite-Erweiterungen, Router-Sync). Vorheriger Stand:
 - **0.9.6.7** (Release: **MCP-Haertung**

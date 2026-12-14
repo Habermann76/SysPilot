@@ -3210,6 +3210,14 @@ function Get-SysPilotKiActions {
         @{ Id='herbert-autosync'; Label='Herbert: taeglicher Modell-Abgleich an/aus'; Risk='medium'; NeedsAdmin=$false
            Desc='Automatische Synchronisierung der Modelllisten umschalten.'
            Run={ Set-SysPilotHerbertModelOption -Name AutoSync -Value (-not (Get-SysPilotHerbertModelState).AutoSync) } }
+        @{ Id='ai-prices'; Label='Preisuebersicht der KI-Tools'; Risk='low'; NeedsAdmin=$false
+           Desc='Was die angebotenen KI-Tools kosten, mit Links und Stand-Datum.'
+           Run={ Show-SysPilotAiPriceOverview } }
+        @{ Id='deepai-install'; Label='DeepAI Code installieren (gratis mit Werbung; Pro 9,99 US-$/Monat)'; Risk='medium'; NeedsAdmin=$false
+           Desc='Oeffnet ein Fenster: zeigt Kosten und Datenschutz, laedt ca. 830 MB, prueft die Signatur, startet den Installer.'
+           Run={ $cmd = "Import-Module '$(Join-Path $PSScriptRoot 'Common.psm1')' -DisableNameChecking; Import-Module '$(Join-Path $PSScriptRoot 'AiAssist.psm1')' -DisableNameChecking; (Install-SysPilotDeepAiCode).Message"
+                 Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -NoExit -Command `"$cmd`""
+                 'Fenster fuer die DeepAI-Installation geoeffnet.' } }
         @{ Id='omniroute-free'; Label='OmniRoute: Gratis-Modelle anzeigen'; Risk='low'; NeedsAdmin=$false
            Desc='Kostenlos-Filter von OmniRoute fuer deine eingerichteten Anbieter.'
            Run={ Import-Module (Join-Path $PSScriptRoot 'AiClients.psm1') -Force; Show-SysPilotOmniRouteFreeModels } }
@@ -5836,7 +5844,7 @@ function Show-SysPilotAiImportExportMenu {
 
 # ---------- Herbert-gestuetzte KI-Tool-Installation + Modell-Download ----------
 
-function Get-SysPilotAiAppsCatalog {
+function Get-SysPilotAiAppsCatalogRaw {
     <# Katalog lokaler KI-Tools (OpenAI-kompatible Server + Chat-UIs).
        Install: winget-ID wenn vorhanden, sonst GitHub-Release/Download.
        Port = lokaler OpenAI-Endpunkt (fuer Provider-Erkennung). #>
@@ -5855,6 +5863,7 @@ function Get-SysPilotAiAppsCatalog {
         @{ Name='text-generation-webui'; Winget='';                     Url='https://github.com/oobabooga/text-generation-webui'; Port='5000'; Desc='Flexibler lokaler Server (git clone + start)' }
         @{ Name='Layla (PapaKoftes)'; Winget='';                        Url='https://github.com/PapaKoftes/Layla'; Port='8000'; Desc='Lokaler persoenlicher AI-Assistent (Python, Web-UI localhost:8000/ui), Approval-Tools + Retrieval-Memory'; Repo='PapaKoftes/Layla'; InstallScript='install\bootstrap.ps1'; UiUrl='http://127.0.0.1:8000/ui' }
         @{ Name='Open WebUI';        Winget='';                         Url='https://github.com/open-webui/open-webui'; Port='3000'; Desc='ChatGPT-artige Web-UI fuer Ollama & OpenAI-APIs'; Repo='open-webui/open-webui'; InstallScript=''; UiUrl='http://localhost:3000' }
+        @{ Name='DeepAI Code';       Winget=''; Url='https://deepai.org/chat/ai-code'; Port=''; Desc='Coding-Agent-App' }
         @{ Name='OpenCode';          Winget='Anomaly.OpenCode';        Url='https://opencode.ai';           Port='';     Desc='Terminal-KI-Coding-Agent (TUI); Provider in ~/.config/opencode/opencode.json - OneAIAPIKey/Uncensored-Modelle fertig konfigurierbar'; Repo='anomalyco/opencode' }
     )
 }
@@ -5997,6 +6006,107 @@ function Show-SysPilotAiGuidedInstall {
     }
 }
 
+$script:AiPriceStand = '14.12.2026'
+function Get-SysPilotAiPriceTable {
+    <# Preise der angebotenen KI-Tools in US-Dollar ohne Steuer. Stand oben
+       pflegen; Preise aendern sich oft - Link gilt. Kurz = Liste, Info = Details. #>
+    $t = [ordered]@{}
+    $add = { param($n, $k, $i, $u) $t[$n] = @{ Kurz=$k; Info=$i; Url=$u } }
+    & $add 'Ollama' 'gratis lokal' 'Lokal gratis. Cloud optional: Pro 20 $/Monat (200 $/Jahr), Max 100 $/Monat.' 'https://ollama.com/pricing'
+    & $add 'LM Studio' 'gratis' 'Gratis, auch beruflich. Cloud (Bionic) optional ab 20 $/Monat.' 'https://lmstudio.ai/pricing'
+    & $add 'Jan' 'gratis' 'Gratis und Open Source.' 'https://jan.ai'
+    & $add 'GPT4All' 'gratis' 'Gratis und Open Source; Firmen-Support auf Anfrage.' 'https://www.nomic.ai/gpt4all'
+    & $add 'KoboldCpp' 'gratis' 'Gratis und Open Source.' 'https://github.com/LostRuins/koboldcpp'
+    & $add 'LocalAI' 'gratis' 'Gratis und Open Source.' 'https://localai.io'
+    & $add 'text-generation-webui' 'gratis' 'Gratis und Open Source.' 'https://github.com/oobabooga/text-generation-webui'
+    & $add 'Layla Server' 'Server gratis' 'Server gratis; die Layla-Handy-App hat eigene Preise.' 'https://github.com/l3utterfly/Layla-Server'
+    & $add 'Layla (PapaKoftes)' 'gratis' 'Gratis (Quelltext auf GitHub).' 'https://github.com/PapaKoftes/Layla'
+    & $add 'Layla (Desktop)' 'gratis' 'Gratis (Quelltext auf GitHub).' 'https://github.com/PapaKoftes/Layla'
+    & $add 'PocketAI' 'gratis, Pro 4,99 $' 'Gratis. Pro optional: 4,99 $/Monat, 39,99 $/Jahr oder 39,99 $ einmalig.' 'https://pocketaihub.com'
+    & $add 'Cherry Studio' 'gratis' 'Community-Version gratis; fuer Firmen Lizenzbedingungen pruefen, Enterprise kostenpflichtig.' 'https://www.cherry-ai.com'
+    & $add 'Chatbox' 'gratis, Abo ab 3,99 $' 'App gratis mit eigenem Key. Chatbox AI: Lite 3,99 $, Pro 19,99 $, Pro+ 39,99 $/Monat.' 'https://chatboxai.app/en/pricing'
+    & $add 'AnythingLLM' 'Desktop gratis' 'Desktop und Docker gratis. Cloud: 50 $ oder 99 $/Monat (eigener KI-Key noetig).' 'https://anythingllm.com/pricing'
+    & $add 'Open WebUI' 'gratis' 'Gratis, solange Name und Logo bleiben; Enterprise auf Anfrage.' 'https://docs.openwebui.com/license'
+    & $add 'OpenCode' 'gratis, Go ab 10 $' 'Programm gratis. Optional: Go 10 $, Go Plus 40 $/Monat oder Abrechnung je Token.' 'https://opencode.ai'
+    & $add 'Cline' 'gratis, ClinePass 9,99 $' 'Erweiterung gratis (Open Source, Einzelnutzer). Optional ClinePass 9,99 $/Monat. Modellnutzung extra: Credits nach Verbrauch oder eigener API-Key (BYOK).' 'https://cline.bot/pricing'
+    & $add 'Kilo Code' 'gratis, Teams 15 $' 'Free & Open Source gratis. Teams optional 15 $/Benutzer/Monat, Enterprise auf Anfrage. Modellnutzung wird separat zu Provider-Preisen abgerechnet (Kilo Pass optional ab 19 $/Monat).' 'https://kilo.ai/pricing'
+    & $add 'GitHub Copilot' 'gratis, Pro ab 10 $' 'Free gratis (Kontingent). Pro 10 $, Pro+ 39 $, Max 100 $/Monat; Business 19 $, Enterprise 39 $/Seat/Monat. Ueber OmniRoute-Gateway (OmniCopilot) geht es ab VS Code 1.122 auch ohne Copilot-Abo.' 'https://github.com/features/copilot/plans'
+    & $add 'Copilot LLM Gateway' 'gratis' 'VS-Code-Erweiterung gratis (Marketplace, MIT). Verbindet Copilot Chat mit eigenem OpenAI-kompatiblen Server (z.B. OmniRoute/lokal); Server-Kosten nach Wahl.' 'https://marketplace.visualstudio.com/items?itemName=AndrewButson.github-copilot-llm-gateway'
+    & $add 'OmniCopilot' 'gratis' 'Erweiterung gratis, MIT/Open Source. Bringt OmniRoute-Modelle in den Copilot-Chat; Kosten der dahinterliegenden Anbieter (Free-Tiers moeglich). Kein Copilot-Abo noetig (ab VS Code 1.122).' 'https://github.com/cheaper-inference/OmniCopilot'
+    & $add 'OmniRoute' 'gratis' 'Open Source, keine Paywall. Nutzt die Free-Tiers verbundener Anbieter; kostenpflichtig nur, wenn eigene bezahlte Keys/Modelle genutzt werden.' 'https://github.com/cheaper-inference/OmniRoute'
+    & $add 'Node.js' 'gratis' 'Gratis, Open Source (MIT). Voraussetzung fuer OmniRoute/Claude Code.' 'https://nodejs.org/en/download'
+    & $add 'Claude Code (VS Code)' 'ab Pro 20 $' 'Wie Claude Code: Pro 20 $/Monat, Max ab 100 $, oder API nach Verbrauch. Nicht im Gratis-Plan.' 'https://claude.com/pricing'
+    & $add 'DeepAI Code' 'gratis mit Werbung, Pro 9,99 $' 'Gratis, durch Werbung finanziert. Pro: 9,99 $/Monat oder 89,99 $/Jahr (ca. 7,50 $/Monat) - ein durchaus guenstiges Angebot.' 'https://deepai.org/pricing'
+    & $add 'Visual Studio Code' 'gratis' 'Editor gratis; KI-Erweiterungen haben eigene Preise.' 'https://code.visualstudio.com'
+    & $add 'Claude Desktop' 'gratis, Pro 20 $' 'Gratis-Plan. Pro 20 $/Monat (17 $ bei Jahreszahlung), Max ab 100 $/Monat.' 'https://claude.com/pricing'
+    & $add 'Claude Code' 'ab Pro 20 $' 'Nicht im Gratis-Plan: Pro 20 $/Monat, Max ab 100 $, oder API nach Verbrauch.' 'https://claude.com/pricing'
+    & $add 'Devin (Windsurf)' 'gratis, Pro 20 $' 'Gratis-Plan. Pro 20 $/Monat, Teams 40 $/Seat/Monat, Max 200 $/Monat.' 'https://devin.ai/pricing'
+    & $add 'Claude Platform CLI' 'API-Kosten' 'CLI fuer Claude Platform/API. Kein Gratis-Tier: API-Nutzung nach Token abgerechnet (je nach Modell).' 'https://platform.claude.com/docs/en/about-claude/pricing'
+    & $add 'Microsoft Copilot' 'gratis, Pro kostenpflichtig' 'Copilot (Web/Windows/Edge) gratis mit Limits. Kostenpflichtiges Copilot Pro bzw. Microsoft 365 Copilot nach Preisseite des Anbieters.' 'https://www.microsoft.com/en-us/copilot/pricing/individuals'
+    & $add 'Gemini Desktop' 'gratis, AI Pro 19,99 $' 'Google-Konto gratis (Limits). Google AI Pro 19,99 $/Monat, Ultra ab 99,99 $/Monat.' 'https://one.google.com/about/google-ai-plans/'
+    & $add 'Gemini CLI' 'gratis, AI Pro 19,99 $' 'Open Source, mit Google-Konto gratis nutzbar (Limits). Hoehere Limits mit Google AI Pro/Ultra oder Gemini-API-Key.' 'https://github.com/google-gemini/gemini-cli'
+    & $add 'Codex CLI' 'in ChatGPT enthalten' 'Codex in ChatGPT-Plaenen enthalten: Free (Limits), Go 8 $/Monat, Plus 20 $/Monat, Pro teurer; API-Key-Nutzung nach API-Preisen.' 'https://chatgpt.com/codex/pricing/'
+    & $add 'llama.cpp' 'gratis' 'Open Source (MIT, GitHub), lokal gratis; Modelldateien/Cloud ggf. extra.' 'https://github.com/ggml-org/llama.cpp'
+    & $add 'ExLlamaV2' 'gratis' 'Open Source (GitHub), lokal gratis; eigene GPU noetig.' 'https://github.com/turboderp-org/exllamav2'
+    & $add 'llama-swap' 'gratis' 'Open Source (MIT), lokal gratis.' 'https://github.com/mostlygeek/llama-swap'
+    & $add 'Msty' 'gratis, Aurum 149 $/Jahr' 'Free gratis (lokal + Online-Modelle). Aurum 149 $/Benutzer/Jahr, Lifetime 349 $, Teams auf Anfrage. Modellkosten extra.' 'https://msty.ai/pricing/'
+    & $add 'NextChat' 'gratis' 'Open Source (GitHub), self-hosted gratis; KI-Keys/Modelle kosten beim Anbieter.' 'https://nextchat.dev/'
+    & $add 'LobeChat' 'gratis' 'Open Source (GitHub), self-hosted gratis; Cloud/Modelle nach Anbieter.' 'https://lobehub.com/'
+    & $add 'LibreChat' 'gratis' 'Open Source (GitHub), self-hosted gratis; KI-Keys extra.' 'https://www.librechat.ai/'
+    & $add 'Witsy' 'gratis (BYOK)' 'App gratis, kein Account; eigene API-Keys noetig (oder lokal via Ollama/LM Studio).' 'https://github.com/Kochava-Studios/witsy'
+    & $add 'Khoj' 'gratis self-hosted' 'Self-hosted Open Source gratis. Khoj Cloud/Enterprise kostenpflichtig (Preise auf Anbieter-Seite).' 'https://khoj.dev/'
+    & $add 'Perplexica' 'gratis' 'Open Source (GitHub), self-hosted gratis; SearXNG/Modelle ggf. extra.' 'https://github.com/ItzCrazyKns/Perplexica'
+    & $add 'Onyx' 'gratis self-hosted' 'Open Source, self-hosted gratis; Cloud/Enterprise beim Anbieter (Preise pruefen).' 'https://www.onyx.app/'
+    & $add 'Kotaemon' 'gratis' 'Open Source (GitHub), self-hosted gratis; Embeddings/LLM-Keys extra.' 'https://cinnamon.github.io/kotaemon/'
+    & $add 'SillyTavern' 'gratis' 'Open Source (GitHub), lokal gratis; LLM-Backend (API/lokal) waehlen.' 'https://sillytavern.app/'
+    & $add 'Dify' 'gratis self-hosted, Cloud ab 590 $/Jahr' 'Self-hosted (Community) gratis. Dify Cloud: Sandbox gratis, Professional 590 $/Workspace/Jahr, Team 1590 $/Jahr, Enterprise Custom. Modellkosten extra.' 'https://dify.ai/pricing'
+    & $add 'Flowise' 'gratis self-hosted' 'Open Source, self-hosted gratis; Enterprise/Cloud beim Anbieter.' 'https://flowiseai.com/'
+    & $add 'Langflow' 'gratis (OSS)' 'Langflow OSS gratis (MIT, self-hosted). IBM Langflow Desktop/Enterprise-Support kostenpflichtig.' 'https://www.ibm.com/products/langflow'
+    & $add 'Aider' 'gratis (BYOK)' 'Open Source (Apache-2.0), Terminal-Tool gratis; LLM-Keys/Modelle kosten beim Anbieter.' 'https://aider.chat/'
+    & $add 'Open Interpreter' 'gratis (BYOK)' 'Open Source (GitHub) gratis; LLM-Keys/Modelle kosten beim Anbieter.' 'https://docs.openinterpreter.com/'
+    & $add 'Goose' 'gratis (BYOK)' 'Open Source (Block, GitHub) gratis; LLM-Keys/Modelle kosten beim Anbieter.' 'https://block.github.io/goose/'
+    & $add 'Continue' 'gratis (BYOK)' 'Open-Source-Erweiterung gratis (Apache-2.0, jetzt Cursor); eigene Modell-Keys oder lokal noetig. Fruehere Hub-Plaene werden nicht mehr angeboten.' 'https://github.com/continuedev/continue'
+    & $add 'Tabby' 'gratis Community' 'Community-Lizenz gratis (self-hosted, fuer jeden). Team/Enterprise kostenpflichtig.' 'https://tabby.tabbyml.com/docs/administration/license/'
+    & $add 'Void Editor' 'gratis (BYOK)' 'Open Source (Apache-2.0), BYOK; keine Void-Cloud-Abrechnung.' 'https://voideditor.com/'
+    & $add 'Zed' 'gratis, Pro 10 $' 'Editor gratis (Personal 0 $). Zed Pro 10 $/Monat (hosted KI-Modelle + 5 $ Token-Guthaben), Business 30 $/Seat/Monat. Mit eigenem API-Key auch gratis.' 'https://zed.dev/pricing'
+    & $add 'Trae' 'gratis, Pro ab 20 $' 'Free gratis (Limits, nur Auto-Modus). Pro 20 $/Monat, Pro+ 60 $, Ultra 200 $/Monat (inkl. Usage-Guthaben).' 'https://www.trae.ai/pricing'
+    & $add 'Melty' 'gratis (OSS)' 'Open Source (MIT, GitHub); Download ueber Waitlist/Formular des Anbieters. Modellkosten ggf. extra.' 'https://github.com/meltylabs/melty'
+    & $add 'Pieces' 'Pro 18,99 $' 'Kein Gratis-Plan: nur 7 Tage Test. Pro 18,99 $/Benutzer/Monat (jaehrlich billiger), Enterprise 22,99 $.' 'https://pieces.app/pricing'
+    & $add 'Supermaven' 'gratis, Pro 10 $' 'Free Tier gratis (Limits). Pro 10 $/Monat, Team 10 $/Benutzer/Monat.' 'https://supermaven.com/pricing'
+    & $add 'FreeLLMAPI' 'gratis, Premium 19 $/Jahr' 'Router gratis/Open Source (self-hosted, keine Kreditkarte). Premium optional: 19 $/Jahr oder 49 $ einmalig (Live-Katalog). Anbieter-Free-Tiers nutzen.' 'https://freellmapi.co/pricing'
+    & $add '9router' 'gratis' 'Router gratis/Open Source; nutzt Free-Tiers/Keys der Anbieter (Kosten nach Anbieter).' 'https://9router.com/'
+    & $add 'freelm' 'gratis' 'Open Source Lib/CLI gratis (GitHub); Provider-Keys/Free-Tiers nach Anbieter.' 'https://github.com/shihabshahrier/freelm'
+    & $add 'MCP Inspector' 'gratis' 'Offizielles MCP-Tool (Open Source, MIT), per npx gratis.' 'https://modelcontextprotocol.io/'
+    & $add 'MCPDeskClient' 'gratis' 'Open Source (GitHub), Windows-Client gratis.' 'https://github.com/clatonhendricks/MCPDeskClient'
+    & $add 'MCP-Server (Win ODR)' 'gratis (Windows)' 'Windows On-Device Registry, Teil von Windows; keine Zusatzkosten.' 'https://learn.microsoft.com/windows/ai/mcp/overview'
+    & $add 'Perplexity' 'gratis, Pro 20 $' 'Gratis-Plan. Pro 20 $/Monat (200 $/Jahr), Max 200 $/Monat.' 'https://www.perplexity.ai/pro'
+    & $add 'Comet Browser' 'Browser gratis' 'Browser gratis; mehr Agenten-Funktionen mit Perplexity Pro (20 $/Monat).' 'https://www.perplexity.ai/comet'
+    return $t
+}
+function Get-SysPilotAiPriceLine([string]$Name) {
+    $key = $Name -replace '^Erweiterung ', ''
+    if ($key -eq 'VS Code') { $key = 'Visual Studio Code' }
+    $e = (Get-SysPilotAiPriceTable)[$key]
+    if (-not $e) { return "$Name - Preis nicht hinterlegt." }
+    return "$Name - $($e.Info) (Stand $script:AiPriceStand, $($e.Url))"
+}
+function Show-SysPilotAiPriceOverview {
+    <# Text-Uebersicht aller angebotenen KI-Tools. #>
+    $log = @("Preisuebersicht KI-Tools (US-Dollar ohne Steuer, Stand $script:AiPriceStand):")
+    $tab = Get-SysPilotAiPriceTable
+    foreach ($n in $tab.Keys) {
+        if ($n -eq 'Layla (Desktop)') { continue }
+        $log += ''; $log += "$n"; $log += "  $($tab[$n].Info)"; $log += "  $($tab[$n].Url)"
+    }
+    return ($log -join "`r`n")
+}
+function Add-SysPilotAiPriceTag($Apps) {
+    $tab = Get-SysPilotAiPriceTable
+    foreach ($a in $Apps) { if ($tab[$a.Name]) { $a.Desc = "[$($tab[$a.Name].Kurz)] $($a.Desc)" }; $a }
+}
+function Get-SysPilotAiAppsCatalog { Add-SysPilotAiPriceTag (Get-SysPilotAiAppsCatalogRaw) }
+function Get-SysPilotKiClientApps { Add-SysPilotAiPriceTag (Get-SysPilotKiClientAppsRaw) }
+
 function Get-SysPilotAiAppStatus {
     <# Prueft pro Katalog-App: installiert (winget/list/Port/Datei)? #>
     param($App)
@@ -6016,10 +6126,39 @@ function Get-SysPilotAiAppStatus {
     return $st
 }
 
+function Install-SysPilotDeepAiCode {
+    <# DeepAI Code (Coding-Agent-App). Kein winget-Paket: offizieller Installer,
+       Download fortsetzbar, Signatur wird vor dem Start geprueft. #>
+    Write-Host ''
+    Write-Host '  DeepAI Code - Coding-Agent fuer Windows' -ForegroundColor Cyan
+    Write-Host '  Gratis: durch Werbung finanziert (unbegrenzte Modelle + Tageskontingent fuer Spitzenmodelle).'
+    Write-Host '  DeepAI Pro: 9,99 US-$ im Monat oder 89,99 US-$ im Jahr (ca. 7,50 US-$ je Monat) -'
+    Write-Host '  mehr Kontingent, Website werbefrei. Ein durchaus guenstiges Angebot.'
+    Write-Host '  Hinweis: Anfragen und passende Dateiinhalte werden an die KI-Modelle uebertragen.' -ForegroundColor Yellow
+    Write-Host '  Download ca. 830 MB.'
+    if (-not (Confirm-SysPilot 'DeepAI Code herunterladen und installieren?')) { return @{ Ok=$false; Message='DeepAI Code: abgebrochen.' } }
+    $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'windows-arm64' } else { 'windows-x64' }
+    $exe = Join-Path $env:USERPROFILE "Downloads\DeepAI-Code-$arch.exe"
+    if (-not (Test-Path -LiteralPath $exe)) {
+        & curl.exe -L --fail --retry 20 --retry-delay 10 --retry-all-errors -C - -o "$exe.part" "https://deepai.org/download/deepai-code/$arch"
+        if ($LASTEXITCODE -ne 0) { return @{ Ok=$false; Message="DeepAI Code: Download unterbrochen (curl $LASTEXITCODE). Erneut starten setzt fort." } }
+        Move-Item -LiteralPath "$exe.part" -Destination $exe -Force
+    }
+    $sig = Get-AuthenticodeSignature -LiteralPath $exe
+    if ($sig.Status -ne 'Valid') {
+        Write-Host "  Warnung: Installer-Signatur ist '$($sig.Status)'." -ForegroundColor Red
+        if (-not (Confirm-SysPilot 'Trotzdem starten? (nicht empfohlen)')) { return @{ Ok=$false; Message="DeepAI Code: nicht gestartet. Datei liegt in $exe" } }
+    } else { Write-Host "  Signatur gueltig: $($sig.SignerCertificate.Subject)" -ForegroundColor Green }
+    Start-Process -FilePath $exe -Wait
+    return @{ Ok=$true; Message='DeepAI Code: Installer ausgefuehrt. Beim ersten Start mit kostenlosem DeepAI-Konto anmelden.' }
+}
+
 function Install-SysPilotAiApp {
     <# Installiert eine Katalog-App: winget wenn ID vorhanden,
        sonst oeffnet die offizielle Seite. Gibt Status zurueck. #>
     param([Parameter(Mandatory)]$App)
+    Write-Host "  $(Get-SysPilotAiPriceLine $App.Name)" -ForegroundColor DarkCyan
+    if ($App.Name -eq 'DeepAI Code') { return (Install-SysPilotDeepAiCode) }
     if ($App.Winget) {
         $w = (Get-Command winget -ErrorAction SilentlyContinue).Source
         if ($w) {
@@ -6044,11 +6183,13 @@ function Show-SysPilotAiAppsInstall {
         $port = if ($a.Port) { " :$($a.Port)" } else { '' }
         @{ Label="$mark$($a.Name)$port - $($a.Desc)"; Color=$(if($st.Port -eq 'LAEUFT'){'Green'}elseif($st.Installed -ne '-'){'Cyan'}else{'White'}); Tag=$a }
     }
+    $items += @{ Label='[$] Preisuebersicht aller KI-Tools'; Color='Magenta'; Tag='prices' }
     $items += @{ Label='[Modelle] HuggingFace-Modell suchen + herunterladen'; Color='Yellow'; Tag='models' }
     $items += @{ Label='Zurueck'; Color='DarkGray'; Tag=$null }
     $sel = Show-SysPilotArrowMenu -Items $items -Title 'KI-Tools installieren (Herbert-Katalog)' -Footer 'Enter = Install/Details, Esc = zurueck'
     if ($null -eq $sel) { return }
     if ($sel -eq 'models') { Show-SysPilotAiModelFinder; return }
+    if ($sel -eq 'prices') { Write-Host (Show-SysPilotAiPriceOverview); Read-SysPilotChoice 'Weiter mit Enter' | Out-Null; return }
     $r = Install-SysPilotAiApp -App $sel
     Write-Host "  $($r.Message)" -ForegroundColor $(if($r.Ok){'Green'}else{'Red'})
     if ($sel.Name -eq 'OpenCode' -and $r.Ok) {
@@ -9893,6 +10034,8 @@ function Get-SysPilotChatActionHints {
         @{ Id='herbert-free';        Re='herbert.*(gratis|kostenlos|free)|nur.*(gratis|kostenlos).*modell' }
         @{ Id='herbert-autosync';    Re='herbert.*auto.?sync|herbert.*automatisch.*synchron' }
         @{ Id='herbert-models';      Re='herbert.*(modell|provider|anbieter).*(abrufen|synchron|aktualisier)|(modell|provider|anbieter).*herbert.*(abrufen|synchron)' }
+        @{ Id='ai-prices';           Re='preis(uebersicht|liste)|was kostet.*(ollama|claude|perplexity|chatbox|deep.?ai|devin|pocket|opencode|lm.?studio|ki)|ki.?tools?.*(preis|kosten)' }
+        @{ Id='deepai-install';      Re='deep.?ai' }
         @{ Id='omniroute-free';      Re='(gratis|kostenlos|free).*(modell|omniroute)|(modell|omniroute).*(gratis|kostenlos|free)' }
         @{ Id='omniroute-sync';      Re='auto.?sync|upstream|modelle.*(synchron|abrufen|aktualisier)' }
         @{ Id='aiclients-setup';     Re='(omniroute|cline|kilo|claude.?code|copilot|opencode).*(einricht|reparier|geht nicht|fehler|401|blocked|verbind|konfig|umstell)|(einricht|reparier|verbind|umstell).*(omniroute|cline|kilo|claude.?code|copilot)|models blocked|auth token|installier.*(omniroute|cline|kilo|claude.?code)|(omniroute|cline|kilo|claude.?code).*installier|richte.*(omniroute|cline|kilo|claude.?code|copilot).*\bein\b' }
@@ -16081,7 +16224,7 @@ function Show-SysPilotHerbertExtensions {
 # KI-SETUP-ASSISTENT: Clients, Provider-Bruecke, News
 # =====================================================================
 
-function Get-SysPilotKiClientApps {
+function Get-SysPilotKiClientAppsRaw {
     <# Desktop-KI-Clients (Chat-Apps, Coding-Tools). Winget-IDs verifiziert
        gegen den SoftwareUpdateCenter-Katalog (Cat='KI-Apps'). #>
     return @(
@@ -16093,6 +16236,7 @@ function Get-SysPilotKiClientApps {
         @{ Name='Comet Browser';       Winget='Perplexity.Comet';          Page='https://www.perplexity.ai/comet'; Desc='Perplexitys KI-Browser (Win32-Alternative)' }
         @{ Name='LM Studio';           Winget='ElementLabs.LMStudio';      Page='https://lmstudio.ai/'; Port='1234'; Desc='Lokale LLM-GUI + OpenAI-Server' }
         @{ Name='Cherry Studio';       Winget='CherryHQ.CherryStudio';     Page='https://www.cherry-ai.com'; Desc='Allround-Chat-UI, viele Provider' }
+        @{ Name='DeepAI Code';         Winget=''; Page='https://deepai.org/chat/ai-code'; Desc='Coding-Agent-App' }
         @{ Name='Chatbox';             Winget='Chatbox.Chatbox-Community'; Page='https://chatboxai.app'; Desc='Einfacher Desktop-Chat-Client' }
         @{ Name='PocketAI';            Winget='';                          Page='https://pocketaihub.com/download'; Port='39457'; Desc='Privater Offline-KI-Client' }
         @{ Name='Layla (Desktop)';     Winget='';                          Page='https://github.com/PapaKoftes/Layla'; Repo='PapaKoftes/Layla'; InstallScript='install\bootstrap.ps1'; UiUrl='http://127.0.0.1:8000/ui'; Desc='Lokaler Assistent (Python, Web-UI :8000)' }
@@ -16103,6 +16247,8 @@ function Install-SysPilotKiClientApp {
     <# Installiert einen KI-Client: GitHub-Repo (bootstrap) > winget
        (optional --source msstore) > Download-Seite im Browser. #>
     param([Parameter(Mandatory)]$App)
+    Write-Host "  $(Get-SysPilotAiPriceLine $App.Name)" -ForegroundColor DarkCyan
+    if ($App.Name -eq 'DeepAI Code') { return (Install-SysPilotDeepAiCode) }
     if ($App.Repo) {
         return (Install-SysPilotGitRepoTool -Repo $App.Repo -InstallScript $App.InstallScript -Name ('Ki' + ($App.Name -replace '[^A-Za-z0-9]','')))
     }
@@ -23739,6 +23885,8 @@ function Show-SysPilotKnowledgeMenu {
 }
 
 Export-ModuleMember -Function `
+    Show-SysPilotAiPriceOverview, Get-SysPilotAiPriceLine, `
+    Install-SysPilotDeepAiCode, `
     Sync-SysPilotHerbertModels, Set-SysPilotHerbertModelOption, Get-SysPilotHerbertModelState, Test-SysPilotHerbertModelFree, Start-SysPilotHerbertModelSyncIfDue, `
     Get-SysPilotAiProviders, Test-SysPilotAiProvider, Test-SysPilotAiPortReachable, `
     Resolve-SysPilotAiModel, Get-SysPilotAiRankedModels, Get-SysPilotAiRoleModelPick, Invoke-SysPilotAiChat, `

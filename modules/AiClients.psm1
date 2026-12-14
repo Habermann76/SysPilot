@@ -306,6 +306,9 @@ function Install-SysPilotAiPrereqs {
             'npm'    { "npm install -g $($m.Id)" }
             'ext'    { "code --install-extension $($m.Id)" }
         }
+        if (Get-Command Get-SysPilotAiPriceLine -ErrorAction SilentlyContinue) {
+            try { Write-Host "  $(Get-SysPilotAiPriceLine $m.Name)" -ForegroundColor DarkCyan } catch {}
+        }
         if ($DryRun) { Write-Host "  FEHLT: $($m.Name) -> $shown"; continue }
         if (-not (Confirm-SysPilot "$($m.Name) fehlt. Installieren? ($shown)")) { continue }
         switch ($m.Kind) {

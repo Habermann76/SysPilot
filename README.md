@@ -1,4 +1,4 @@
-# SysPilot 0.9.6.10 beta — Dein intelligenter PC-Autopilot
+# SysPilot 0.9.6.11 beta — Dein intelligenter PC-Autopilot
 
 Kostenlose, offene Alternative zu Camomile Pro — aber cleverer und mit mehr Funktionen.
 Reines PowerShell, bewusst keine Electron-App: klein und schlank, ohne Telemetrie,
@@ -146,6 +146,14 @@ diese Seite hier der richtige Einstieg; die Notes sind für alle,
 die den Fortschritt von Version zu Version verfolgen wollen.
 
 ---
+
+## Version 0.9.6.11 beta
+
+- DeepAI Code als installierbares KI-Tool (Herbert-Katalog, KI-Clients und Chat-Aktion "installiere deepai"): offizieller Installer per fortsetzbarem Download, Signaturpruefung vor dem Start, Kosten- und Datenschutzhinweis (gratis mit Werbung, Pro 9,99 US-$ oder 89,99 US-$/Jahr).
+- Preisuebersicht aller angebotenen KI-Tools (Herbert-Aktion und Menue): Preis, Stand und Anbieterlink fuer jeden Katalog-Eintrag, in US-$.
+- Preis-Tags auch im SoftwareCenter-KI-Apps-Katalog (60 Eintraege) inkl. Detailansicht mit Preisquelle - neu bewertet u.a. Pieces (kein Gratis-Plan, Pro 18,99 $), Dify, Trae, Zed, Msty, Supermaven, Codex CLI und Microsoft Copilot.
+- Preiszeilen im OmniRoute-Tool-Installer (Cline, Kilo Code, Copilot-Gateways, OmniRoute, Node.js) vor jeder Installation.
+- Korrektur: Devin/Windsurf Teams 40 $/Seat/Monat statt 80 $.
 
 ## Version 0.9.6.10 beta
 

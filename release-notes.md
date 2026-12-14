@@ -1,3 +1,9 @@
+## 0.9.6.11 beta
+- DeepAI Code als installierbares KI-Tool (Herbert-Katalog, KI-Clients, Chat-Aktion "installiere deepai"): offizieller Installer per fortsetzbarem Download, Signaturpruefung vor dem Start, Kosten- und Datenschutzhinweis (gratis mit Werbung, Pro 9,99 US-$ bzw. 89,99 US-$/Jahr).
+- Preisuebersicht aller angebotenen KI-Tools (Herbert-Aktion/Menue, US-$ mit Stand + Anbieterlink) und Preis-Tags im SoftwareCenter-KI-Apps-Katalog (60 Eintraege, Detailansicht mit Preisquelle).
+- Preiszeilen im OmniRoute-Tool-Installer vor jeder Installation (Cline, Kilo Code, Copilot-Gateways, OmniRoute, Node.js).
+- Korrektur Devin/Windsurf Teams: 40 $/Seat/Monat statt 80 $.
+
 ## 0.9.6.10 beta
 - KI-Tools mit OmniRoute stehen jetzt in Herberts Menue (Herbert-Chat und KI-Assistenz) statt als Button in der Hauptoberflaeche.
 - Installationspruefung: Node.js, VS Code, OmniRoute, Claude Code und Erweiterungen - Fehlendes wird nach Rueckfrage installiert, Anbieter mit eigenen API-Keys eingetragen.

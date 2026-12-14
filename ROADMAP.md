@@ -1,5 +1,12 @@
 # SysPilot — Roadmap
 
+## Version 0.9.6.11
+
+- ✅ DeepAI Code als installierbares KI-Tool (Herbert-Katalog, KI-Clients, Chat-Aktion) - fortsetzbarer Installer-Download, Signaturpruefung, Kosten-/Datenschutzhinweis
+- ✅ Preisuebersicht aller angebotenen KI-Tools (Herbert-Aktion/Menue) und Preis-Tags im SoftwareCenter-KI-Apps-Katalog (60 Eintraege) inkl. Detailansicht mit Preisquelle
+- ✅ Preiszeilen im OmniRoute-Tool-Installer vor jeder Installation
+- ✅ `version.txt` = 0.9.6.11
+
 ## Version 0.9.6.10
 
 - ✅ KI-Tools mit OmniRoute stehen jetzt in Herberts Menue (Herbert-Chat und KI-Assistenz) statt als Button in der Hauptoberflaeche

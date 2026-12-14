@@ -1130,6 +1130,79 @@ function Get-SysPilotUpdateCatalog {
             }
         }
     }
+    # Preis-Tags fuer KI-Apps (Stand 14.12.2026, US-$ ohne Steuer; Preise
+    # von Anbieterseiten geprueft - Url ist die Preisquelle). Kurz wird als
+    # [Kurz] vor die Desc gesetzt, damit es in Listen/GUI sichtbar ist;
+    # Details zeigt Show-SysPilotCatalogAppDetail ueber Price/PriceInfo.
+    $kiPrices = @{
+        'Claude Desktop'        = @('gratis, Pro 20 $', 'Gratis-Plan. Pro 20 $/Monat (17 $ bei Jahreszahlung), Max ab 100 $/Monat.', 'https://claude.com/pricing')
+        'Claude Code'           = @('ab Pro 20 $', 'Nicht im Gratis-Plan: Pro 20 $/Monat, Max ab 100 $, oder API nach Verbrauch.', 'https://claude.com/pricing')
+        'Claude Platform CLI'   = @('API-Kosten', 'CLI fuer Claude Platform/API. Kein Gratis-Tier: API-Nutzung nach Token abgerechnet (je nach Modell).', 'https://platform.claude.com/docs/en/about-claude/pricing')
+        'Microsoft Copilot'     = @('gratis, Pro kostenpflichtig', 'Copilot (Web/Windows/Edge) gratis mit Limits. Kostenpflichtiges Copilot Pro bzw. Microsoft 365 Copilot nach Preisseite des Anbieters.', 'https://www.microsoft.com/en-us/copilot/pricing/individuals')
+        'Gemini Desktop'        = @('gratis, AI Pro 19,99 $', 'Google-Konto gratis (Limits). Google AI Pro 19,99 $/Monat, Ultra ab 99,99 $/Monat.', 'https://one.google.com/about/google-ai-plans/')
+        'Devin'                 = @('gratis, Pro 20 $', 'Free gratis. Pro 20 $/Monat, Teams 40 $/Seat/Monat, Max 200 $/Monat.', 'https://devin.ai/pricing')
+        'Windsurf'              = @('gratis, Pro 20 $', 'Free gratis. Pro 20 $/Monat, Teams 40 $/Seat/Monat, Max 200 $/Monat.', 'https://devin.ai/pricing')
+        'Perplexity'            = @('gratis, Pro 20 $', 'Gratis-Plan. Pro 20 $/Monat (200 $/Jahr), Max 200 $/Monat.', 'https://www.perplexity.ai/pro')
+        'Comet Browser'         = @('Browser gratis', 'Browser gratis; mehr Agenten-Funktionen mit Perplexity Pro (20 $/Monat).', 'https://www.perplexity.ai/comet')
+        'Ollama'                = @('gratis lokal', 'Lokal gratis. Cloud optional: Pro 20 $/Monat (200 $/Jahr), Max 100 $/Monat.', 'https://ollama.com/pricing')
+        'LM Studio'             = @('gratis', 'Gratis, auch beruflich. Cloud (Bionic) optional ab 20 $/Monat.', 'https://lmstudio.ai/pricing')
+        'llama.cpp'             = @('gratis', 'Open Source (MIT, GitHub), lokal gratis; Modelldateien/Cloud ggf. extra.', 'https://github.com/ggml-org/llama.cpp')
+        'GPT4All'               = @('gratis', 'Gratis und Open Source; Firmen-Support auf Anfrage.', 'https://www.nomic.ai/gpt4all')
+        'Jan'                   = @('gratis', 'Gratis und Open Source.', 'https://jan.ai')
+        'KoboldCpp'             = @('gratis', 'Gratis und Open Source.', 'https://github.com/LostRuins/koboldcpp')
+        'text-generation-webui' = @('gratis', 'Gratis und Open Source.', 'https://github.com/oobabooga/text-generation-webui')
+        'LocalAI'               = @('gratis', 'Gratis und Open Source.', 'https://localai.io')
+        'ExLlamaV2'             = @('gratis', 'Open Source (GitHub), lokal gratis; eigene GPU noetig.', 'https://github.com/turboderp-org/exllamav2')
+        'llama-swap'            = @('gratis', 'Open Source (MIT), lokal gratis.', 'https://github.com/mostlygeek/llama-swap')
+        'Cherry Studio'         = @('gratis', 'Community-Version gratis; fuer Firmen Lizenzbedingungen pruefen, Enterprise kostenpflichtig.', 'https://www.cherry-ai.com')
+        'Chatbox'               = @('gratis, Abo ab 3,99 $', 'App gratis mit eigenem Key. Chatbox AI: Lite 3,99 $, Pro 19,99 $, Pro+ 39,99 $/Monat.', 'https://chatboxai.app/en/pricing')
+        'Msty'                  = @('gratis, Aurum 149 $/Jahr', 'Free gratis (lokal + Online-Modelle). Aurum 149 $/Benutzer/Jahr, Lifetime 349 $, Teams auf Anfrage. Modellkosten extra.', 'https://msty.ai/pricing/')
+        'AnythingLLM'           = @('Desktop gratis', 'Desktop und Docker gratis. Cloud: 50 $ oder 99 $/Monat (eigener KI-Key noetig).', 'https://anythingllm.com/pricing')
+        'NextChat'              = @('gratis', 'Open Source (GitHub), self-hosted gratis; KI-Keys/Modelle kosten beim Anbieter.', 'https://nextchat.dev/')
+        'LobeChat'              = @('gratis', 'Open Source (GitHub), self-hosted gratis; Cloud/Modelle nach Anbieter.', 'https://lobehub.com/')
+        'Open WebUI'            = @('gratis', 'Gratis, solange Name und Logo bleiben; Enterprise auf Anfrage.', 'https://docs.openwebui.com/license')
+        'LibreChat'             = @('gratis', 'Open Source (GitHub), self-hosted gratis; KI-Keys extra.', 'https://www.librechat.ai/')
+        'Witsy'                 = @('gratis (BYOK)', 'App gratis, kein Account; eigene API-Keys noetig (oder lokal via Ollama/LM Studio).', 'https://github.com/Kochava-Studios/witsy')
+        'Khoj'                  = @('gratis self-hosted', 'Self-hosted Open Source gratis. Khoj Cloud/Enterprise kostenpflichtig (Preise auf Anbieter-Seite).', 'https://khoj.dev/')
+        'Perplexica'            = @('gratis', 'Open Source (GitHub), self-hosted gratis; SearXNG/Modelle ggf. extra.', 'https://github.com/ItzCrazyKns/Perplexica')
+        'Onyx'                  = @('gratis self-hosted', 'Open Source, self-hosted gratis; Cloud/Enterprise beim Anbieter (Preise pruefen).', 'https://www.onyx.app/')
+        'Kotaemon'              = @('gratis', 'Open Source (GitHub), self-hosted gratis; Embeddings/LLM-Keys extra.', 'https://cinnamon.github.io/kotaemon/')
+        'SillyTavern'           = @('gratis', 'Open Source (GitHub), lokal gratis; LLM-Backend (API/lokal) waehlen.', 'https://sillytavern.app/')
+        'Dify'                  = @('gratis self-hosted, Cloud ab 590 $/Jahr', 'Self-hosted (Community) gratis. Dify Cloud: Sandbox gratis, Professional 590 $/Workspace/Jahr, Team 1590 $/Jahr, Enterprise Custom. Modellkosten extra.', 'https://dify.ai/pricing')
+        'Flowise'               = @('gratis self-hosted', 'Open Source, self-hosted gratis; Enterprise/Cloud beim Anbieter.', 'https://flowiseai.com/')
+        'Langflow'              = @('gratis (OSS)', 'Langflow OSS gratis (MIT, self-hosted). IBM Langflow Desktop/Enterprise-Support kostenpflichtig.', 'https://www.ibm.com/products/langflow')
+        'Aider'                 = @('gratis (BYOK)', 'Open Source (Apache-2.0), Terminal-Tool gratis; LLM-Keys/Modelle kosten beim Anbieter.', 'https://aider.chat/')
+        'Open Interpreter'      = @('gratis (BYOK)', 'Open Source (GitHub) gratis; LLM-Keys/Modelle kosten beim Anbieter.', 'https://docs.openinterpreter.com/')
+        'Goose'                 = @('gratis (BYOK)', 'Open Source (Block, GitHub) gratis; LLM-Keys/Modelle kosten beim Anbieter.', 'https://block.github.io/goose/')
+        'opencode'              = @('gratis, Go ab 10 $', 'Programm gratis. Optional: Go 10 $, Go Plus 40 $/Monat oder Abrechnung je Token.', 'https://opencode.ai')
+        'Gemini CLI'            = @('gratis, AI Pro 19,99 $', 'Open Source, mit Google-Konto gratis nutzbar (Limits). Hoehere Limits mit Google AI Pro/Ultra oder Gemini-API-Key.', 'https://github.com/google-gemini/gemini-cli')
+        'Codex CLI'             = @('in ChatGPT enthalten', 'Codex in ChatGPT-Plaenen enthalten: Free (Limits), Go 8 $/Monat, Plus 20 $/Monat, Pro teurer; API-Key-Nutzung nach API-Preisen.', 'https://chatgpt.com/codex/pricing/')
+        'Cline'                 = @('gratis, ClinePass 9,99 $', 'Erweiterung gratis (Open Source, Einzelnutzer). Optional ClinePass 9,99 $/Monat. Modellnutzung extra: Credits nach Verbrauch oder eigener API-Key (BYOK).', 'https://cline.bot/pricing')
+        'Continue'              = @('gratis (BYOK)', 'Open-Source-Erweiterung gratis (Apache-2.0, jetzt Cursor); eigene Modell-Keys oder lokal noetig. Fruehere Hub-Plaene werden nicht mehr angeboten.', 'https://github.com/continuedev/continue')
+        'Tabby'                 = @('gratis Community', 'Community-Lizenz gratis (self-hosted, fuer jeden). Team/Enterprise kostenpflichtig.', 'https://tabby.tabbyml.com/docs/administration/license/')
+        'Void Editor'           = @('gratis (BYOK)', 'Open Source (Apache-2.0), BYOK; keine Void-Cloud-Abrechnung.', 'https://voideditor.com/')
+        'Zed'                   = @('gratis, Pro 10 $', 'Editor gratis (Personal 0 $). Zed Pro 10 $/Monat (hosted KI-Modelle + 5 $ Token-Guthaben), Business 30 $/Seat/Monat. Mit eigenem API-Key auch gratis.', 'https://zed.dev/pricing')
+        'Trae'                  = @('gratis, Pro ab 20 $', 'Free gratis (Limits, nur Auto-Modus). Pro 20 $/Monat, Pro+ 60 $, Ultra 200 $/Monat (inkl. Usage-Guthaben).', 'https://www.trae.ai/pricing')
+        'Melty'                 = @('gratis (OSS)', 'Open Source (MIT, GitHub); Download ueber Waitlist/Formular des Anbieters. Modellkosten ggf. extra.', 'https://github.com/meltylabs/melty')
+        'Pieces'                = @('Pro 18,99 $', 'Kein Gratis-Plan: nur 7 Tage Test. Pro 18,99 $/Benutzer/Monat (jaehrlich billiger), Enterprise 22,99 $.', 'https://pieces.app/pricing')
+        'Supermaven'            = @('gratis, Pro 10 $', 'Free Tier gratis (Limits). Pro 10 $/Monat, Team 10 $/Benutzer/Monat.', 'https://supermaven.com/pricing')
+        'PocketAI Hub'          = @('gratis, Pro 4,99 $', 'Gratis. Pro optional: 4,99 $/Monat, 39,99 $/Jahr oder 39,99 $ einmalig.', 'https://pocketaihub.com')
+        'Layla (Desktop)'       = @('gratis', 'Gratis (Quelltext auf GitHub).', 'https://github.com/PapaKoftes/Layla')
+        'FreeLLMAPI'            = @('gratis, Premium 19 $/Jahr', 'Router gratis/Open Source (self-hosted, keine Kreditkarte). Premium optional: 19 $/Jahr oder 49 $ einmalig (Live-Katalog). Anbieter-Free-Tiers nutzen.', 'https://freellmapi.co/pricing')
+        'OmniRoute'             = @('gratis', 'Open Source, keine Paywall. Nutzt die Free-Tiers verbundener Anbieter; kostenpflichtig nur, wenn eigene bezahlte Keys/Modelle genutzt werden.', 'https://github.com/cheaper-inference/OmniRoute')
+        '9router'               = @('gratis', 'Router gratis/Open Source; nutzt Free-Tiers/Keys der Anbieter (Kosten nach Anbieter).', 'https://9router.com/')
+        'freelm'                = @('gratis', 'Open Source Lib/CLI gratis (GitHub); Provider-Keys/Free-Tiers nach Anbieter.', 'https://github.com/shihabshahrier/freelm')
+        'MCP Inspector'         = @('gratis', 'Offizielles MCP-Tool (Open Source, MIT), per npx gratis.', 'https://modelcontextprotocol.io/')
+        'MCPDeskClient'         = @('gratis', 'Open Source (GitHub), Windows-Client gratis.', 'https://github.com/clatonhendricks/MCPDeskClient')
+        'MCP-Server (Win ODR)'  = @('gratis (Windows)', 'Windows On-Device Registry, Teil von Windows; keine Zusatzkosten.', 'https://learn.microsoft.com/windows/ai/mcp/overview')
+    }
+    foreach ($a in $cat) {
+        if ($a.Cat -eq 'KI-Apps' -and $kiPrices.ContainsKey([string]$a.Name)) {
+            $p = $kiPrices[[string]$a.Name]
+            $a.Price = $p[0]; $a.PriceInfo = $p[1]; $a.PriceUrl = $p[2]
+            if ($a.Desc -and -not ([string]$a.Desc).StartsWith('[')) { $a.Desc = "[$($p[0])] $($a.Desc)" }
+        }
+    }
     return @($cat)
 }
 
@@ -1975,6 +2048,11 @@ function Show-SysPilotCatalogAppDetail {
         Write-Host "  --------------------------------------------------------" -ForegroundColor DarkGray
         Write-Host "  $($App.Name)" -ForegroundColor Cyan
         if ($App.Desc) { Write-Host "  $($App.Desc)" -ForegroundColor DarkCyan }
+        if ($App.Price) {
+            Write-Host "  Preis:     $($App.Price) (Stand 14.12.2026, US-$ ohne Steuer)" -ForegroundColor Green
+            if ($App.PriceInfo) { Write-Host "  $($App.PriceInfo)" -ForegroundColor DarkCyan }
+            if ($App.PriceUrl)  { Write-Host "  Preisquelle: $($App.PriceUrl)" -ForegroundColor DarkGray }
+        }
         Write-Host "  Kategorie: $($App.Cat)" -ForegroundColor DarkGray
         if ($App.WingetId) { Write-Host "  winget-ID: $($App.WingetId)" -ForegroundColor DarkGray }
         if ($App.Gh)       { Write-Host "  GitHub:    $($App.Gh)" -ForegroundColor DarkGray }
