@@ -1,4 +1,18 @@
 # SysPilot 0.9.6.11 beta — Dein intelligenter PC-Autopilot
+<!-- bilingual-overview -->
+
+> 🇩🇪 **Deutsch & 🇬🇧 English**
+>
+> 🇩🇪 **SysPilot** ist dein intelligenter PC-Autopilot für Windows: komplett kostenlos, Open Source, ohne Telemetrie und bewusst als schlankes PowerShell statt als fette Electron-App — RAM ist zum Arbeiten da, nicht zum Füttern von Chromium. Die kostenlose Alternative zu Camomile Pro (~52 €/Jahr), aber mit deutlich mehr Funktionen.
+>
+> 🇬🇧 **SysPilot** is your intelligent PC autopilot for Windows: completely free, open source, no telemetry, and deliberately lean PowerShell instead of a bloated Electron app — RAM is for working, not for feeding Chromium. The free alternative to Camomile Pro (~€52/year), with considerably more features.
+>
+> 🇩🇪 **Vorteile auf einen Blick:** ✅ Autopilot schaltet Energiepläne nach Last, App und Temperatur um (Spiel/Compiler → Leistung, Browser → Kühl, ≥80 °C → Hitze-Notbremse) · ✅ Live-Dashboard, RAM freigeben, Prioritäten für wichtige Programme, Ballast bremsen · ✅ Software-/Update-Center (winget, Chocolatey, Scoop u. v. m.) + Megastore mit 4000+ Apps · ✅ Checkup, Toolbox (63 Werkzeuge), Netzwerk-Reparatur, Bloatware-Finder · ✅ KI-Assistent „Pilot Herbert“ mit 134 Providern, Smart Budget, Voice & MCP · ✅ Backups vor Änderungen, alles lokal, schlägt dir nichts verkauft vor.
+>
+> 🇬🇧 **Benefits at a glance:** ✅ Autopilot switches power plans by load, app and temperature (game/compiler → performance, browser → cool, ≥80 °C → heat emergency brake) · ✅ Live dashboard, free up RAM, prioritise important programs, throttle junk · ✅ Software/update centre (winget, Chocolatey, Scoop & more) + Megastore with 4,000+ apps · ✅ Checkup, toolbox (63 tools), network repair, bloatware finder · ✅ AI assistant “Pilot Herbert” with 134 providers, smart budget, voice & MCP · ✅ Backups before changes, everything stays local, nothing is upsold to you.
+>
+> 💛 *Donationware statt Abo-Falle: kostenlos für alle — wer mag, spendet für Kaffee & L-Theanin. / Donationware instead of a subscription trap: free for everyone — donate for coffee & L-theanine if you like.*
+
 
 Kostenlose, offene Alternative zu Camomile Pro — aber cleverer und mit mehr Funktionen.
 Reines PowerShell, bewusst keine Electron-App: klein und schlank, ohne Telemetrie,
