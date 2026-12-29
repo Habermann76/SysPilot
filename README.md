@@ -1,5 +1,7 @@
 # SysPilot 0.9.6.11 beta — Dein intelligenter PC-Autopilot
 <!-- bilingual-overview -->
+> 🇬🇧 **Full English version:** [README_EN.md](README_EN.md)
+
 
 > 🇩🇪 **Deutsch & 🇬🇧 English**
 >
