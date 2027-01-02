@@ -422,7 +422,7 @@ function Get-SysPilotToolbox {
         NeedsAdmin = $false; Action = { Start-Process powershell.exe -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path (Split-Path $PSScriptRoot) 'SysPilot.ps1'),'-Tool','aiclients') } }
     $tools += @{ Category = 'System optimieren'; Key = 'pcsuite'; Name = 'PC-Werkstatt (WiseCare-Style Suite)'
         Desc = '6-Tab-Hauptfenster: Pruefen (Score + Checkup), Bereinigen (25+ Bereiche mit Groessen-Analyse), Optimieren (Game-Boost, chkdsk, Autostart), Privatsphaere (Spuren-Purge, Freiraum-Wipe, Shredder), Ueberwachen (Prozesse, Hardware), Werkzeuge (Grosse Dateien, Duplikate, Registry-Backup, Wiederherstellungspunkte).'
-        NeedsAdmin = $false; Action = { Start-Process powershell.exe -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path (Split-Path $PSScriptRoot) 'SysPilot.ps1'),'-Tool','pcsuite') } }
+        NeedsAdmin = $true; Action = { Start-Process powershell.exe -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path (Split-Path $PSScriptRoot) 'SysPilot.ps1'),'-Tool','pcsuite') } }
     $tools += @{ Category = 'System optimieren'; Key = 'tweakstudio'; Name = 'Tweak-Studio (Registry-/Dienst-Tweaks)'
         Desc = 'Eigener Tweak-Katalog: Kontextmenue (PowerShell/Terminal hier), Explorer, Taskleiste, Leistung, Datenschutz, Dienste - mit Status, .reg-Backup vor Aenderung, Favoriten und Rueckgaengigmachung.'
         NeedsAdmin = $false; Action = { Start-Process powershell.exe -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path (Split-Path $PSScriptRoot) 'SysPilot.ps1'),'-Tool','tweakstudio') } }

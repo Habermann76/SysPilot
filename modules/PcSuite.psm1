@@ -21,7 +21,8 @@ function Get-PcSuiteSizeMB {
     }
     $sum = ($files | Measure-Object Length -Sum).Sum
     if (-not $sum) { return 0 }
-    return [math]::Round($sum / 1MB)
+    # Eine Nachkommastelle: auch kleine, aber reale Caches duerfen nicht als 0 MB verschwinden.
+    return [math]::Round($sum / 1MB, 1)
 }
 
 function Open-PcSuiteTool {
@@ -103,53 +104,81 @@ function Get-SysPilotPcSuiteCleanAnalysis {
 }
 
 function Invoke-SysPilotPcSuiteCleanItem {
-    <# Fuehrt EIN Clean-Target aus. Gibt @{FreedMB;Msg;Ok} zurueck. #>
+    <# Fuehrt EIN Clean-Target aus. Gibt @{FreedMB;Msg;Ok;Errors} zurueck.
+       Delete-Fehler werden nicht mehr als Erfolg gemeldet. #>
     param([Parameter(Mandatory)]$Target)
     $t = $Target.Target
-    if ($Target.SkipReason) { return @{ FreedMB=0; Msg="uebersprungen ($($Target.SkipReason))"; Ok=$true } }
-    $freed = 0
+    if ($Target.SkipReason) { return @{ FreedMB=0.0; Msg="uebersprungen ($($Target.SkipReason))"; Ok=$false; Errors=@($Target.SkipReason) } }
     if ($t.Kind -eq 'action') {
         switch ($t.Action) {
-            'recycle'  { try { Clear-RecycleBin -Force -ErrorAction Stop; return @{FreedMB=0;Msg='Papierkorb geleert';Ok=$true} } catch { return @{FreedMB=0;Msg="Fehler: $($_.Exception.Message)";Ok=$false} } }
-            'dns'      { try { Clear-DnsClientCache -ErrorAction Stop; return @{FreedMB=0;Msg='DNS-Cache geleert';Ok=$true} } catch { return @{FreedMB=0;Msg="Fehler: $($_.Exception.Message)";Ok=$false} } }
-            'clipboard'{ try { Set-Clipboard -Value '' -ErrorAction Stop; return @{FreedMB=0;Msg='Zwischenablage geleert';Ok=$true} } catch { return @{FreedMB=0;Msg="Fehler: $($_.Exception.Message)";Ok=$false} } }
+            'recycle'  { try { Clear-RecycleBin -Force -ErrorAction Stop; return @{FreedMB=0.0;Msg='Papierkorb geleert';Ok=$true;Errors=@()} } catch { return @{FreedMB=0.0;Msg="Fehler: $($_.Exception.Message)";Ok=$false;Errors=@($_.Exception.Message)} } }
+            'dns'      { try { Clear-DnsClientCache -ErrorAction Stop; return @{FreedMB=0.0;Msg='DNS-Cache geleert';Ok=$true;Errors=@()} } catch { return @{FreedMB=0.0;Msg="Fehler: $($_.Exception.Message)";Ok=$false;Errors=@($_.Exception.Message)} } }
+            'clipboard'{ try { Set-Clipboard -Value '' -ErrorAction Stop; return @{FreedMB=0.0;Msg='Zwischenablage geleert';Ok=$true;Errors=@()} } catch { return @{FreedMB=0.0;Msg="Fehler: $($_.Exception.Message)";Ok=$false;Errors=@($_.Exception.Message)} } }
         }
-        return @{ FreedMB=0; Msg='unbekannte Aktion'; Ok=$false }
+        return @{ FreedMB=0.0; Msg='unbekannte Aktion'; Ok=$false; Errors=@('unbekannte Aktion') }
     }
     # files
-    if ($t.Admin -and -not (Test-SysPilotAdmin)) { return @{ FreedMB=0; Msg='Admin noetig'; Ok=$false } }
-    if ($t.StopService) { Stop-Service -Name $t.StopService -Force -ErrorAction SilentlyContinue }
-    $before = 0
-    foreach ($p in $t.Paths) { $before += Get-PcSuiteSizeMB -Path $p -Filter $t.Filter -OlderThanDays $t.OlderThanDays }
-    foreach ($p in $t.Paths) {
-        if (-not (Test-Path $p)) { continue }
-        # Firefox-Sonderfall: nur Cache-Verzeichnisse in Profilen
-        if ($t.Id -eq 'ffCache' -and (Test-Path $p -PathType Container)) {
-            Get-ChildItem $p -Directory -ErrorAction SilentlyContinue | ForEach-Object {
-                Get-ChildItem $_.FullName -Directory -Filter 'cache2' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
-                Get-ChildItem $_.FullName -Directory -Filter 'startupCache' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
-            }
-            continue
-        }
-        $items = Get-ChildItem $p -Recurse -Force -ErrorAction SilentlyContinue
-        if ($t.Filter) { $items = $items | Where-Object { $_.Name -like $t.Filter } }
-        if ($t.OlderThanDays -gt 0) {
-            $cut = (Get-Date).AddDays(-$t.OlderThanDays)
-            $items = $items | Where-Object { $_.LastWriteTime -lt $cut }
-        }
-        foreach ($f in $items) { Remove-Item $f.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+    if ($t.Admin -and -not (Test-SysPilotAdmin)) { return @{ FreedMB=0.0; Msg='Admin noetig'; Ok=$false; Errors=@('Admin noetig') } }
+    $errors = @()
+    $serviceStopped = $false
+    if ($t.StopService) {
+        try { Stop-Service -Name $t.StopService -Force -ErrorAction Stop; $serviceStopped = $true }
+        catch { $errors += "Dienst $($t.StopService) konnte nicht gestoppt werden: $($_.Exception.Message)" }
     }
-    if ($t.StopService) { Start-Service -Name $t.StopService -ErrorAction SilentlyContinue }
-    $after = 0
-    foreach ($p in $t.Paths) { $after += Get-PcSuiteSizeMB -Path $p -Filter $t.Filter -OlderThanDays $t.OlderThanDays }
-    $freed = [math]::Max(0, $before - $after)
-    return @{ FreedMB=[math]::Round($freed); Msg="OK ($($freed) MB)"; Ok=$true }
+    try {
+        $before = 0.0
+        foreach ($p in $t.Paths) { $before += Get-PcSuiteSizeMB -Path $p -Filter $t.Filter -OlderThanDays $t.OlderThanDays }
+        foreach ($p in $t.Paths) {
+            if (-not (Test-Path $p)) { continue }
+            # Firefox-Sonderfall: nur Cache-Verzeichnisse in Profilen
+            if ($t.Id -eq 'ffCache' -and (Test-Path $p -PathType Container)) {
+                Get-ChildItem $p -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+                    foreach ($cacheDir in (Get-ChildItem $_.FullName -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -in @('cache2','startupCache') })) {
+                        try { Remove-Item $cacheDir.FullName -Recurse -Force -ErrorAction Stop }
+                        catch { $errors += "$($cacheDir.FullName): $($_.Exception.Message)" }
+                    }
+                }
+                continue
+            }
+            # Dateien zuerst, Verzeichnisse danach (tiefste zuerst): sonst blockiert
+            # ein zuvor geloeschter Elternordner die eigentlichen Datei-Loeschungen.
+            $items = @(Get-ChildItem $p -Recurse -Force -ErrorAction SilentlyContinue)
+            if ($t.Filter) {
+                # Bei Cache-Filtern ausschliesslich passende Dateien loeschen. Das
+                # zuvor allgemeine -Recurse auf Verzeichnissen konnte unzugehoerige
+                # Explorer-/Profildateien mitentfernen.
+                $items = @($items | Where-Object { -not $_.PSIsContainer -and $_.Name -like $t.Filter })
+            } else {
+                # Ohne Filter nur unmittelbare Kinder des Zielpfads entfernen, nie
+                # den Zielordner selbst. Sortierung: tiefe Pfade zuerst.
+                $items = @(Get-ChildItem -LiteralPath $p -Force -ErrorAction SilentlyContinue)
+            }
+            if ($t.OlderThanDays -gt 0) {
+                $cut = (Get-Date).AddDays(-$t.OlderThanDays)
+                $items = @($items | Where-Object { $_.LastWriteTime -lt $cut })
+            }
+            $items = @($items | Sort-Object { $_.FullName.Length } -Descending)
+            foreach ($f in $items) {
+                try { Remove-Item -LiteralPath $f.FullName -Recurse -Force -ErrorAction Stop }
+                catch { $errors += "$($f.FullName): $($_.Exception.Message)" }
+            }
+        }
+        $after = 0.0
+        foreach ($p in $t.Paths) { $after += Get-PcSuiteSizeMB -Path $p -Filter $t.Filter -OlderThanDays $t.OlderThanDays }
+        # 0.0 erzwingt die Double-Ueberladung; mit Integer-0 wurde 0.4 MB zu 0 gerundet.
+        $freed = [math]::Max(0.0, $before - $after)
+        $ok = ($errors.Count -eq 0)
+        $msg = if ($ok) { "OK ($([math]::Round($freed,1)) MB)" } else { "$($errors.Count) Fehler, $([math]::Round($freed,1)) MB freigegeben" }
+        return @{ FreedMB=[math]::Round($freed,1); Msg=$msg; Ok=$ok; Errors=$errors }
+    } finally {
+        if ($serviceStopped) { Start-Service -Name $t.StopService -ErrorAction SilentlyContinue }
+    }
 }
 
 function Show-SysPilotPcSuiteCleanConsole {
     <# Konsolen-Variante der Bereinigung (Pfeilmenue). #>
     $analysis = @(Get-SysPilotPcSuiteCleanAnalysis)
-    $sel = @($analysis | Where-Object { $_.SizeMB -gt 0 -and -not $_.SkipReason })
+    $sel = @($analysis | Where-Object { -not $_.SkipReason -and ($_.Target.Kind -eq 'action' -or $_.SizeMB -gt 0) })
     if ($sel.Count -eq 0) { Write-Host '  Nichts zu bereinigen.' -ForegroundColor Green; Read-SysPilotChoice 'Weiter' | Out-Null; return }
     $total = ($sel | Measure-Object SizeMB -Sum).Sum
     Write-Host "  $($sel.Count) Bereiche, ca. $total MB freigebbar:" -ForegroundColor Cyan
@@ -737,15 +766,19 @@ function Show-SysPilotPcSuiteWindow {
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
           <StackPanel Orientation="Horizontal">
             <Button x:Name="BtnAnalyze" Content="Analysieren" ToolTip="Berechnet die Groesse jedes Bereichs"/>
-            <Button x:Name="BtnCleanRec" Content="Empfohlene bereinigen" ToolTip="Nur als empfohlen markierte Bereiche"/>
-            <Button x:Name="BtnCleanAll" Content="Alle bereinigen" ToolTip="Alle Bereiche mit Groesse > 0"/>
-            <Button x:Name="BtnCleanSel" Content="Ausgewaehlte bereinigen"/>
+            <Button x:Name="BtnCleanRec" Content="Empfohlene bereinigen" ToolTip="Alle verfuegbaren als empfohlen markierten Bereiche (unabhaengig vom Haken)"/>
+            <Button x:Name="BtnCleanAll" Content="Alle bereinigen" ToolTip="Alle verfuegbaren Bereiche (unabhaengig vom Haken)"/>
+            <Button x:Name="BtnCleanSel" Content="Ausgewaehlte bereinigen" ToolTip="Nur Bereiche mit Haken"/>
             <TextBlock x:Name="TxtCleanStatus" VerticalAlignment="Center" Margin="14,0,0,0"/>
           </StackPanel>
           <TextBlock Grid.Row="1" FontSize="10" Foreground="#FF666688" Margin="0,4,0,4" Text="Haken = bereinigen. 'Empfohlen' = sicher und wirksam. Browser sollten geschlossen sein."/>
           <DataGrid x:Name="LstClean" Grid.Row="2" IsReadOnly="False" AutoGenerateColumns="False">
             <DataGrid.Columns>
-              <DataGridCheckBoxColumn Header="" Binding="{Binding An, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="30"/>
+              <DataGridTemplateColumn Header="" Width="36">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate><CheckBox IsChecked="{Binding An, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip="Bereich bereinigen"/></DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
               <DataGridTextColumn Header="Bereich" Binding="{Binding Bereich}" Width="*"/>
               <DataGridTextColumn Header="Groesse" Binding="{Binding GroesseMB}" Width="110"/>
               <DataGridTextColumn Header="Empfohlen" Binding="{Binding Empfohlen}" Width="80"/>
@@ -790,7 +823,11 @@ function Show-SysPilotPcSuiteWindow {
             Text="'Freien Speicher ueberschreiben' macht geloeschte Dateien unlesbar (DSGVO-Loeschung). Es werden KEINE vorhandenen Dateien angefasst - nur freier Platz."/>
           <DataGrid x:Name="LstPriv" Grid.Row="2" IsReadOnly="False" AutoGenerateColumns="False">
             <DataGrid.Columns>
-              <DataGridCheckBoxColumn Header="" Binding="{Binding An, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="30"/>
+              <DataGridTemplateColumn Header="" Width="36">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate><CheckBox IsChecked="{Binding An, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip="Spur-Kategorie loeschen"/></DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
               <DataGridTextColumn Header="Bereich" Binding="{Binding Bereich}" Width="*"/>
               <DataGridTextColumn Header="Info" Binding="{Binding Info}" Width="*"/>
             </DataGrid.Columns>
@@ -939,59 +976,84 @@ function Show-SysPilotPcSuiteWindow {
 
     # ---------- TAB BEREINIGEN ----------
     $script:_pcsCleanRows=@()
-    $fc.BtnAnalyze.Add_Click({
+    $analyzeClean = {
         $fc.TxtCleanStatus.Text='Analysiere Groessen ...'
-        $fc.LstClean.ItemsSource=@()
+        foreach($b in @($fc.BtnCleanRec,$fc.BtnCleanAll,$fc.BtnCleanSel)){if($b){$b.IsEnabled=$false}}
         try {
             $analysis=@(Get-SysPilotPcSuiteCleanAnalysis)
             $rows=@()
             foreach($a in $analysis){
                 $t=$a.Target
-                $checked = ($a.SizeMB -gt 0 -and -not $a.SkipReason)
+                $available = (-not $a.SkipReason -and ($t.Kind -eq 'action' -or $a.SizeMB -gt 0))
+                $checked = ($available -and $t.Rec)
                 $rows+=[pscustomobject]@{
                     An=$checked; ID=$t.Id; Bereich=$t.Label
-                    GroesseMB=$(if($a.SkipReason){"-$($a.SkipReason)"}else{"$($a.SizeMB) MB"})
+                    GroesseMB=$(if($a.SkipReason){"-$($a.SkipReason)"}elseif($t.Kind -eq 'action'){'Aktion'}else{"$($a.SizeMB) MB"})
                     Empfohlen=($(if($t.Rec){'ja'}else{''}))
                     Info=$t.Notes
                     Row=$a
+                    Available=$available
                 }
             }
             $script:_pcsCleanRows=$rows
             $fc.LstClean.ItemsSource=$rows
             $tot=($analysis|Where-Object{$_.SizeMB -gt 0}|Measure-Object SizeMB -Sum).Sum
-            $fc.TxtCleanSum.Text="Gesamt: ca. $([math]::Round($tot)) MB freigebar"
-            $fc.TxtCleanStatus.Text=''
-        } catch { $fc.TxtCleanStatus.Text="Fehler: $($_.Exception.Message)" }
-    })
+            $fc.TxtCleanSum.Text="Gesamt: ca. $([math]::Round($tot,1)) MB freigebar"
+            $fc.TxtCleanStatus.Text="$($rows.Count) Bereiche analysiert. Haken = Auswahl."
+            foreach($b in @($fc.BtnCleanRec,$fc.BtnCleanAll,$fc.BtnCleanSel)){if($b){$b.IsEnabled=$true}}
+        } catch {
+            $fc.TxtCleanStatus.Text="Analyse-Fehler: $($_.Exception.Message)"
+            $fc.LstClean.ItemsSource=@()
+        }
+    }
+    $fc.BtnAnalyze.Add_Click({ & $analyzeClean })
+    # Beim Oeffnen nicht mit einer leeren Liste und scheinbar wirkungslosen Buttons starten.
+    $win.Add_Loaded({ & $analyzeClean })
     $runCleanSel = {
-        param([object[]]$rows)
+        param([object[]]$rows,[string]$mode)
         if(-not $rows -or $rows.Count -eq 0){$fc.TxtCleanStatus.Text='Nichts ausgewaehlt.';return}
+        $wr=[Windows.MessageBox]::Show("$($rows.Count) Bereich(e) jetzt bereinigen?`n`nModus: $mode`nBrowser bitte vorher schliessen. Nicht loeschbare Dateien werden als Fehler gemeldet.",'PC-Werkstatt','YesNo','Question')
+        if($wr -ne 'Yes'){return}
+        foreach($b in @($fc.BtnAnalyze,$fc.BtnCleanRec,$fc.BtnCleanAll,$fc.BtnCleanSel)){if($b){$b.IsEnabled=$false}}
         $fc.TxtCleanStatus.Text="Bereinige $($rows.Count) Bereiche ..."
-        $freed=0;$ti=0
+        $freed=0.0;$ti=0;$failed=0;$messages=@()
         foreach($r in $rows){
             $ti++
-            $res=Invoke-SysPilotPcSuiteCleanItem -Target $r.Row
-            $freed+=$res.FreedMB
+            try { $res=Invoke-SysPilotPcSuiteCleanItem -Target $r.Row }
+            catch { $res=@{FreedMB=0.0;Msg=$_.Exception.Message;Ok=$false;Errors=@($_.Exception.Message)} }
+            $freed+=[double]$res.FreedMB
+            if(-not $res.Ok){$failed++}
             $fc.TxtCleanStatus.Text="[$ti/$($rows.Count)] $($r.Bereich) - $($res.Msg)"
+            if($res.Errors){$messages += "$($r.Bereich): $($res.Errors -join '; ')"}
             [System.Windows.Forms.Application]::DoEvents()
         }
-        $fc.TxtCleanStatus.Text="Fertig: ca. $freed MB freigegeben."
-        $fc.TxtCleanSum.Text="Zuletzt freigegeben: $freed MB"
+        $fc.TxtCleanSum.Text="Zuletzt freigegeben: $([math]::Round($freed,1)) MB | Fehler: $failed"
+        $fc.TxtCleanStatus.Text="Fertig: $([math]::Round($freed,1)) MB freigegeben, $failed Bereich(e) mit Fehlern. Analyse wird aktualisiert ..."
+        if($messages.count -gt 0){
+            $preview=$messages|Select-Object -First 8
+            [Windows.MessageBox]::Show(($preview -join "`n"),"Bereinigung: $failed Bereich(e) mit Fehlern",'OK','Warning') | Out-Null
+        }
+        & $analyzeClean
+        $fc.TxtCleanStatus.Text="Fertig: $([math]::Round($freed,1)) MB freigegeben, $failed Bereich(e) mit Fehlern."
+    }
+    $getCleanRows = {
+        if($fc.LstClean){[void]$fc.LstClean.CommitEdit();[void]$fc.LstClean.CommitEdit([Windows.Controls.DataGridEditingUnit]::Row,$true)}
+        @($fc.LstClean.ItemsSource)
     }
     $fc.BtnCleanSel.Add_Click({
-        $sel=@($fc.LstClean.SelectedItems)
-        if($sel.Count -eq 0){$fc.TxtCleanStatus.Text='Bitte Bereiche auswaehlen (Haken).';return}
-        & $runCleanSel $sel
+        $sel=@(& $getCleanRows|Where-Object{$_.An})
+        if($sel.Count -eq 0){$fc.TxtCleanStatus.Text='Bitte Bereiche per Haken auswaehlen.';return}
+        & $runCleanSel $sel 'Nur angehaakte Bereiche'
     })
     $fc.BtnCleanRec.Add_Click({
-        $sel=@($script:_pcsCleanRows|Where-Object{$_.An -and $_.Empfohlen -eq 'ja'})
-        if($sel.Count -eq 0){$fc.TxtCleanStatus.Text='Keine empfohlenen Bereiche mit Groesse.';return}
-        & $runCleanSel $sel
+        $sel=@(& $getCleanRows|Where-Object{$_.Available -and $_.Empfohlen -eq 'ja'})
+        if($sel.Count -eq 0){$fc.TxtCleanStatus.Text='Keine verfuegbaren empfohlenen Bereiche.';return}
+        & $runCleanSel $sel 'Alle verfuegbaren Empfehlungen'
     })
     $fc.BtnCleanAll.Add_Click({
-        $sel=@($script:_pcsCleanRows|Where-Object{$_.An})
-        if($sel.Count -eq 0){$fc.TxtCleanStatus.Text='Keine Bereiche ausgewaehlt.';return}
-        & $runCleanSel $sel
+        $sel=@(& $getCleanRows|Where-Object{$_.Available})
+        if($sel.Count -eq 0){$fc.TxtCleanStatus.Text='Keine verfuegbaren Bereiche.';return}
+        & $runCleanSel $sel 'Alle verfuegbaren Bereiche'
     })
     # ---------- TAB OPTIMIEREN ----------
     $fc.BtnGameBoost.Add_Click({
@@ -1023,19 +1085,23 @@ function Show-SysPilotPcSuiteWindow {
         $fc.LstPriv.ItemsSource=$rows
     } catch { $script:_pcsPrivRows=@() }
     $fc.BtnPrivErase.Add_Click({
-        $sel=@($fc.LstPriv.SelectedItems)
-        if($sel.Count -eq 0){$fc.TxtPrivStatus.Text='Bitte Spuren-Kategorien auswaehlen.';return}
+        [void]$fc.LstPriv.CommitEdit()
+        [void]$fc.LstPriv.CommitEdit([Windows.Controls.DataGridEditingUnit]::Row,$true)
+        $sel=@($fc.LstPriv.ItemsSource|Where-Object{$_.An})
+        if($sel.Count -eq 0){$fc.TxtPrivStatus.Text='Bitte Spuren-Kategorien per Haken auswaehlen.';return}
         $wr=[Windows.MessageBox]::Show("$($sel.Count) Spur-Kategorie(n) loeschen?","PC-Werkstatt",'YesNo','Question')
         if($wr -ne 'Yes'){return}
-        $total=0;$ti=0
+        $total=0.0;$ti=0;$failed=0;$errors=@()
         foreach($r in $sel){
             $ti++
             $res=Invoke-SysPilotPrivacyEraseItem -Target $r.Row
             $total+=$res.FreedMB
+            if(-not $res.Ok){$failed++;$errors += "$($r.Bereich): $($res.Errors -join '; ')"}
             $fc.TxtPrivStatus.Text="[$ti/$($sel.Count)] $($r.Bereich)"
             [System.Windows.Forms.Application]::DoEvents()
         }
-        $fc.TxtPrivStatus.Text="Fertig: $total MB Spuren entfernt."
+        $fc.TxtPrivStatus.Text="Fertig: $([math]::Round($total,1)) MB Spuren entfernt, $failed Kategorie(n) mit Fehlern."
+        if($errors.Count -gt 0){[Windows.MessageBox]::Show((($errors|Select-Object -First 8) -join "`n"),'Privacy: Fehler','OK','Warning') | Out-Null}
     })
     $fc.BtnPrivTraces.Add_Click({
         $r=Clear-SysPilotPrivacyTraces
